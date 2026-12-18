@@ -3,17 +3,33 @@
 // 허가선은 '설치 때 한 번 지정'하는 값: 왼쪽은 바닥의 노란 점선, 오른쪽은 시연용 가정선(영상 좌표 0~1).
 import { $ } from './ui.js';
 
-const VIDEO = 'media/cctv02.mp4?v=vj2143';
 const W = 1280, H = 720;
-const SIDES = [
-  { key: 'L', name: '왼쪽 야장', line: [[747 / W, 156 / H], [150 / W, 750 / H]], store: [0, 1], basis: '바닥 노란 점선',
-    cap: [[747 / W, 156 / H], [650 / W, 114 / H]], // cap = 판정 범위 끝(이보다 먼 기물은 판정 제외)
-    // 허가 구역(닫힌 다각형): 노란 점선 → 범위 끝 → 화면 위까지 수직 → 화면 왼쪽
-    poly: [[150 / W, 750 / H], [747 / W, 156 / H], [650 / W, 114 / H], [650 / W, 0], [0, 0], [0, 750 / H]],
-    edges: [[0, 1], [1, 2], [2, 3]] },
-  { key: 'R', name: '오른쪽 야장', line: [[930 / W, 0], [1239 / W, 1]], store: [1, 0.5], basis: '판정선' },
-];
-const TILES = [[0, 0.18, 0.56, 0.82], [0.44, 0.18, 0.56, 0.82]]; // 의자가 작아서 좌우 두 장으로 잘라 넣는다
+const px = ([x, y]) => [x / W, y / H];
+// CCTV별 설정: 영상(AI 생성 시뮬레이션) · 허가선(설치 때 한 번 지정) · 담당 가게 · 영상 첫 시각(21시 기준 초)
+const CONF = {
+  2: { video: 'media/cctv02.mp4?v=vj2143', store: 'B포차', t0: 43 * 60, split: 0.55,
+    sides: [
+      { key: 'L', name: '왼쪽 야장', line: [[747 / W, 156 / H], [150 / W, 750 / H]], store: [0, 1], basis: '바닥 노란 점선',
+        cap: [[747 / W, 156 / H], [650 / W, 114 / H]], // cap = 판정 범위 끝(이보다 먼 기물은 판정 제외)
+        poly: [[150 / W, 750 / H], [747 / W, 156 / H], [650 / W, 114 / H], [650 / W, 0], [0, 0], [0, 750 / H]],
+        edges: [[0, 1], [1, 2], [2, 3]] },
+      { key: 'R', name: '오른쪽 야장', line: [[930 / W, 0], [1239 / W, 1]], store: [1, 0.5], basis: '판정선' },
+    ],
+    tiles: [[0, 0.18, 0.56, 0.82], [0.44, 0.18, 0.56, 0.82]] },
+  1: { video: 'media/cctv01.mp4?v=vj1', store: 'A호프', t0: 44 * 60, split: 0.5,
+    sides: [
+      { key: 'L', name: '왼쪽 야장', line: [px([622, 236]), px([286, 720])], store: [0, 0.5], basis: '바닥 흰 점선', cap: [px([0, 236]), px([640, 236])] },
+      { key: 'R', name: '오른쪽 야장', line: [px([846, 236]), px([1030, 720])], store: [1, 0.5], basis: '바닥 흰 점선', cap: [px([640, 236]), px([1280, 236])] },
+    ],
+    tiles: [[0, 0.25, 0.56, 0.75], [0.44, 0.25, 0.56, 0.75]] },
+  4: { video: 'media/cctv04.mp4?v=vj1', store: 'D호프', t0: 44 * 60, split: 2,
+    sides: [
+      { key: 'L', name: '왼쪽 야장', line: [px([738, 266]), px([186, 720])], store: [0, 0.5], basis: '바닥 흰 점선', cap: [px([0, 250]), px([1280, 250])] },
+    ],
+    tiles: [[0, 0.28, 0.5, 0.72], [0.3, 0.28, 0.5, 0.72]] },
+};
+export const VIDEO_CAMS = new Set(Object.keys(CONF).map(Number));
+let C = CONF[2], CAM = 2, SIDES = C.sides, TILES = C.tiles;
 const HOLD = 3000; // 허가선 밖이 3초 이어지면 사장님 알림(시연 배속)
 const side = (p, [a, b]) => Math.sign((b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0]));
 const iou = (a, b) => {
@@ -28,7 +44,7 @@ const inside = ([x, y], poly) => {
   }
   return c;
 };
-const clock = v => { const s = 43 * 60 + Math.floor(v.currentTime); return `21:${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`; };
+const clock = v => { const s = C.t0 + Math.floor(v.currentTime); return `21:${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`; };
 
 let loops = 0, lastCT = 0, looping = false, root, vid, cv, ctx, hud, worker, loading, running = false, items = [], history = [], badSince = null, alerted = false, seq = 0;
 const wait = new Map();
@@ -37,10 +53,10 @@ function build() {
   root = document.createElement('div');
   root.id = 'vj';
   root.innerHTML = `<video muted playsinline loop preload="auto"></video><canvas></canvas>
-    <div id="vjPhone" aria-live="polite"><div class="ph-notch"></div><div class="ph-time"></div><div class="ph-date">12월 18일 금요일 · B포차 사장님 폰</div>
-      <div class="ph-card"><div class="ph-app">🌙 나이트로그 · 지금</div><b>테이블·의자가 허가선 밖에 있어요</b><p>CCTV-02 · 기물 <span class="ph-n"></span>개 · 10분 안에 선 안으로 옮기면 '자진 시정'으로 기록돼요.</p><p class="ph-meta">구청에는 업소 이름 없이 건수만 보여요</p></div></div>
+    <div id="vjPhone" aria-live="polite"><div class="ph-notch"></div><div class="ph-time"></div><div class="ph-date">12월 18일 금요일 · <span class="ph-store">B포차</span> 사장님 폰</div>
+      <div class="ph-card"><div class="ph-app">🌙 나이트로그 · 지금</div><b>테이블·의자가 허가선 밖에 있어요</b><p><span class="ph-cam">CCTV-02</span> · 기물 <span class="ph-n"></span>개 · 10분 안에 선 안으로 옮기면 '자진 시정'으로 기록돼요.</p><p class="ph-meta">구청에는 업소 이름 없이 건수만 보여요</p></div></div>
     <aside id="vjHud">
-      <h2>CCTV-02 실영상 판정</h2>
+      <h2 class="vjTitle">CCTV-02 실영상 판정</h2>
       <div class="vjSrc"><span class="badge">AI 생성 시뮬레이션 영상</span> 실제 장소·인물 아님</div>
       <div id="vjState">인식 모델을 받는 중… (22MB, 한 번만)</div>
       <div id="vjCount"></div>
@@ -53,7 +69,6 @@ function build() {
   cv = root.querySelector('canvas');
   ctx = cv.getContext('2d');
   hud = id => root.querySelector('#' + id);
-  vid.src = VIDEO;
 }
 
 function loadModel() {
@@ -95,7 +110,7 @@ async function detect() {
   for (const f of found) if (keep.every(k => k.c !== f.c || iou(k.b, f.b) < 0.4)) keep.push(f);
   return keep.map(it => {
     const p = [(it.b[0] + it.b[2]) / 2, (it.b[1] + it.b[3]) / 2]; // 판정 기준점 = 박스 중심
-    const sd = p[0] < 0.55 ? SIDES[0] : SIDES[1];
+    const sd = p[0] < C.split || SIDES.length < 2 ? SIDES[0] : SIDES[1];
     if (sd.cap && side(p, sd.cap) !== side([0.1, 1], sd.cap)) return { ...it, p, side: sd.key, v: 'excluded' };
     const ok = sd.poly ? inside(p, sd.poly) : side(p, sd.line) === side(sd.store, sd.line);
     return { ...it, p, side: sd.key, v: ok ? 'ok' : 'out' };
@@ -135,7 +150,7 @@ async function loop() {
       lastCT = vid.currentTime;
       const now = (loops * vid.duration + vid.currentTime) * 1000; // 영상 시간 기준(탭이 느려도 3초 = 영상 3초)
       if (out > 0) {
-        if (badSince == null) { badSince = now; log(`허가선 밖 기물 ${out}개 감지 (왼쪽 ${left})`, 'out'); }
+        if (badSince == null) { badSince = now; log(`허가선 밖 기물 ${out}개 감지`, 'out'); }
         if (!alerted && now - badSince >= HOLD) { alerted = true; log(`3초 지속 → 사장님 알림 발송 · 10분 안에 시정 요청`, 'alert'); showPhone(bad.length); }
       } else if (badSince != null && now - badSince > 1500) {
         if (alerted) log('허가선 안으로 정리됨 → 시정 완료 기록', 'ok');
@@ -169,9 +184,9 @@ function draw() {
     }
     ctx.setLineDash([]);
     ctx.font = 'bold 13px sans-serif'; ctx.fillStyle = '#3ddc84';
-    const m = P([(sd.line[0][0] * 0.35 + sd.line[1][0] * 0.65), (sd.line[0][1] * 0.35 + sd.line[1][1] * 0.65)]);
-  }
+      }
   for (const it of items) {
+    if (it.v === 'excluded') continue; // 판정 범위 밖(먼 기물)은 표시하지 않음
     const [x0, y0] = P(it.b), [x1, y1] = P([it.b[2], it.b[3]]), col = it.v === 'ok' ? '#3ddc84' : '#ff6468';
     ctx.strokeStyle = col; ctx.lineWidth = it.v === 'ok' ? 1.5 : 2.5;
     ctx.strokeRect(x0, y0, x1 - x0, y1 - y0);
@@ -180,12 +195,18 @@ function draw() {
     if (false) { ctx.font = 'bold 12px sans-serif'; ctx.fillStyle = col; ctx.fillText(it.c === 'table' ? '테이블 밖' : '의자 밖', x0, y0 - 4); }
   }
   ctx.font = 'bold 15px sans-serif'; ctx.fillStyle = '#fff';
-  ctx.fillText(`CCTV-02 · 2026-12-18 ${clock(vid)}`, Math.max(ox, 0) + 14, Math.min(h, oy + H * s) - 14);
+  ctx.fillText(`CCTV-0${CAM} · 2026-12-18 ${clock(vid)}`, Math.max(ox, 0) + 14, Math.min(h, oy + H * s) - 14);
   requestAnimationFrame(draw);
 }
 
-export function showVideoJudge(onBack) {
+export function showVideoJudge(onBack, cam = 2) {
   if (!root) build();
+  CAM = CONF[cam] ? cam : 2; C = CONF[CAM]; SIDES = C.sides; TILES = C.tiles;
+  if (!vid.src.includes(C.video.split('?')[0])) vid.src = C.video;
+  const tag = 'CCTV-0' + CAM;
+  root.querySelector('.vjTitle').textContent = tag + ' 실영상 판정';
+  root.querySelector('.ph-store').textContent = C.store;
+  root.querySelector('.ph-cam').textContent = tag;
   hud('vjBack').onclick = onBack;
   root.classList.add('on');
   document.body.classList.add('vj');
@@ -193,7 +214,7 @@ export function showVideoJudge(onBack) {
   vid.play().catch(() => {});
   items = []; history = []; badSince = null; alerted = false; loops = 0; lastCT = 0;
   hud('vjLog').replaceChildren(); hud('vjPhone').classList.remove('on');
-  log('3D 관제 → CCTV-02 실영상 전환');
+  log(`3D 관제 → CCTV-0${CAM} 실영상 전환`);
   if (!running) { running = true; requestAnimationFrame(draw); }
   loadModel().then(b => { window.NL_BACKEND_VJ = b; if (!looping) loop(); }).catch(e => { hud('vjState').textContent = '모델을 불러오지 못했어요: ' + e.message; });
 }
@@ -204,4 +225,4 @@ export function hideVideoJudge() {
   document.body.classList.remove('vj');
   vid.pause();
 }
-export function prefetchVideoJudge() { if (!root) build(); }
+export function prefetchVideoJudge(cam = 2) { if (!root) build(); if (!vid.src) vid.src = (CONF[cam] || CONF[2]).video; }
