@@ -187,10 +187,21 @@ body.monitor #cards { grid-template-columns:repeat(5,minmax(0,1fr)) }
 #vjState { color:#9fb0c6; font-size:11px }
 #vjLog li:nth-child(n+4) { display:none }
 .vjBtns { display:flex; gap:6px; flex-wrap:wrap } .vjBtns .lens { padding:7px 12px; border-radius:20px; font-size:12px; text-decoration:none; color:#fff }
-#vjOwner { background:#ff6468 !important }
 #vjHud details.vjNote summary { cursor:pointer; color:#c4d0e3 }
 /* 관제 카드 정리: 위치·알림 카드는 지도와 겹쳐서 숨김 → 3장 */
 body.monitor #location, body.monitor #metric { display:none }
 body.monitor #cards { grid-template-columns:repeat(3,minmax(0,330px)) }
 @media(max-width:1130px) { body.monitor #cards { grid-template-columns:repeat(3,minmax(220px,1fr)) } }
-#vjOwner[hidden] { display:none !important }
+
+/* 사장님 폰 알림 (영상 판정 마지막 장면) */
+#vjPhone { position:absolute; left:28px; bottom:28px; width:250px; height:470px; padding:18px 14px; border-radius:38px; background:linear-gradient(160deg,#1d2a3c,#0a0f17); border:7px solid #20242b; box-shadow:0 24px 60px #000a, 0 0 0 1px #ffffff22; color:#fff; transform:translateY(130%); opacity:0; transition:transform .8s cubic-bezier(.2,.8,.2,1), opacity .5s; z-index:2; font-family:inherit }
+#vjPhone.on { transform:none; opacity:1 }
+#vjPhone .ph-notch { width:80px; height:20px; border-radius:12px; background:#000; margin:0 auto 18px }
+#vjPhone .ph-time { text-align:center; font-size:52px; font-weight:300; line-height:1; letter-spacing:-.03em }
+#vjPhone .ph-date { text-align:center; font-size:11px; color:#c4d0e3; margin:6px 0 22px }
+#vjPhone .ph-card { background:#ffffffe6; color:#111; border-radius:16px; padding:11px 13px; font-size:12px; line-height:1.45; animation:none }
+#vjPhone.on .ph-card { animation:phpop .5s .7s both }
+#vjPhone .ph-card b { display:block; font-size:13px; margin:3px 0 }
+#vjPhone .ph-card p { margin:0 } #vjPhone .ph-app { font-size:10px; color:#666 } #vjPhone .ph-meta { margin-top:5px !important; font-size:10px; color:#777 }
+@keyframes phpop { from { transform:scale(.9); opacity:0 } to { transform:none; opacity:1 } }
+@media (max-width:800px) { #vjPhone { left:auto; right:10px; top:70px; bottom:auto; width:190px; height:auto; padding-bottom:18px; border-radius:28px } #vjPhone .ph-time { font-size:36px } }
