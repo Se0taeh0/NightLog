@@ -1,0 +1,262 @@
+// 나이트로그 1차 투표용 체험 페이지 — 사당1동 밤 지도 + 이벤트 + 카메라 판정 + 해시 체인
+const $ = s => document.querySelector(s);
+const pad = n => String(n).padStart(2, '0');
+const hhmm = t => { const m = (18 * 60 + Math.floor(t)) % 1440; return pad(Math.floor(m / 60)) + ':' + pad(m % 60); };
+
+// ---------- 가상 가게 (위치는 실제 사당로30길 위) ----------
+const ROAD30 = [[37.477257,126.980648],[37.478353,126.980695],[37.479025,126.980725],[37.47982,126.980761],[37.48059,126.980795],[37.481191,126.980822]];
+function lonAt(lat){ for(let i=0;i<ROAD30.length-1;i++){const [a,b]=[ROAD30[i],ROAD30[i+1]]; if(lat>=a[0]&&lat<=b[0]) return a[1]+(b[1]-a[1])*(lat-a[0])/(b[0]-a[0]);} return ROAD30.at(-1)[1]; }
+const STORES = 'A호프 B포차 C치킨 D호프 E포차 F이자카야 G포차 H전집'.split(' ').map((name, i) => {
+  const lat = 37.4777 + i * 0.00045, side = i % 2 ? 1 : -1;
+  return { id: name[0], name, lat, lon: lonAt(lat) + side * 0.00012, side };
+});
+const S = Object.fromEntries(STORES.map(s => [s.id, s]));
+
+// ---------- 카메라 장면 설정 (영상 좌표 0~1) ----------
+const ZONE_OK  = [[0.50,0.47],[0.75,0.47],[0.75,0.70],[0.50,0.70]];
+const ZONE_OUT = [[0.575,0.47],[0.75,0.47],[0.75,0.70],[0.575,0.70]];
+const WALK1 = [[0.40,0.71],[0.85,0.71],[0.85,0.80],[0.40,0.80]];
+const WALK2 = [[0.40,0.63],[0.85,0.63],[0.85,0.76],[0.40,0.76]];
+const ZONE2 = [[0.50,0.45],[0.75,0.45],[0.75,0.62],[0.50,0.62]];
+
+// ---------- 금요일 밤 시나리오 (분: 18:00 기준) ----------
+const EVENTS = [
+  { t: 30,  s: '*', k: 'fix',    m: '8곳 야장 시작 · 설치 기준 화면 확인' },
+  { t: 223, s: 'B', k: 'out',    m: '2번 의자가 허가선 밖 · 3분째', cam: { v: 'pocha1', zone: ZONE_OUT, walk: WALK1 } },
+  { t: 227, s: 'B', k: 'fix',    m: '자진 시정 — 4분 만에 안으로', cam: { v: 'pocha1', zone: ZONE_OK, walk: WALK1 } },
+  { t: 270, s: 'D', k: 'block',  m: '보도 2m 보행 확보 구역에 의자 · 통행 방해', cam: { v: 'pocha2', zone: ZONE2, walk: WALK2 } },
+  { t: 281, s: 'D', k: 'fix',    m: '보행로 다시 확보 (11분)', cam: { v: 'pocha2', zone: ZONE_OK, walk: WALK1 } },
+  { t: 310, s: 'F', k: 'gap',    m: '카메라 가림 → 기록 공백 시작' },
+  { t: 314, s: 'F', k: 'fix',    m: '기록 재개 · 공백 4분은 리포트에 그대로 표시' },
+  { t: 350, s: '*', k: 'warn',   m: '마감 10분 전 알림 → 8곳 사장님 폰' },
+  { t: 368, s: 'B', k: 'closed', m: '철수 완료 00:08 · 구역 안 기물 0' },
+  { t: 372, s: 'A', k: 'closed', m: '철수 완료 00:12' },
+  { t: 376, s: 'C', k: 'closed', m: '철수 완료 00:16' },
+  { t: 380, s: 'E', k: 'out',    m: '마감 후 20분 · 테이블이 아직 밖에 (철수 지연)', cam: { v: 'pocha2', zone: [[0.9,0.9],[0.95,0.9],[0.95,0.95],[0.9,0.95]], walk: WALK1, closed: true } },
+  { t: 384, s: 'D', k: 'closed', m: '철수 완료 00:24' },
+  { t: 390, s: 'H', k: 'closed', m: '철수 완료 00:30' },
+  { t: 396, s: 'E', k: 'closed', m: '철수 완료 00:36 (지연 36분 기록)' },
+  { t: 412, s: 'G', k: 'out',    m: '구역 이탈 15분째 미시정 → 구청 확인 대상', cam: { v: 'pocha1', zone: ZONE_OUT, walk: WALK1 } },
+  { t: 431, s: 'G', k: 'closed', m: '철수 완료 01:11' },
+  { t: 445, s: 'F', k: 'closed', m: '철수 완료 01:25' },
+];
+const KLABEL = { out: '구역 이탈', block: '보행로 막힘', gap: '기록 공백', closed: '철수', fix: '정상', warn: '알림' };
+
+// ---------- 지도 ----------
+const map = L.map('map', { zoomControl: false, attributionControl: true }).setView([37.4792, 126.98075], 18);
+L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, className: 'darktiles', attribution: '© OpenStreetMap contributors' }).addTo(map);
+L.control.zoom({ position: 'topright' }).addTo(map);
+const markers = {}, zones = {};
+STORES.forEach(s => {
+  const dl = 0.00004, l0 = s.lon - s.side * 0.00004, l1 = s.lon + s.side * 0.00003;
+  zones[s.id] = L.rectangle([[s.lat - dl, Math.min(l0, l1)], [s.lat + dl, Math.max(l0, l1)]], { color: '#3ddc84', weight: 1, dashArray: '3 3', fillOpacity: 0.08 }).addTo(map);
+  const icon = L.divIcon({ className: '', html: `<div class="pin" id="pin-${s.id}"></div><div class="pinlabel">${s.name}</div>`, iconSize: [18, 18], iconAnchor: [9, 9] });
+  markers[s.id] = L.marker([s.lat, s.lon], { icon, keyboard: true, title: s.name }).addTo(map).on('click', () => openStore(s.id));
+});
+// 실제 인허가 음식점 위치
+fetch('data/sadang_restaurants.json').then(r => r.json()).then(d => {
+  d.pts.forEach(([la, lo, k]) => L.circleMarker([la, lo], { radius: 2.5, color: '#b48cff', weight: 0, fillOpacity: .7, interactive: false }).addTo(map));
+  RESTN = d;
+});
+let RESTN = null, CITY = null;
+const LVC = { '여유': '#3ddc84', '보통': '#ffd166', '약간 붐빔': '#ff9f1c', '붐빔': '#ff4d4f' };
+async function loadCity() {
+  try { const r = await fetch('/api/citydata'); if (!r.ok) throw 0; CITY = await r.json(); if (!CITY.live) throw 0; }
+  catch { const d = await (await fetch('data/citydata_snapshot.json')).json(), c = d['SeoulRtd.citydata_ppltn'][0];
+    CITY = { area: c.AREA_NM, level: c.AREA_CONGEST_LVL, min: +c.AREA_PPLTN_MIN, max: +c.AREA_PPLTN_MAX, time: c.PPLTN_TIME, live: false,
+      fcst: c.FCST_PPLTN.map(f => ({ t: f.FCST_TIME, level: f.FCST_CONGEST_LVL, min: +f.FCST_PPLTN_MIN, max: +f.FCST_PPLTN_MAX })) }; }
+  drawCity();
+}
+function drawCity() {
+  if (!CITY) return; const h = hhmm(T).slice(0, 2), f = CITY.fcst.find(x => x.t.slice(11, 13) === h);
+  const mx = Math.max(...CITY.fcst.map(x => x.max));
+  $('#city').innerHTML = `<b>사당역 혼잡도</b>${CITY.live ? '<span class="live">실시간</span>' : ' <small>(저장본)</small>'}<br>
+    지금 <span class="lv" style="color:${LVC[CITY.level]}">${CITY.level}</span> ${(CITY.min / 1e4).toFixed(1)}~${(CITY.max / 1e4).toFixed(1)}만 명 <small>${CITY.time.slice(11)} 기준</small><br>
+    <small>${f ? `오늘 ${h}시 예측: <b style="color:${LVC[f.level]}">${f.level}</b> ${(f.min / 1e4).toFixed(1)}~${(f.max / 1e4).toFixed(1)}만` : '예측 범위 밖'}</small>
+    <div class="bars">${CITY.fcst.map(x => `<i class="${x.t.slice(11, 13) === h ? 'now' : ''}" style="height:${Math.round(100 * x.max / mx)}%;background:${LVC[x.level]}"></i>`).join('')}</div>
+    <div class="hrs">${CITY.fcst.map(x => `<span>${x.t.slice(11, 13)}</span>`).join('')}</div>
+    <small>서울시 실시간 도시데이터 · 음식점 점 ${RESTN ? RESTN.pts.length : ''}곳 = 일반음식점 인허가 정보</small>`;
+}
+setInterval(loadCity, 300000);
+const blockLine = L.polyline([], { color: '#ff9f1c', weight: 7, opacity: 0.85 }).addTo(map);
+
+// ---------- 생활인구 → 보행자 수 ----------
+let POP = null, ROADS = [];
+const popAt = t => { if (!POP) return null; const h = (18 + Math.floor(t / 60)) % 24, h2 = (h + 1) % 24, f = (t % 60) / 60;
+  const a = POP[h] || POP[4], b = POP[h2] || POP[4]; return { fs: a.fri_sat + (b.fri_sat - a.fri_sat) * f, base: POP[4].fri_sat }; };
+const cv = $('#walkers'), ctx = cv.getContext('2d');
+let walkers = [];
+function resize() { const r = cv.getBoundingClientRect(), d = devicePixelRatio || 1; cv.width = r.width * d; cv.height = r.height * d; ctx.setTransform(d, 0, 0, d, 0, 0); }
+addEventListener('resize', resize);
+function pickRoad() { let tot = ROADS.reduce((a, r) => a + r.w, 0), x = Math.random() * tot; for (const r of ROADS) { if ((x -= r.w) < 0) return r; } return ROADS[0]; }
+function newWalker() { const r = pickRoad(); return { r, seg: Math.floor(Math.random() * (r.g.length - 1)), f: Math.random(), dir: Math.random() < .5 ? 1 : -1, sp: 0.00000008 + Math.random() * 0.00000008, a: 0 }; }
+function stepWalker(w, dt) {
+  const g = w.r.g; let a = g[w.seg], b = g[w.seg + 1]; const len = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1e-6;
+  w.f += w.dir * w.sp * dt / len;
+  if (w.f > 1) { if (w.seg < g.length - 2) { w.seg++; w.f = 0; } else { w.dir = -1; w.f = 1; } }
+  if (w.f < 0) { if (w.seg > 0) { w.seg--; w.f = 1; } else { w.dir = 1; w.f = 0; } }
+  a = g[w.seg]; b = g[w.seg + 1]; return [a[0] + (b[0] - a[0]) * w.f, a[1] + (b[1] - a[1]) * w.f];
+}
+
+// ---------- 시계 ----------
+let T = 200, playing = true, last = performance.now(), fired = 0;
+const slider = $('#slider'), speedSel = $('#speed');
+$('#play').onclick = () => { playing = !playing; $('#play').textContent = playing ? '❚❚' : '▶'; };
+slider.oninput = () => { T = +slider.value; rebuild(); };
+
+let role = 'gu';
+document.querySelectorAll('.roles button').forEach(b => b.onclick = () => {
+  document.querySelectorAll('.roles button').forEach(x => x.classList.toggle('on', x === b)); role = b.dataset.role; rebuild();
+});
+const visible = e => role === 'gu' ? true : role === 'owner' ? (e.s === 'B' || e.s === '*') : (e.k === 'closed' || e.k === 'warn');
+
+function statusAt(t) {
+  const st = Object.fromEntries(STORES.map(s => [s.id, t >= 30 ? 'ok' : 'closed']));
+  for (const e of EVENTS) { if (e.t > t) break; const ids = e.s === '*' ? [] : [e.s];
+    for (const id of ids) st[id] = e.k === 'fix' ? 'ok' : e.k; }
+  return st;
+}
+const COLORS = { ok: '#3ddc84', out: '#ff4d4f', block: '#ff9f1c', gap: '#8a94a6', closed: '#4c8dff' };
+function paintPins() {
+  const st = statusAt(T);
+  STORES.forEach(s => { const el = document.getElementById('pin-' + s.id); if (!el) return;
+    const c = st[s.id]; el.style.background = COLORS[c]; el.classList.toggle('pulse', c === 'out' || c === 'block');
+    zones[s.id].setStyle({ color: c === 'out' ? '#ff4d4f' : '#3ddc84' }); });
+  const d = S.D; blockLine.setLatLngs(st.D === 'block' ? [[d.lat - 0.00006, lonAt(d.lat)], [d.lat + 0.00006, lonAt(d.lat)]] : []);
+  // KPI
+  const vals = Object.values(st), n = k => vals.filter(v => v === k).length;
+  let html;
+  if (role === 'gu') html = [[n('ok') + n('out') + n('block') + n('gap'), '운영 중'], [n('out') + n('block'), '지금 확인 필요'], [n('closed') + '/8', '철수 완료']];
+  else if (role === 'owner') html = [[{ ok: '정상', out: '이탈', closed: '철수', block: '막힘', gap: '공백' }[st.B], 'B포차 지금'], [T >= 227 ? '4분' : T >= 223 ? '진행 중' : '0분', '오늘 이탈 시간'], [T >= 368 ? '00:08' : '—', '철수 시각']];
+  else html = [[n('closed') + '/8', '철수 완료'], [T >= 350 ? '00:00' : '—', '협약 마감'], [EVENTS.filter(e => e.k === 'closed' && e.t <= T).map(e => e.t).reduce((a, b) => Math.max(a, b), 0) ? hhmm(EVENTS.filter(e => e.k === 'closed' && e.t <= T).map(e => e.t).reduce((a, b) => Math.max(a, b), 0)) : '—', '마지막 철수']];
+  $('#kpis').innerHTML = html.map(([b, s]) => `<div class="kpi"><b>${b}</b><span>${s}</span></div>`).join('');
+  $('#feedTitle').textContent = { gu: '실시간 이벤트 (구청·협의체)', owner: 'B포차 알림', resident: '오늘 밤 철수 기록' }[role];
+}
+
+// ---------- 이벤트 피드·토스트 ----------
+function evLabel(e) { return `${e.s === '*' ? '전체' : S[e.s].name} · ${KLABEL[e.k]}`; }
+function feedItem(e) {
+  const li = document.createElement('li'); li.className = e.k; li.tabIndex = 0;
+  li.innerHTML = `<b>${hhmm(e.t)}</b> ${evLabel(e)}<small>${e.m}${e.cam ? ' · 눌러서 카메라 판정 보기' : ''}</small>`;
+  li.onclick = li.onkeydown = ev => { if (ev.type === 'keydown' && ev.key !== 'Enter') return; e.cam ? openCam(e) : e.s !== '*' && openStore(e.s); };
+  return li;
+}
+function toast(e) {
+  const d = document.createElement('div'); d.className = 'toast ' + e.k; d.innerHTML = `🔔 <b>${hhmm(e.t)}</b> ${evLabel(e)} — ${e.m}`;
+  d.onclick = () => { e.cam ? openCam(e) : e.s !== '*' && openStore(e.s); d.remove(); };
+  $('#toasts').prepend(d); setTimeout(() => d.remove(), 6000);
+  if (e.s !== '*') map.panTo([S[e.s].lat, S[e.s].lon], { animate: true });
+}
+function rebuild() {
+  $('#feed').innerHTML = ''; fired = 0;
+  for (const e of EVENTS) { if (e.t > T) break; fired++; if (visible(e)) $('#feed').prepend(feedItem(e)); }
+  paintPins(); rebuildChain();
+}
+
+// ---------- 해시 체인 ----------
+let chain = [], anchor = null, tampered = false;
+const sha = async s => [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s)))].map(b => b.toString(16).padStart(2, '0')).join('');
+async function rebuildChain() {
+  const recs = EVENTS.filter(e => e.t <= T && e.s !== '*').map(e => ({ t: hhmm(e.t), store: e.s, kind: e.k, note: e.m }));
+  let prev = '0'.repeat(64); chain = [];
+  for (const r of recs) { const h = await sha(prev + JSON.stringify(r)); chain.push({ r, h, prev }); prev = h; }
+  anchor = chain.length ? chain.at(-1).h : null; tampered = false; drawChain();
+}
+function drawChain(bad = -1) {
+  $('#chain').innerHTML = chain.slice().reverse().map((c, ri) => { const i = chain.length - 1 - ri;
+    return `<li class="${bad >= 0 && i >= bad ? 'bad' : ''}">${c.r.t} ${c.r.store} ${KLABEL[c.r.kind]} · ${c.h.slice(0, 10)}…${bad === i ? ' ← 여기서 어긋남' : ''}</li>`; }).join('')
+    + (anchor ? `<li>사장님 폰에 받아 둔 마지막 값: ${anchor.slice(0, 10)}…</li>` : '');
+}
+$('#tamper').onclick = () => {
+  const i = chain.findIndex(c => c.r.kind === 'out'); if (i < 0) { alert('아직 고칠 이탈 기록이 없어요. 시계를 21:43 뒤로 옮겨 보세요.'); return; }
+  chain[i].r = { ...chain[i].r, kind: 'fix', note: '(서버에서 몰래 수정) 이상 없음' }; tampered = true; drawChain();
+  toast({ t: T, s: chain[i].r.store, k: 'warn', m: `${chain[i].r.t} 이탈 기록을 '정상'으로 바꿨습니다. 이제 [검증]을 눌러 보세요.` });
+};
+$('#verify').onclick = async () => {
+  let prev = '0'.repeat(64), bad = -1;
+  for (let i = 0; i < chain.length; i++) { const h = await sha(prev + JSON.stringify(chain[i].r)); if (bad < 0 && h !== chain[i].h) bad = i; prev = h; }
+  // 서버가 해시까지 다시 계산해도, 사장님 폰에 받아 둔 마지막 값과 달라진다
+  if (bad < 0 && prev !== anchor) bad = 0;
+  drawChain(bad);
+  toast(bad < 0 ? { t: T, s: '*', k: 'fix', m: '검증 통과 — 기록이 그대로예요' } : { t: T, s: '*', k: 'out', m: `변조 적발 — ${chain[bad].r.t} 줄부터 어긋남` });
+};
+
+// ---------- 카메라 판정 ----------
+const META = {};
+const dlg = $('#cam'), vid = $('#vid'), ov = $('#ov'), octx = ov.getContext('2d');
+let cam = null, drag = -1;
+async function loadMeta(v) { if (!META[v]) META[v] = await (await fetch('media/' + v + '.json')).json(); return META[v]; }
+const inPoly = (p, poly) => { let c = false; for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) { const [xi, yi] = poly[i], [xj, yj] = poly[j];
+  if ((yi > p[1]) !== (yj > p[1]) && p[0] < (xj - xi) * (p[1] - yi) / (yj - yi) + xi) c = !c; } return c; };
+async function openCam(e) {
+  const m = await loadMeta(e.cam.v);
+  cam = { e, m, zone: e.cam.zone.map(p => [...p]), walk: e.cam.walk.map(p => [...p]), items: m.registered.filter(r => r.b[0] > 0.45 && r.b[0] < 0.8) };
+  $('#camTitle').textContent = `${S[e.s].name} · ${hhmm(e.t)} · ${KLABEL[e.k]}`;
+  vid.src = 'media/' + e.cam.v + '.mp4'; wasPlaying = playing; playing = false; dlg.showModal(); vid.play().catch(() => {});
+  requestAnimationFrame(drawCam);
+}
+function openStore(id) { const e = [...EVENTS].reverse().find(x => x.s === id && x.cam && x.t <= T) || { t: T, s: id, k: 'fix', m: '', cam: { v: 'pocha1', zone: ZONE_OK, walk: WALK1 } }; openCam(e); }
+let wasPlaying = true;
+$('#camClose').onclick = () => dlg.close();
+dlg.addEventListener('close', () => { vid.pause(); playing = wasPlaying; last = performance.now(); });
+function judge() {
+  return cam.items.map(it => { const p = [(it.b[0] + it.b[2]) / 2, it.b[3]];
+    const v = inPoly(p, cam.walk) ? 'block' : inPoly(p, cam.zone) ? 'ok' : 'out'; return { ...it, p, v }; });
+}
+function drawCam() {
+  if (!dlg.open || !cam) return;
+  const r = ov.getBoundingClientRect(), d = devicePixelRatio || 1; if (ov.width !== Math.round(r.width * d)) { ov.width = r.width * d; ov.height = r.height * d; }
+  const W = ov.width, H = ov.height; octx.clearRect(0, 0, W, H);
+  const poly = (pts, stroke, fill) => { octx.beginPath(); pts.forEach(([x, y], i) => i ? octx.lineTo(x * W, y * H) : octx.moveTo(x * W, y * H)); octx.closePath(); octx.fillStyle = fill; octx.fill(); octx.lineWidth = 3 * d; octx.strokeStyle = stroke; octx.stroke(); };
+  poly(cam.walk, '#ff4d4f', '#ff4d4f22'); poly(cam.zone, '#3ddc84', '#3ddc8418');
+  cam.zone.forEach(([x, y]) => { octx.beginPath(); octx.arc(x * W, y * H, 7 * d, 0, 7); octx.fillStyle = '#3ddc84'; octx.fill(); });
+  // 이번 프레임 원시 인식 결과(얇게)
+  const fi = Math.min(cam.m.frames.length - 1, Math.floor(vid.currentTime * cam.m.fps));
+  octx.lineWidth = 1 * d; octx.strokeStyle = '#ffffff55';
+  (cam.m.frames[fi] || []).forEach(o => { if (o.c === 'person') return; octx.strokeRect(o.b[0] * W, o.b[1] * H, (o.b[2] - o.b[0]) * W, (o.b[3] - o.b[1]) * H); });
+  const res = cam.e.cam.closed ? cam.items.map(it => ({ ...it, p: [(it.b[0] + it.b[2]) / 2, it.b[3]], v: 'late' })) : judge();
+  const col = { ok: '#3ddc84', out: '#ff4d4f', block: '#ff9f1c', late: '#ff4d4f' };
+  res.forEach((o, i) => { octx.lineWidth = 3 * d; octx.strokeStyle = col[o.v]; octx.strokeRect(o.b[0] * W, o.b[1] * H, (o.b[2] - o.b[0]) * W, (o.b[3] - o.b[1]) * H);
+    octx.fillStyle = col[o.v]; octx.beginPath(); octx.arc(o.p[0] * W, o.p[1] * H, 5 * d, 0, 7); octx.fill();
+    octx.font = `${13 * d}px sans-serif`; octx.fillText(`${i + 1}번 의자`, o.b[0] * W, o.b[1] * H - 5 * d); });
+  const bad = res.filter(o => o.v !== 'ok'), V = $('#verdict');
+  if (cam.e.cam.closed) { V.className = 'verdict bad'; V.textContent = `마감 후 기물 ${res.length}개 남음 · 철수 지연`; }
+  else if (!bad.length) { V.className = 'verdict'; V.textContent = '모두 허가 구역 안 · 정상'; }
+  else if (bad.some(o => o.v === 'block')) { V.className = 'verdict warn'; V.textContent = `보행 확보 구역 침범 ${bad.filter(o => o.v === 'block').length}개 · 통행 방해`; }
+  else { V.className = 'verdict bad'; V.textContent = `허가선 밖 ${bad.length}개 · 구역 이탈`; }
+  $('#items').innerHTML = res.map((o, i) => `<li>${o.v === 'ok' ? '🟢' : o.v === 'block' ? '🟠' : '🔴'} ${i + 1}번 의자 — ${{ ok: '구역 안', out: '허가선 밖', block: '보도 2m 구역 위', late: '마감 후 남음' }[o.v]}</li>`).join('');
+  $('#phoneMsg').innerHTML = bad.length || cam.e.cam.closed
+    ? `🔔 <b>나이트로그</b><br>${bad.length ? bad.map(o => res.indexOf(o) + 1).join(', ') + '번 의자' : '기물'}가 ${cam.e.cam.closed ? '마감 뒤에도 밖에 있어요' : bad[0].v === 'block' ? '보행로를 막고 있어요' : '허가선 밖에 있어요'}. 지금 들이면 '자진 시정'으로 남아요. (구청보다 먼저 사장님께)`
+    : `✅ <b>나이트로그</b><br>모두 구역 안이에요.`;
+  requestAnimationFrame(drawCam);
+}
+const evPt = ev => { const r = ov.getBoundingClientRect(); return [(ev.clientX - r.left) / r.width, (ev.clientY - r.top) / r.height]; };
+ov.addEventListener('pointerdown', ev => { if (!cam) return; const p = evPt(ev); const r = ov.getBoundingClientRect();
+  drag = cam.zone.findIndex(([x, y]) => Math.hypot((x - p[0]) * r.width, (y - p[1]) * r.height) < 22); if (drag >= 0) ov.setPointerCapture(ev.pointerId); });
+ov.addEventListener('pointermove', ev => { if (drag < 0) return; const p = evPt(ev); cam.zone[drag] = [Math.max(0, Math.min(1, p[0])), Math.max(0, Math.min(1, p[1]))]; });
+ov.addEventListener('pointerup', () => drag = -1);
+
+// ---------- 루프 ----------
+function frame(now) {
+  const dt = Math.min(100, now - last); last = now;
+  if (playing) { T = Math.min(600, T + dt / 1000 * +speedSel.value); slider.value = T;
+    while (fired < EVENTS.length && EVENTS[fired].t <= T) { const e = EVENTS[fired++]; if (visible(e)) { $('#feed').prepend(feedItem(e)); toast(e); } paintPins(); rebuildChain(); }
+    if (T >= 600) { playing = false; $('#play').textContent = '▶'; } }
+  $('#clock').textContent = hhmm(T);
+  if (CITY && (frame.h !== hhmm(T).slice(0, 2))) { frame.h = hhmm(T).slice(0, 2); drawCity(); }
+  const P = popAt(T);
+  if (P) { $('#pop').textContent = `사당제1동 생활인구 ${Math.round(P.fs).toLocaleString()}명 (금·토 ${hhmm(T).slice(0, 2)}시 평균)`;
+    const lo = Math.min(...Object.values(POP).map(v => v.fri_sat)), hi = Math.max(...Object.values(POP).map(v => v.fri_sat));
+    const target = Math.round(60 + 440 * (P.fs - lo) / (hi - lo));
+    while (walkers.length < target) walkers.push(newWalker()); if (walkers.length > target) walkers.length = target; }
+  ctx.clearRect(0, 0, cv.width, cv.height);
+  if (ROADS.length) { ctx.fillStyle = '#ffe9a8'; ctx.shadowColor = '#ffd166'; ctx.shadowBlur = 6;
+    for (const w of walkers) { const ll = stepWalker(w, dt), pt = map.latLngToContainerPoint(ll); ctx.beginPath(); ctx.arc(pt.x, pt.y, 3, 0, 7); ctx.fill(); } ctx.shadowBlur = 0; }
+  requestAnimationFrame(frame);
+}
+(async () => {
+  resize();
+  [ROADS, POP] = await Promise.all([fetch('data/roads_lite.json').then(r => r.json()), fetch('data/sadang_pop.json').then(r => r.json())]);
+  map.fitBounds(STORES.map(s => [s.lat, s.lon]), { padding: [70, 70], maxZoom: 18 });
+  rebuild(); loadCity(); requestAnimationFrame(frame);
+})();
