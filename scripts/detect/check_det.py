@@ -62,8 +62,13 @@ def stats(data):
 if __name__ == "__main__":
     media = Path(__file__).resolve().parents[2] / "web/media"
     videos = sorted(media.glob("*.mp4"))
-    assert videos and {v.with_suffix(".det.json") for v in videos} == {p for p in media.glob("*.det.json") if not p.name.startswith("_mock")}
+    dets = {p for p in media.glob("*.det.json") if not p.name.startswith("_mock")}
+    # det.json 은 영상이 있는 것만 허용. 영상만 있고 det.json 이 없는 것은 "기존 방식 표시"로 알리고 넘어간다(팀원이 영상을 추가해도 검사가 깨지지 않게).
+    assert videos and dets and dets <= {v.with_suffix(".det.json") for v in videos}
     for video in videos:
+        if video.with_suffix(".det.json") not in dets:
+            print(video.stem, "det.json 없음 - 기존 방식으로 표시", flush=True)
+            continue
         old, new = (read(video.with_suffix(s)) for s in (".json", ".det.json"))
         print(video.stem, len(old["frames"]), stats(old), "->", stats(new), flush=True)
         check(old, new)
