@@ -1,0 +1,115 @@
+{
+  "env1": [
+    {
+      "SERIAL": "OC3CL200118",
+      "SENSING_TIME": "2026-12-18_16:07:00",
+      "AUTONOMOUS_DISTRICT": "Dongjak-gu",
+      "ADMINISTRATIVE_DISTRICT": "Sadang1(il)-dong",
+      "MIN_NOISE": "53",
+      "AVG_NOISE": "55",
+      "MAX_NOISE": "59",
+      "DATA_NO": "1",
+      "DATE": "2026-12-18 16:07:51"
+    },
+    {
+      "SERIAL": "V02Q1940194",
+      "SENSING_TIME": "2026-12-18_16:07:00",
+      "AUTONOMOUS_DISTRICT": "Dongjak-gu",
+      "ADMINISTRATIVE_DISTRICT": "Sadang1(il)-dong",
+      "MIN_NOISE": "42",
+      "AVG_NOISE": "45",
+      "MAX_NOISE": "50",
+      "DATA_NO": "1",
+      "DATE": "2026-12-18 16:07:43"
+    }
+  ],
+  "previous": [
+    {
+      "SERIAL": "V02Q1940194",
+      "SENSING_TIME": "2026-12-17_23:07:00",
+      "AUTONOMOUS_DISTRICT": "Dongjak-gu",
+      "ADMINISTRATIVE_DISTRICT": "Sadang1(il)-dong",
+      "MIN_NOISE": "40",
+      "AVG_NOISE": "42",
+      "MAX_NOISE": "47",
+      "DATA_NO": "1",
+      "DATE": "2026-12-17 23:07:31"
+    },
+    {
+      "SERIAL": "OC3CL200118",
+      "SENSING_TIME": "2026-12-17_23:07:00",
+      "AUTONOMOUS_DISTRICT": "Dongjak-gu",
+      "ADMINISTRATIVE_DISTRICT": "Sadang1(il)-dong",
+      "MIN_NOISE": "52",
+      "AVG_NOISE": "55",
+      "MAX_NOISE": "59",
+      "DATA_NO": "1",
+      "DATE": "2026-12-17 23:07:11"
+    }
+  ],
+  "sales": [
+    {
+      "STDR_YYQU_CD": "20262",
+      "TRDAR_CD": "3130274",
+      "TRDAR_CD_NM": "사당1동먹자골목상점가(사당1동먹자골목)",
+      "SVC_INDUTY_CD": "CS100001",
+      "SVC_INDUTY_CD_NM": "한식음식점",
+      "TMZON_21_24_SELNG_AMT": "2304402784",
+      "TMZON_00_06_SELNG_AMT": "395114773"
+    },
+    {
+      "STDR_YYQU_CD": "20262",
+      "TRDAR_CD": "3130274",
+      "TRDAR_CD_NM": "사당1동먹자골목상점가(사당1동먹자골목)",
+      "SVC_INDUTY_CD": "CS100002",
+      "SVC_INDUTY_CD_NM": "중식음식점",
+      "TMZON_21_24_SELNG_AMT": "85827994",
+      "TMZON_00_06_SELNG_AMT": "13339198"
+    },
+    {
+      "STDR_YYQU_CD": "20262",
+      "TRDAR_CD": "3130274",
+      "TRDAR_CD_NM": "사당1동먹자골목상점가(사당1동먹자골목)",
+      "SVC_INDUTY_CD": "CS100003",
+      "SVC_INDUTY_CD_NM": "일식음식점",
+      "TMZON_21_24_SELNG_AMT": "135269645",
+      "TMZON_00_06_SELNG_AMT": ""
+    },
+    {
+      "STDR_YYQU_CD": "20262",
+      "TRDAR_CD": "3130274",
+      "TRDAR_CD_NM": "사당1동먹자골목상점가(사당1동먹자골목)",
+      "SVC_INDUTY_CD": "CS100009",
+      "SVC_INDUTY_CD_NM": "호프-간이주점",
+      "TMZON_21_24_SELNG_AMT": "914173875",
+      "TMZON_00_06_SELNG_AMT": "186443736"
+    },
+    {
+      "STDR_YYQU_CD": "20262",
+      "TRDAR_CD": "3130274",
+      "TRDAR_CD_NM": "사당1동먹자골목상점가(사당1동먹자골목)",
+      "SVC_INDUTY_CD": "CS100004",
+      "SVC_INDUTY_CD_NM": "양식음식점",
+      "TMZON_21_24_SELNG_AMT": "465805",
+      "TMZON_00_06_SELNG_AMT": "1057765"
+    },
+    {
+      "STDR_YYQU_CD": "20262",
+      "TRDAR_CD": "3130274",
+      "TRDAR_CD_NM": "사당1동먹자골목상점가(사당1동먹자골목)",
+      "SVC_INDUTY_CD": "CS100010",
+      "SVC_INDUTY_CD_NM": "커피-음료",
+      "TMZON_21_24_SELNG_AMT": "11189163",
+      "TMZON_00_06_SELNG_AMT": "542916"
+    },
+    {
+      "STDR_YYQU_CD": "20262",
+      "TRDAR_CD": "3130274",
+      "TRDAR_CD_NM": "사당1동먹자골목상점가(사당1동먹자골목)",
+      "SVC_INDUTY_CD": "CS100007",
+      "SVC_INDUTY_CD_NM": "치킨전문점",
+      "TMZON_21_24_SELNG_AMT": "88571966",
+      "TMZON_00_06_SELNG_AMT": "30536508"
+    }
+  ]
+}
