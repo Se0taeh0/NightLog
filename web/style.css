@@ -69,3 +69,7 @@ dialog::backdrop{background:#000a}
 .ln{display:inline-block;width:16px;height:4px;background:linear-gradient(90deg,#3ddc84,#ffd166,#ff4d4f);margin-right:4px;vertical-align:2px}
 .live-grid{display:grid;grid-template-columns:1fr 1fr;gap:4px;margin:8px 0 4px}
 .live-grid div{background:#0f1420;border-radius:6px;padding:4px 6px}.live-grid small{display:block;font-size:10px}.live-grid b{font-size:13px}.live-grid i{font-style:normal;font-size:10px;color:#ffd166}
+
+body.anon .pinlabel{display:none}
+.camlink{margin-left:auto;padding:6px 12px;border-radius:16px;background:#3ddc84;color:#0b0f17;font-weight:700;text-decoration:none;font-size:13px;white-space:nowrap}
+.alertmin{margin:6px 0 2px;font-size:12px}.alertmin b{color:#ffd166;font-size:14px}
