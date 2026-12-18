@@ -6,7 +6,7 @@
 import glob, json, os, subprocess, sys, tempfile
 from ultralytics import YOLO
 
-NAMES = {56: 'chair', 60: 'table', 13: 'bench', 0: 'person'}
+NAMES = {56: 'chair', 60: 'table', 13: 'bench'}  # 사람은 저장하지 않음
 
 def iou(a, b):
     x1, y1, x2, y2 = max(a[0], b[0]), max(a[1], b[1]), min(a[2], b[2]), min(a[3], b[3])
