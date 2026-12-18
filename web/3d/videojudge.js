@@ -3,7 +3,7 @@
 // 허가선은 '설치 때 한 번 지정'하는 값: 왼쪽은 바닥의 노란 점선, 오른쪽은 시연용 가정선(영상 좌표 0~1).
 import { $ } from './ui.js';
 
-const VIDEO = 'media/cctv02.mp4?v=vj1';
+const VIDEO = 'media/cctv02.mp4?v=vj2143';
 const W = 1280, H = 720;
 const SIDES = [
   { key: 'L', name: '왼쪽 야장', line: [[747 / W, 156 / H], [150 / W, 750 / H]], store: [0, 1], basis: '바닥 노란 점선',
@@ -28,7 +28,7 @@ const inside = ([x, y], poly) => {
   }
   return c;
 };
-const clock = v => { const s = 34 * 60 + 12 + Math.floor(v.currentTime); return `21:${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`; };
+const clock = v => { const s = 43 * 60 + Math.floor(v.currentTime); return `21:${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`; };
 
 let loops = 0, lastCT = 0, looping = false, root, vid, cv, ctx, hud, worker, loading, running = false, items = [], history = [], badSince = null, alerted = false, seq = 0;
 const wait = new Map();
