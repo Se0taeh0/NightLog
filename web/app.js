@@ -12,31 +12,39 @@ const STORES = 'A호프 B포차 C치킨 D호프 E포차 F이자카야 G포차 H�
 });
 const S = Object.fromEntries(STORES.map(s => [s.id, s]));
 
-// ---------- 카메라 장면 설정 (영상 좌표 0~1, 바닥에 긋는 줄 두 개) ----------
-// 허가선: 가게 쪽(화면 위)이 허가 구역. 보행 확보선: 이 줄을 넘으면 보도 2m 침범.
-const L_OK   = [[0.45, 0.680], [1.00, 0.720]];   // 기물 모두 안쪽
-const L_TIGHT= [[0.45, 0.615], [1.00, 0.655]];   // 협약 면적대로 그은 줄 → 의자 일부가 넘음
-const W_OK   = [[0.40, 0.760], [1.00, 0.800]];
-const W_IN   = [[0.45, 0.630], [1.00, 0.670]];   // 보행 확보선이 의자 위를 지남
-const L_ZERO = [[0.45, 0.560], [1.00, 0.560]];   // 마감 후: 허가 구역 0
+// ---------- 카메라 장면: 줄은 영상의 의자 위치에서 자동으로 잡는다 ----------
+// mode: ok(모두 안쪽) / tight(협약 면적대로 그어 일부가 넘음) / walk(보행 확보선이 의자 위) / zero(마감 후)
+const stableItems = m => m.registered.filter(r => r.c !== 'person' && r.hits.length >= Math.max(3, m.frames.length * 0.25));
+function sceneLines(m, mode) {
+  const it = stableItems(m), feet = it.map(r => r.b[3]).sort((x, y) => x - y), tops = it.map(r => r.b[1]);
+  const x0 = Math.max(0, Math.min(...it.map(r => r.b[0])) - 0.08), x1 = Math.min(1, Math.max(...it.map(r => r.b[2])) + 0.08);
+  const H = y => [[x0, y], [x1, y]], ymax = feet.at(-1), k = Math.max(1, Math.ceil(feet.length * 2 / 3));
+  const mid = feet[k] - feet[k - 1] > 0.004 ? (feet[k - 1] + feet[k]) / 2 : feet[k - 1] - 0.008;
+  if (mode === 'tight') return { zone: H(mid), walk: H(Math.min(.99, ymax + 0.09)) };
+  if (mode === 'walk') return { zone: H(Math.min(.99, ymax + 0.03)), walk: H(mid) };
+  if (mode === 'zero') return { zone: H(Math.max(0.01, Math.min(...tops) - 0.04)), walk: H(Math.min(.99, ymax + 0.09)) };
+  return { zone: H(Math.min(.98, ymax + 0.03)), walk: H(Math.min(.99, ymax + 0.09)) };
+}
 // ---------- 금요일 밤 시나리오 (분: 18:00 기준) ----------
 const EVENTS = [
   { t: 30,  s: '*', k: 'fix',    m: '8곳 야장 시작 · 설치 기준 화면 확인' },
-  { t: 223, s: 'B', k: 'out',    m: '의자 3개가 허가선 밖 · 3분째', cam: { v: 'pocha1', zone: L_TIGHT, walk: W_OK } },
-  { t: 227, s: 'B', k: 'fix',    m: '자진 시정 — 4분 만에 안으로', cam: { v: 'pocha1', zone: L_OK, walk: W_OK } },
-  { t: 270, s: 'D', k: 'block',  m: '보도 2m 보행 확보 구역에 의자 · 통행 방해', cam: { v: 'pocha2', zone: L_OK, walk: W_IN } },
-  { t: 281, s: 'D', k: 'fix',    m: '보행로 다시 확보 (11분)', cam: { v: 'pocha2', zone: L_OK, walk: W_OK } },
+  { t: 223, s: 'B', k: 'out',    m: '의자 3개가 허가선 밖 · 3분째', cam: { v: 'pocha1', mode: 'tight' } },
+  { t: 227, s: 'B', k: 'fix',    m: '자진 시정 — 4분 만에 안으로', cam: { v: 'pocha1', mode: 'ok' } },
+  { t: 270, s: 'D', k: 'block',  m: '보도 2m 보행 확보 구역에 의자 · 통행 방해', cam: { v: 'pocha2', mode: 'walk' } },
+  { t: 281, s: 'D', k: 'fix',    m: '보행로 다시 확보 (11분)', cam: { v: 'pocha2', mode: 'ok' } },
   { t: 310, s: 'F', k: 'gap',    m: '카메라 가림 → 기록 공백 시작' },
   { t: 314, s: 'F', k: 'fix',    m: '기록 재개 · 공백 4분은 리포트에 그대로 표시' },
+  { t: 322, s: 'F', k: 'out',    m: '테이블·의자 일부가 허가선 밖 (손님 몰림)', cam: { v: 'izakaya', mode: 'tight' } },
+  { t: 329, s: 'F', k: 'fix',    m: '자진 시정 — 7분 만에 안으로', cam: { v: 'izakaya', mode: 'ok' } },
   { t: 350, s: '*', k: 'warn',   m: '마감 10분 전 알림 → 8곳 사장님 폰' },
   { t: 368, s: 'B', k: 'closed', m: '철수 완료 00:08 · 구역 안 기물 0' },
   { t: 372, s: 'A', k: 'closed', m: '철수 완료 00:12' },
   { t: 376, s: 'C', k: 'closed', m: '철수 완료 00:16' },
-  { t: 380, s: 'E', k: 'out',    m: '마감 후 20분 · 테이블이 아직 밖에 (철수 지연)', cam: { v: 'pocha2', zone: L_ZERO, walk: W_OK, closed: true } },
+  { t: 380, s: 'E', k: 'out',    m: '마감 후 20분 · 테이블이 아직 밖에 (철수 지연)', cam: { v: 'pocha2', mode: 'zero', closed: true } },
   { t: 384, s: 'D', k: 'closed', m: '철수 완료 00:24' },
   { t: 390, s: 'H', k: 'closed', m: '철수 완료 00:30' },
   { t: 396, s: 'E', k: 'closed', m: '철수 완료 00:36 (지연 36분 기록)' },
-  { t: 412, s: 'G', k: 'out',    m: '구역 이탈 15분째 미시정 → 구청 확인 대상', cam: { v: 'pocha1', zone: L_TIGHT, walk: W_OK } },
+  { t: 412, s: 'G', k: 'out',    m: '구역 이탈 15분째 미시정 → 구청 확인 대상', cam: { v: 'pocha1', mode: 'tight' } },
   { t: 431, s: 'G', k: 'closed', m: '철수 완료 01:11' },
   { t: 445, s: 'F', k: 'closed', m: '철수 완료 01:25' },
 ];
@@ -229,12 +237,13 @@ const inPoly = (p, poly) => { let c = false; for (let i = 0, j = poly.length - 1
   if ((yi > p[1]) !== (yj > p[1]) && p[0] < (xj - xi) * (p[1] - yi) / (yj - yi) + xi) c = !c; } return c; };
 async function openCam(e) {
   const m = await loadMeta(e.cam.v);
-  cam = { e, m, zone: e.cam.zone.map(p => [...p]), walk: e.cam.walk.map(p => [...p]), items: m.registered.filter(r => r.b[0] > 0.45 && r.b[0] < 0.8 && r.c !== 'person') };
+  const ln = sceneLines(m, e.cam.mode || 'ok');
+  cam = { e, m, zone: ln.zone, walk: ln.walk, items: stableItems(m) };
   $('#camTitle').textContent = `${S[e.s].name} · ${hhmm(e.t)} · ${KLABEL[e.k]}`;
   vid.src = 'media/' + e.cam.v + '.mp4'; wasPlaying = playing; playing = false; dlg.showModal(); vid.play().catch(() => {});
   requestAnimationFrame(drawCam);
 }
-function openStore(id) { const e = [...EVENTS].reverse().find(x => x.s === id && x.cam && x.t <= T) || { t: T, s: id, k: 'fix', m: '', cam: { v: 'pocha1', zone: L_OK, walk: W_OK } }; openCam(e); }
+function openStore(id) { const e = [...EVENTS].reverse().find(x => x.s === id && x.cam && x.t <= T) || { t: T, s: id, k: 'fix', m: '', cam: { v: 'pocha1', mode: 'ok' } }; openCam(e); }
 let wasPlaying = true;
 $('#camClose').onclick = () => dlg.close();
 dlg.addEventListener('close', () => { vid.pause(); playing = wasPlaying; last = performance.now(); });
@@ -264,15 +273,15 @@ function drawCam() {
   const col = { ok: '#3ddc84', out: '#ff4d4f', block: '#ff9f1c', late: '#ff4d4f' };
   res.forEach((o, i) => { octx.lineWidth = 3 * d; octx.strokeStyle = col[o.v]; octx.strokeRect(o.b[0] * W, o.b[1] * H, (o.b[2] - o.b[0]) * W, (o.b[3] - o.b[1]) * H);
     octx.fillStyle = col[o.v]; octx.beginPath(); octx.arc(o.p[0] * W, o.p[1] * H, 5 * d, 0, 7); octx.fill();
-    octx.font = `${13 * d}px sans-serif`; octx.fillText(`${i + 1}번 의자`, o.b[0] * W, o.b[1] * H - 5 * d); });
+    octx.font = `${13 * d}px sans-serif`; octx.fillText(res.length > 5 ? `${i + 1}` : `${i + 1}번 ${o.c === 'table' ? '테이블' : '의자'}`, o.b[0] * W, o.b[1] * H - 5 * d); });
   const bad = res.filter(o => o.v !== 'ok'), V = $('#verdict');
   if (cam.e.cam.closed) { V.className = 'verdict bad'; V.textContent = `마감 후 기물 ${res.length}개 남음 · 철수 지연`; }
   else if (!bad.length) { V.className = 'verdict'; V.textContent = '모두 허가 구역 안 · 정상'; }
   else if (bad.some(o => o.v === 'block')) { V.className = 'verdict warn'; V.textContent = `보행 확보 구역 침범 ${bad.filter(o => o.v === 'block').length}개 · 통행 방해`; }
   else { V.className = 'verdict bad'; V.textContent = `허가선 밖 ${bad.length}개 · 구역 이탈`; }
-  $('#items').innerHTML = res.map((o, i) => `<li>${o.v === 'ok' ? '🟢' : o.v === 'block' ? '🟠' : '🔴'} ${i + 1}번 의자 — ${{ ok: '구역 안', out: '허가선 밖', block: '보도 2m 구역 위', late: '마감 후 남음' }[o.v]}</li>`).join('');
+  $('#items').innerHTML = res.map((o, i) => `<li>${o.v === 'ok' ? '🟢' : o.v === 'block' ? '🟠' : '🔴'} ${i + 1}번 ${o.c === 'table' ? '테이블' : '의자'} — ${{ ok: '구역 안', out: '허가선 밖', block: '보도 2m 구역 위', late: '마감 후 남음' }[o.v]}</li>`).join('');
   $('#phoneMsg').innerHTML = bad.length || cam.e.cam.closed
-    ? `🔔 <b>나이트로그</b><br>${bad.length ? bad.map(o => res.indexOf(o) + 1).join(', ') + '번 의자' : '기물'}가 ${cam.e.cam.closed ? '마감 뒤에도 밖에 있어요' : bad[0].v === 'block' ? '보행로를 막고 있어요' : '허가선 밖에 있어요'}. 지금 들이면 '자진 시정'으로 남아요. (구청보다 먼저 사장님께)`
+    ? `🔔 <b>나이트로그</b><br>${bad.length ? bad.map(o => res.indexOf(o) + 1).join(', ') + '번 기물' : '기물'}가 ${cam.e.cam.closed ? '마감 뒤에도 밖에 있어요' : bad[0].v === 'block' ? '보행로를 막고 있어요' : '허가선 밖에 있어요'}. 지금 들이면 '자진 시정'으로 남아요. (구청보다 먼저 사장님께)`
     : `✅ <b>나이트로그</b><br>모두 구역 안이에요.`;
   requestAnimationFrame(drawCam);
 }

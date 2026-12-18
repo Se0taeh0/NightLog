@@ -45,3 +45,7 @@
 - 보행자 수: 서울 생활인구 행정동 OA-23016 사당제1동 금·토 시간대 평균(2026.11)
 - 샘플 영상: Pexels 40806778·40806777·40806776 (Pexels License)
 - 인식: Ultralytics YOLOv8m (AGPL-3.0) — 저장소 공개 + AGPL 표기 필요
+
+## 추가 샘플 (12/18 저녁)
+- Pexels 30422969 「Traditional Japanese Izakaya at Dusk」 → web/media/izakaya.mp4 (Pexels License)
+- 실시간: 서울시 실시간 도시데이터 citydata(사당역) — 인구·지하철/버스 하차·상권 결제·날씨·도로 소통·재난문자
