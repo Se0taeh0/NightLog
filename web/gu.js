@@ -4,7 +4,7 @@ import { STORES, EVENTS, GRACE, eventChip, stateOf, status, storeFor, violation,
 import { $, timeline, card, icon, params, ready, tools, modeLabel } from './3d/ui.js';
 import { aerial, frameStore, drawOverlay, drawTile, incidentLabel, flight } from './3d/monitor.js';
 import { axis } from './3d/street.js';
-import { showVideoJudge, hideVideoJudge, prefetchVideoJudge, VIDEO_CAMS } from './3d/videojudge.js?v=1905';
+import { showVideoJudge, hideVideoJudge, prefetchVideoJudge, VIDEO_CAMS } from './3d/videojudge.js?v=0450';
 
 const tick = timeline(true);
 const board = $('#board'), map = $('#map'), feed = $('#feed'), queuePanel = $('#queue');
@@ -162,8 +162,9 @@ function select(store, mode = store ? 'camera' : 'grid') {
   if (mode === 'video' && !VIDEO_CAMS.has(selected.cam.id)) selected = tiles[1];
   if (view === 'video' && mode === 'video') hideVideoJudge();
   document.body.classList.toggle('vj', mode === 'video');
-  if (active && view && view !== 'grid' && mode !== 'grid' && mode !== 'video' && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
-    transition = { from:active.clone(), start:performance.now(), dur:1150 };
+  if (active && view && view !== 'grid' && mode !== 'grid' && view !== 'video' && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    // 영상이 있는 CCTV는 전봇대 시점까지 렌더로 날아간 뒤 실영상으로 크로스페이드
+    transition = { from:active.clone(), start:performance.now(), dur: mode === 'video' ? 3000 : 1150 };
   } else transition = null;
   view = mode;
   if (mode === 'video' && !transition) setTimeout(() => view === 'video' && showVideoJudge(() => select(null,'aerial'), selected.cam.id), 50);
@@ -395,7 +396,9 @@ for (const el of [board,map,$('#grid'),tiles[0].el,$('#cards')]) observer.observ
 const initial = cameras.find(c => c.id === Number(params.get('cam')) || params.get('view') === 'cctv'+c.id);
 const multi = params.get('mode') === 'grid' || params.get('view') === 'grid' || params.get('grid') === '1';
 select(initial?.primary ?? cameras[1].primary, multi ? 'grid' : initial ? 'camera' : 'aerial');
-if (params.get('view') === 'video') { prefetchVideoJudge(); setTimeout(() => select(null,'video'), Number(params.get('delay') ?? 1600)); }
+prefetchVideoJudge();
+window.NL_goVideo = () => select(cameras[1].primary, 'video'); // 시연 바 ①→②
+if (params.get('view') === 'video') { setTimeout(() => select(null,'video'), Number(params.get('delay') ?? 1600)); }
 function frame(now) {
   const {t} = tick(now);
   currentTime = t;

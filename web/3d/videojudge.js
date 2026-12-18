@@ -56,7 +56,7 @@ function build() {
   root = document.createElement('div');
   root.id = 'vj';
   root.innerHTML = `<video muted playsinline loop preload="auto"></video><canvas></canvas>
-    <div id="vjPhone" aria-live="polite"><div class="ph-notch"></div><div class="ph-time"></div><div class="ph-date">12월 18일 금요일 · <span class="ph-store">B포차</span> 사장님 폰</div>
+    <div id="vjDim"></div><div id="vjPhone" aria-live="polite" role="button" tabindex="0" aria-label="사장님 폰 크게 보기"><iframe class="ph-app-frame" title="사장님 앱" loading="lazy"></iframe><div class="ph-notch"></div><div class="ph-time"></div><div class="ph-date">12월 18일 금요일 · <span class="ph-store">B포차</span> 사장님 폰</div>
       <div class="ph-card"><div class="ph-app">🌙 나이트로그 · 지금</div><b>테이블·의자가 허가선 밖에 있어요</b><p><span class="ph-cam">CCTV-02</span> · 기물 <span class="ph-n"></span>개 · 10분 안에 선 안으로 옮기면 '자진 시정'으로 기록돼요.</p><p class="ph-meta">구청에는 업소 이름 없이 건수만 보여요</p></div></div>
     <aside id="vjHud">
       <div class="vjHead"><span class="vjLive"><i></i>LIVE</span><span class="vjCam"></span><button id="vjBack" class="vjX" title="3D 관제로">✕</button></div>
@@ -124,11 +124,24 @@ async function detect() {
 }
 
 function setStatus(k, text) { const e = hud('vjStatus'); e.className = k; e.textContent = text; }
-function showPhone(n) {
+// ②→③: 폰을 가운데로 끌어와 확대하고, 알림을 누른 것처럼 사장님 앱(알림·내 가게 영상)을 연다
+export function expandPhone(on = true) {
+  const p = hud('vjPhone'); if (!p) return;
+  if (on && !p.classList.contains('on')) showPhone(Number(p.querySelector('.ph-n').textContent) || 0, 0);
+  const f = p.querySelector('.ph-app-frame');
+  if (on && !f.src) f.src = 'owner.html?store=B&embed=1';
+  p.classList.toggle('big', on); hud('vjDim').classList.toggle('on', on);
+  document.body.classList.toggle('phoneBig', on);
+  clearTimeout(expandPhone.t);
+  p.classList.remove('app', 'tuck');
+  if (on) expandPhone.t = setTimeout(() => { p.classList.add('app'); expandPhone.t = setTimeout(() => p.classList.add('tuck'), 5500); }, 1300);
+}
+window.NL_expandPhone = expandPhone;
+function showPhone(n, delay = 600) {
   const p = hud('vjPhone');
   p.querySelector('.ph-time').textContent = clock(vid).slice(0, 5);
   p.querySelector('.ph-n').textContent = n;
-  setTimeout(() => p.classList.add('on'), 600);
+  setTimeout(() => p.classList.add('on'), delay);
 }
 function log(text, tone = '') {
   const li = document.createElement('li');
@@ -159,7 +172,7 @@ async function loop() {
       if (out > 0) {
         if (ba() < 1) { setTimeout(loop, 120); return; }
         if (badSince == null) { badSince = now; log(`허가선 밖 기물 ${out}개 감지`, 'out'); }
-        if (!alerted && now - badSince >= HOLD) { alerted = true; log(`3초 지속 → 사장님 알림 발송 · 10분 안에 시정 요청`, 'alert'); showPhone(bad.length); }
+        if (!alerted && now - badSince >= HOLD) { alerted = true; log(`3초 지속 → 사장님 알림 발송 · 10분 안에 시정 요청`, 'alert'); showPhone(bad.length); if (new URLSearchParams(location.search).get('phone') === '1') setTimeout(() => expandPhone(true), 1400); }
       }
       const holdP = out > 0 && badSince != null ? Math.min(1, (now - badSince) / HOLD) : 0;
       hud('vjHold').style.setProperty('--p', alerted ? 1 : holdP);
@@ -241,7 +254,10 @@ export function showVideoJudge(onBack, cam = 2) {
   vid.play().catch(() => {});
   zoneAt = 0; root.classList.remove('live');
   items = []; history = []; badSince = null; alerted = false; loops = 0; lastCT = 0;
-  hud('vjLog').replaceChildren(); hud('vjPhone').classList.remove('on');
+  hud('vjLog').replaceChildren(); hud('vjPhone').classList.remove('on'); expandPhone(false);
+  hud('vjPhone').onclick = () => expandPhone(!hud('vjPhone').classList.contains('big'));
+  hud('vjPhone').onkeydown = e => (e.key === 'Enter' || e.key === ' ') && hud('vjPhone').onclick();
+  hud('vjDim').onclick = () => expandPhone(false);
   log(`3D 관제 → CCTV-0${CAM} 실영상 전환`);
   if (!running) { running = true; requestAnimationFrame(draw); }
   loadModel().then(b => { window.NL_BACKEND_VJ = b; if (!looping) loop(); }).catch(e => { hud('vjState').textContent = '모델을 불러오지 못했어요: ' + e.message; });

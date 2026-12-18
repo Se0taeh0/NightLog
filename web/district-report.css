@@ -192,3 +192,64 @@ body > #districtReport > .dr-root { min-height: 100dvh }
 @container district (max-width: 345px) {
   .dr-root .dr-lockbar { padding-inline: 8px; gap: 4px; letter-spacing: -.06em }
 }
+
+
+/* ───────── 1번 톤: 둥근 다크 글래스 (12190430) ───────── */
+#guView:has(> #districtReport), .dr-root {
+  --dr-bg: transparent;
+  --dr-surface: #ffffff0f;
+  --dr-edge: #ffffff21;
+  --dr-ink: #fff;
+  --dr-muted: #a8aba9;
+  --dr-accent: #c9e3c2;
+  --dr-green: #3ddc84;
+  --dr-red: #ff5746;
+  --dr-amber: #ff9b3f;
+}
+body > #districtReport > .dr-root { background: radial-gradient(120% 80% at 70% 0%,#232a24 0%,#171a1b 55%) fixed,#171a1b }
+.dr-root { font-family: "Pretendard","Apple SD Gothic Neo","Malgun Gothic",sans-serif }
+.dr-root h1 { font-weight: 300; font-size: 26px; letter-spacing: -.04em }
+.dr-root h3 { font-weight: 500 }
+.dr-root .dr-lockbar {
+  margin: 18px 22px 0;
+  padding: 10px 18px;
+  border-radius: 999px;
+  background: #ffffff0f;
+  border: 1px solid #ffffff21;
+  color: #c9e3c2;
+}
+.dr-root .dr-body { padding: 0 22px 80px }
+.dr-root .dr-head b { border-radius: 999px; padding: 3px 12px; font-weight: 500 }
+.dr-root :is(.dr-kpis,.dr-details) {
+  background: linear-gradient(145deg,#38463380,#2a2b2997 65%,#41483f62);
+  border-radius: clamp(22px,1.95vw,40px);
+  padding-block: 22px;
+}
+.dr-root .dr-kpis > div { padding-inline: 22px }
+.dr-root .dr-kpis > div + div, .dr-root .dr-details article + article { border-left-color: #ffffff14 }
+.dr-root .dr-kpis strong, .dr-root .dr-share strong { font-weight: 300; font-family: inherit; letter-spacing: -.03em }
+.dr-root .dr-kpis strong span { font-weight: 400; font-family: inherit }
+.dr-root .dr-charts { gap: 14px; padding: 14px 0 }
+.dr-root .dr-charts article {
+  min-width: 0;
+  padding: 20px 22px 10px;
+  background: #ffffff0f;
+  border: 1px solid #ffffff21;
+  border-radius: clamp(22px,1.95vw,40px);
+}
+.dr-root .dr-blank { border-radius: 18px }
+.dr-root .dr-grid { stroke: #ffffff14 }
+.dr-root .dr-details article { padding-inline: 22px }
+.dr-root .dr-bar, .dr-root .dr-bar i { border-radius: 999px; background: #ffffff1a }
+.dr-root .dr-bar i { background: var(--dr-accent) }
+.dr-root .dr-meter b, .dr-root code { font-family: inherit; font-weight: 500 }
+.dr-root .dr-result { font-weight: 300; font-size: 20px }
+@container district (max-width: 715px) {
+  .dr-root .dr-body { padding-inline: 14px }
+  .dr-root .dr-lockbar { margin: 14px 14px 0; border-radius: 20px }
+  .dr-root .dr-charts { gap: 10px; padding: 10px 0 }
+  .dr-root .dr-charts article { padding: 18px 16px 8px }
+  .dr-root .dr-charts article + article { border-top: 1px solid #ffffff21; border-left: 1px solid #ffffff21 }
+  .dr-root .dr-details article { padding: 16px 18px }
+  .dr-root .dr-details article + article { border-top-color: #ffffff14 }
+}
