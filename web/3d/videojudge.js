@@ -33,7 +33,7 @@ function build() {
       <div id="vjCount"></div>
       <ol id="vjLog"></ol>
       <p class="vjNote">테이블·의자만 판정 · 사람은 검출 즉시 버림 · 영상은 이 기기 밖으로 나가지 않음<br>
-      허가선: 왼쪽 = 바닥 노란 점선(보라선까지 판정), 오른쪽 = 판정선 · 설치 때 한 번 지정 · 박스 중심으로 판정</p>
+      허가선: 왼쪽 = 바닥 노란 점선(점선 끝까지 판정), 오른쪽 = 판정선 · 설치 때 한 번 지정 · 박스 중심으로 판정</p>
       <button id="vjBack" class="lens">3D 관제로</button>
     </aside>`;
   $('#board').append(root);
@@ -146,8 +146,9 @@ function draw() {
     const m = P([(sd.line[0][0] * 0.35 + sd.line[1][0] * 0.65), (sd.line[0][1] * 0.35 + sd.line[1][1] * 0.65)]);
     if (sd.cap) {
       const [c0, c1] = sd.cap.map(P);
-      ctx.strokeStyle = '#c9a7ff'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(...c0); ctx.lineTo(...c1); ctx.stroke();
-      ctx.fillStyle = '#c9a7ff'; ctx.fillText('판정 범위 끝', c1[0] - 60, c1[1] - 8); ctx.fillStyle = '#3ddc84';
+      ctx.setLineDash([14, 8]); ctx.strokeStyle = '#3ddc84'; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.moveTo(...c0); ctx.lineTo(...c1); ctx.stroke(); ctx.setLineDash([]);
+      ctx.fillStyle = '#3ddc84';
     }
     ctx.fillText(`허가선 · ${sd.basis}`, m[0] + (sd.key === 'L' ? 10 : -150), m[1]);
   }
