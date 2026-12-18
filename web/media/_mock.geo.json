@@ -1,0 +1,10 @@
+{
+  "version":1,"video":"_mock","frame":{"w":1280,"h":720,"t":0},
+  "H_img2ground":[[4,0,-2],[0,-4,4],[0,1,0]],
+  "H_ground2img":[[1,0.5,2],[0,0,4],[0,1,4]],
+  "scale":{"method":"reference","reference":"시험용 투영식","uncertainty_pct":15},
+  "ground_fit":{"n_points":0,"inlier_ratio":0,"rms_cm":0},
+  "ground_poly":[[0,0.4],[1,0.4],[1,1],[0,1]],
+  "zone":{"polygon_m":[[-2,4],[2,4],[2,2.5],[-2,2.5]],"walk_line_m":[[-2,2],[2,2]],"store_side":"far","source":"manual","basis":"가상 전면선 Y=4m","assumed_depth_m":1.5,"assumed_walk_clear_m":2},
+  "bev_extent_m":[-3,0,3,5],"model":{"name":"","license":"","url":""},"quality":"usable","notes":"시험용"
+}

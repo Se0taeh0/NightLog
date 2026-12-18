@@ -1,0 +1,133 @@
+import assert from 'node:assert/strict';
+import {readFileSync,existsSync} from 'node:fs';
+import G from '../../web/geo.js';
+const file = path => new URL('../../web/'+path,import.meta.url);
+const json = path => JSON.parse(readFileSync(file(path),'utf8'));
+const g = json('media/_mock.geo.json'), det = json('media/_mock.det.json');
+assert.deepEqual(G.project([[1,0,0],[0,1,0],[0,0,1]],[4,5]),[4,5]);
+assert.deepEqual(G.project(g.H_ground2img,[1,4]),[.625,.5]);
+assert.deepEqual(G.project(g.H_img2ground,[.625,.5]),[1,4]);
+assert.equal(G.project(g.H_img2ground,[.5,0]),null);
+const poly = [[0,0],[2,0],[2,1],[0,1]];
+assert.deepEqual(G.measure([1,.25],poly),{inside:true,cm:25});
+assert.deepEqual(G.measure([2,1],poly),{inside:true,cm:0});
+assert.deepEqual(G.measure([2.3,1.4],poly),{inside:false,cm:50});
+assert.equal(G.distance([3,4],[0,0],[0,0]),5);
+const mock = (mode,items=det.registered) => ({g,m:det,e:{cam:{mode}},items,...G.scenario(g,mode)});
+assert.deepEqual(G.judge(mock('ok')).map(o=>o.v),['ok','out','block']);
+assert.match(G.judge(mock('ok'))[1].label,/밖 약 32cm \(±3cm\)/);
+assert.match(G.judge(mock('ok'))[0].label,/안 약 50cm/);
+const at = y => mock('ok',[{...det.registered[0],foot:G.project(g.H_ground2img,[0,y])}]);
+assert.equal(G.judge(at(2.45))[0].v,'unknown');
+assert.equal(G.judge(at(2.449))[0].v,'out'); // 5.1cm, 반올림 전 비교
+assert.equal(G.judge(at(1.95))[0].v,'unknown');
+const coarse = at(2.38);
+coarse.g = {...g,frame:{w:40,h:720}};
+assert(Math.abs(G.pixelCm(coarse.g,coarse.items[0].foot,[0,2.38])-31.9)<1e-6);
+assert.match(G.judge(coarse)[0].label,/판정 불가/);
+assert.equal(G.judge(mock('walk'))[1].v,'block');
+assert.equal(G.judge(mock('zero'))[0].v,'late');
+assert.equal(G.judge(mock('ok',[{b:[.4,.2,.6,.56]}]))[0].v,'ok');
+assert.equal(G.judge(mock('ok',[{b:[.4,.1,.6,.2]}]))[0].v,'excluded');
+assert.deepEqual(mock('tight',[]).zone,mock('tight').zone);
+assert.notDeepEqual(mock('tight').zone,mock('ok').zone);
+assert.equal(mock('tight').depth,.75);
+assert.equal(mock('walk').clear,2.5);
+assert.equal(mock('zero').depth,1.5);
+let routes = {};
+global.fetch = async path => ({ok:!!routes[path],json:async()=>routes[path]});
+const load = () => G.load({cam:{v:'test'}},()=>null);
+assert.equal((await load()).g,undefined);
+routes['media/test.geo.json']=g;
+assert.equal((await load()).g,undefined);
+routes['media/test.det.json']=det;
+assert.equal((await load()).g,g);
+routes['media/test.geo.json']={...g,quality:'poor'};
+assert.equal((await load()).g,undefined);
+assert.equal((await load()).m,det);
+
+// 실제 브라우저와 동일한 draw 경로에서 NaN 좌표와 누락된 레이어를 검사한다.
+let calls=0, panel;
+const ctx = new Proxy({}, {get:()=> (...args)=>{
+  for (const v of args) if(typeof v==='number') assert(Number.isFinite(v));
+  calls++;
+}});
+const element = id => ({id,style:{},classList:{toggle(){}},getContext:()=>ctx,
+  getBoundingClientRect:()=>({width:500,height:270,left:0,top:0}),replaceChildren(){},args:[],append(...args){this.args.push(...args)},after(e){panel=e},before(e){panel=e},
+  insertAdjacentHTML(){ nodes['#geoPanel']=element('geoPanel'); },setPointerCapture(){},addEventListener(k,fn){this[k]=fn}});
+const nodes = {};
+global.document = {querySelector:key=>key==='#geoPanel'?nodes[key]:nodes[key]??=element(key.slice(1)),createElement:element};
+global.devicePixelRatio=2;
+const draw = c => {
+  calls=0;
+  G.mount(c);
+  G.draw(c,{currentTime:0},document.querySelector('#ov'));
+  assert(calls>30);
+};
+draw(mock('ok'));
+assert.match(nodes['#phoneMsg'].textContent,/밖 약 32cm/);
+draw(mock('ok',[{b:[.4,.1,.6,.2]},det.registered[1],at(2.45).items[0]]));
+assert.equal(nodes['#verdict'].textContent,'허가선 밖 1개 · 경계 근처 1개(판정 불가)');
+assert.match(nodes['#phoneMsg'].textContent,/1번 의자/);
+assert.doesNotMatch(nodes['#phoneMsg'].textContent,/바닥 범위/);
+draw(mock('ok',[det.registered[0],at(2.45).items[0]]));
+assert.equal(nodes['#verdict'].textContent,'구역 안 1개 · 경계 근처 1개');
+const moved = mock('ok');
+draw(moved);
+for (const [id,x,y] of [['#ov',125,135],['#bev',154.8,63.6]]) {
+  const ev={pointerId:1,clientX:x,clientY:y,preventDefault(){},stopImmediatePropagation(){}};
+  nodes[id].pointerdown(ev);
+  nodes[id].pointermove({...ev,clientX:x+10});
+  nodes[id].lostpointercapture();
+  assert.notDeepEqual(moved.zone,g.zone.polygon_m);
+  nodes['#geoReset'].onclick();
+  assert.deepEqual(moved.zone,g.zone.polygon_m);
+}
+Object.assign(nodes['#geoDepth'],{valueAsNumber:1.2,validity:{valid:true}});
+nodes['#geoDepth'].onchange();
+assert.equal(moved.depth,1.2);
+await G.noise();
+assert.equal(panel,undefined);
+const snapshot = json('data/sdot_snapshot.json');
+routes['data/sdot_snapshot.json']=snapshot;
+let markers=0;
+global.L={circleMarker:()=>({addTo(){markers++;return this},bindTooltip(){return this}})};
+await G.noise({});
+assert.equal(markers,2);
+assert(panel.args.some(n=>n.textContent.includes('동작대로13길')));
+assert(panel.args.some(n=>n.textContent.includes('남부순환로257가길')));
+assert.match(panel.args.at(-1).textContent,/저장본/);
+routes['/api/sdot']={...snapshot,live:true};
+await G.noise();
+assert.match(panel.args.at(-1).textContent,/실시간/);
+const sales=json('data/night_sales_snapshot.json');
+assert.deepEqual(G.salesRows(sales.industries),[[914173875,186443736],[3539901232,627034896]]);
+routes['data/night_sales_snapshot.json']=sales;
+await G.sales();
+assert.equal(panel.args[2].args[2].args[2].textContent,'627,034,896');
+routes['media/terrace.geo.json']={quality:'poor'};
+routes['media/terrace.det.json']={...json('media/terrace.json'),version:2};
+assert.equal((await G.load({cam:{v:'terrace'}},()=>null)).g,undefined);
+for (const v of ['pocha1','pocha2','pocha3','pocha4','izakaya','streetside','terrace']) {
+  routes={};
+  for (const ext of ['geo','det']) {
+    const path='media/'+v+'.'+ext+'.json';
+    if(existsSync(file(path))) routes[path]=json(path);
+  }
+  const m=json('media/'+v+'.json');
+  const c=await G.load({cam:{v,mode:'ok'}},()=>m);
+  if (!c.g) {
+    assert(c.m.frames.length);
+    console.log(v,'legacy',c.m.frames.length,'frames');
+    continue;
+  }
+  assert(!['pocha3','pocha4','terrace'].includes(v));
+  for (const mode of ['ok','tight','walk','zero']) {
+    Object.assign(c,G.scenario(c.g,mode));
+    c.e.cam.mode=mode;
+    draw(c);
+    if (v==='pocha1' && mode==='tight') console.log(c.results.map(o=>o.label),nodes['#geoPrecision'].textContent);
+    console.log(v,mode,c.results.map(o=>o.v).join(','));
+  }
+}
+console.log('geo tests passed');
