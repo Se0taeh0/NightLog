@@ -353,9 +353,8 @@ function stamp(d) {
 function renderData() {
   const c=cityNow(), p=popAt(T), count=p?Math.round(p.fs).toLocaleString('ko-KR')+'명':'—';
   $('#cityLv').textContent=c?.level||'—';
-  $('#cityLv').style.color=alertMin()===1?colors.block:colors.ok;
-  const cityRange=c?`${(c.min/10000).toFixed(1)}~${(c.max/10000).toFixed(1)}만 명`:'';
-  $('.station').title=[cityRange,c?source(CITY):'',c!==CITY?'시간대 예측':''].filter(Boolean).join(' · ');
+  $('#cityLv').style.color=levelColor(c?.level);
+  $('.slider .station').title=[crowdRange(c),c?source(CITY):'',c!==CITY?'시간대 예측':''].filter(Boolean).join(' · ');
   const train=(line,dir)=>TRAINS?.trains?.find(t=>t.line===line+'호선'&&t.dir===dir&&t.dow==='평일')?.last||'—';
   const rows=sensors(), values=rows.map(s=>s.noise_avg);
   const data=[
@@ -376,6 +375,97 @@ function renderData() {
     sheet.append(row);
   }
 }
+// 현황판은 시계·구청 집계와 동일한 시각의 자료를 사용한다.
+const rail=$('#statusRail'), railToggle=$('#railToggle');
+const levelColor=level=>({'여유':colors.ok,'보통':'#8eb2cf','약간 붐빔':'#e1bd76','붐빔':colors.block})[level]||colors.empty;
+const crowdRange=c=>c?`${c.min/10000}~${c.max/10000}만 명`:'';
+let railOpen=true;
+function layoutRail() {
+  const allowed=role==='council', open=allowed&&railOpen;
+  railToggle.hidden=!allowed;
+  railToggle.setAttribute('aria-pressed',String(open));
+  railToggle.title=open?'현황 접기':'현황 펼치기';
+  $('#console').classList.toggle('railOpen',open);
+  rail.hidden=!open;
+  if(!allowed) rail.replaceChildren();
+  if(!open||rail.firstElementChild) return;
+  rail.append($('#railTemplate').content.cloneNode(true));
+  for(let t=0;t<=660;t+=60) {
+    const bar=node('button','');
+    bar.append(node('i',''),hhmm(t).slice(0,2));
+    bar.onclick=()=>{
+      if(role!=='council'||bar.disabled) return;
+      slider.value=t;
+      slider.oninput();
+    };
+    $('#chart').append(bar);
+  }
+}
+railToggle.onclick=()=>{
+  if(role!=='council') return;
+  railOpen=!railOpen;
+  layoutRail();
+  renderRail();
+};
+function renderRail() {
+  if(role!=='council'||rail.hidden) return;
+  const c=cityNow(), delay=alertMin(), noise=sensors().map(s=>s.noise_avg);
+  $('#asof').textContent=timeLabel()+' 기준';
+  $('#level').textContent=c?.level||'—';
+  $('#level').style.color=levelColor(c?.level);
+  $('#crowdRange').textContent=crowdRange(c);
+  $('#railNoise').textContent=noise.length?range(noise)+' dB':'—';
+  $('#delay').replaceChildren(delay+'분',node('small',delay===1?'혼잡 단축':'기본'));
+  $('#delay').style.color=delay===1?colors.block:'';
+  const bars=[...$('#chart').children];
+  const hours=bars.map((_,i)=>forecast(i*60));
+  const peak=Math.max(1,...hours.map(h=>h?.max||0));
+  bars.forEach((bar,i)=>{
+    const h=hours[i], hour=bar.textContent;
+    bar.disabled=!h||i*60>Number(slider.max);
+    bar.title=hour+'시 · '+(h?h.level+' '+crowdRange(h):'예측 없음');
+    bar.setAttribute('aria-label',bar.title);
+    bar.setAttribute('aria-current',String(hour===timeLabel().slice(0,2)));
+    bar.style.setProperty('--bar',levelColor(h?.level));
+    bar.firstElementChild.style.height=(h?Math.max(4,Math.round(h.max/peak*56)):12)+'px';
+  });
+  const comp=compliance(T);
+  $('#obey').textContent=comp.rate==null?'—':comp.rate+'%';
+  $('#cleared').textContent=comp.self+'/'+comp.viol;
+  $('#closure').textContent=closedCountAt(T)+'/'+STORES.length;
+  const past=EVENTS.filter(e=>e.t<=T).reverse();
+  $('#eventCount').textContent=past.length;
+  const list=$('#railEvents');
+  // 같은 사건 목록에서는 재생 중에도 스크롤 위치와 키보드 포커스를 유지한다.
+  const key=past.map(e=>e.t).join(',');
+  if(list.dataset.times!==key) {
+    list.dataset.times=key;
+    list.replaceChildren(...past.map(railEvent));
+    list.scrollTop=0;
+    if(!past.length) list.append(node('small','운영 시작 전입니다.'));
+  }
+  for(const button of list.querySelectorAll('button')) button.setAttribute('aria-current',String(+button.dataset.t===T));
+}
+function railEvent(e) {
+  const button=node('button',''), line=node('span','');
+  const kind={out:'이탈',block:'침범',late:'잔류',fix:e.s==='*'?'운영 시작':e.cam?'정리':'재개',closed:'철수',gap:'공백',warn:'알림'};
+  const badge=node('span',kind[e.k]||KLABEL[e.k]);
+  badge.className='kind';
+  line.className='row';
+  line.append(node('time',hhmm(e.t)),node('strong',e.s==='*'?'사당로30길':storeName(e.s)),badge);
+  button.className='railEvent';
+  button.dataset.t=e.t;
+  button.style.setProperty('--flag',({fix:colors.ok,warn:colors.block})[e.k]||colors[e.k]);
+  // 장문은 핵심 내용만 한 줄에 두고 원문은 툴팁과 기록 검증 탭에서 제공한다.
+  const count=e.k==='closed'?closedCountAt(e.t):0;
+  let description=e.m.replace(/\s*\([^)]*\)/g,'');
+  if(count) description=`철수 완료 ${count}곳 · 남은 점포 ${STORES.length-count}곳`;
+  else if(e.k==='out'&&e.t>360&&!NAMES[e.s]) description=`마감 후 ${e.t-360}분 · ${e.push?'미철수 알림':'테이블 미철수'}`;
+  button.title=e.m;
+  button.append(line,node('small',description));
+  button.onclick=()=>jump(e);
+  return button;
+}
 function renderDistrict() {
   if(role!=='gu') return;
   const comp=compliance(T);
@@ -395,7 +485,7 @@ function renderDistrict() {
 const video=$('#stageVid'), canvas=$('#stageOv'), context=canvas.getContext('2d');
 const sceneSelect=$('#sceneSelect'), seek=$('#stageSeek');
 const labels={ok:'정상',out:'이탈',block:'침범',unknown:'경계',late:'마감 잔류',empty:'대상 없음'};
-let scene=null, focusId=null, sceneKey='', sceneGen=0, held=null;
+let scene=null, focusId=null, sceneKey='', sceneGen=0, held=null, recordOnly=null;
 const clips=()=>EVENTS.filter(e=>e.cam && visible(e.s));
 const normal={t:0,s:'B',k:'fix',cam:{v:'alley_pocha_fix',mode:'ok'}};
 const clipKey=e=>e.t+':'+e.cam.v;
@@ -584,6 +674,7 @@ function selectStore(id) {
   focusId=role==='owner'?'B':id;
   held=null;
   syncFocus();
+  frameStore();
   showSteps(incidents());
   syncInputs();
   drawStage(true);
@@ -595,6 +686,7 @@ sceneSelect.onchange=()=>{
 };
 function stopStage() {
   sceneGen++;scene=null;sceneKey='';held=null;
+  frameStore();
   video.onloadedmetadata=null;video.onerror=null;
   video.pause();video.removeAttribute('src');video.load();
   canvas.width=0;
@@ -603,18 +695,21 @@ function stopStage() {
 }
 async function loadScene(rows) {
   if(role==='gu') return;
-  const pending=rows.find(r=>!r.end&&!r.target.cam);
-  if(pending) {
-    const gap=pending.status==='공백', key='missing:'+pending.start.t;
+  if(recordOnly?.t!==T) recordOnly=null;
+  const missing=recordOnly||rows.find(r=>!r.end&&!r.target.cam)?.start;
+  if(missing) {
+    const gap=missing.k==='gap', key=(recordOnly?'record:':'missing:')+missing.t;
     if(sceneKey===key) return;
     stopStage();
     sceneKey=key;
     syncInputs();
-    const label=gap?'화각 가림 · 기록 공백':'시야 밖 · 해당 시각 영상 없음';
+    const name=missing.s==='*'?'사당로30길':storeName(missing.s);
+    const label=gap?'화각 가림 · 기록 공백':recordOnly?name+' · 영상 없음':'시야 밖 · 해당 시각 영상 없음';
     sceneSelect.querySelector('option[value="before"],option[value="missing"]')?.remove();
-    sceneSelect.add(new Option(hhmm(pending.start.t)+' '+label,'missing',false,true),0);
+    sceneSelect.add(new Option(hhmm(missing.t)+' '+label,'missing',false,true),0);
     $('#stageNote').hidden=false;
-    $('#stageNote').textContent=label;
+    $('#stageNote').textContent=recordOnly?hhmm(missing.t)+' · '+name+'\n'+missing.m:label;
+    seek.value=0;
     seek.disabled=$('#stagePlay').disabled=true;
     for(const card of document.querySelectorAll('.tags [data-store]')) {
       card.querySelector('span').textContent=gap?'기록 공백':'영상 없음';
@@ -646,6 +741,7 @@ async function loadScene(rows) {
     const next=await Geo.load(e,async()=>null);
     if(gen!==sceneGen||role==='gu') return;
     if(!next.zones) throw Error('판정 데이터 없음');
+    indexObjects(next);
     scene=next;
     seek.max=scene.m.frames.length-1;
     video.onloadedmetadata=()=>{
@@ -658,7 +754,12 @@ async function loadScene(rows) {
       else video.pause();
       drawStage(true);
     };
-    video.onerror=()=>{if(gen===sceneGen){$('#stageNote').hidden=false;$('#stageNote').textContent='영상 재생 불가';}};
+    video.onerror=()=>{
+      if(gen!==sceneGen) return;
+      stopStage();
+      $('#stageNote').hidden=false;
+      $('#stageNote').textContent='영상 재생 불가';
+    };
     video.src='media/'+e.cam.v+'.mp4';
     selectStore(focusId);
   } catch {
@@ -669,21 +770,61 @@ const fmt=s=>pad(Math.floor(s/60))+':'+(s%60).toFixed(1).padStart(4,'0');
 video.onplay=video.onpause=()=>$('#stagePlay').textContent=video.paused?'▶':'Ⅱ';
 $('#stagePlay').onclick=()=>{if(scene) video.paused?video.play().catch(()=>{}):video.pause();};
 seek.oninput=()=>{if(scene){video.pause();video.currentTime=+seek.value/scene.m.fps;drawStage(true);}};
-function judgeFrame(index) {
-  const {g,m,e,zones}=scene;
-  for(const z of zones) z.items=[];
-  for(const item of m.frames[index]) {
-    if(item.c==='person') continue;
-    const p=item.foot||[(item.b[0]+item.b[2])/2,item.b[3]];
-    const q=Geo.project(g.H_img2ground,p);
-    if(!q || !Geo.measure(p,g.ground_poly).inside) continue;
-    const z=zones.find(({assign_bounds_m:[l,b,r,t]})=>q[0]>=l&&q[0]<=r&&q[1]>=b&&q[1]<=t);
-    if(z&&visible(z.id)) z.items.push(item);
+// 접지점으로 점포를 배정해 판정과 자동 확대가 동일한 기물을 보도록 한다.
+// 장면을 불러올 때 한 번만 전체 프레임을 훑고, 재생 중에는 구도를 고정한다.
+function indexObjects({g,m,zones}) {
+  for(const z of zones) {
+    z.frames=m.frames.map(()=>[]);
+    z.bounds=[1,1,0,0];
   }
+  m.frames.forEach((items,index)=>{
+    for(const item of items) {
+      if(item.c==='person') continue;
+      const [x,y,u,v]=item.b, p=item.foot||[(x+u)/2,v];
+      const q=Geo.project(g.H_img2ground,p);
+      if(!q||!Geo.measure(p,g.ground_poly).inside) continue;
+      const z=zones.find(({assign_bounds_m:[l,b,r,t]})=>q[0]>=l&&q[0]<=r&&q[1]>=b&&q[1]<=t);
+      if(!z||!visible(z.id)) continue;
+      z.frames[index].push(item);
+      const [x0,y0,x1,y1]=z.bounds;
+      z.bounds=[Math.min(x,x0),Math.min(y,y0),Math.max(u,x1),Math.max(v,y1)];
+    }
+  });
+  for(const z of zones) for(const items of z.frames) items.sort((a,b)=>a.id-b.id);
+}
+const stageFrame=$('.stageFrame'), zoomReset=$('#zoomReset');
+let crop={x:0,y:0,k:1};
+function frameStore() {
+  const z=role==='council'&&focused();
+  let x=0,y=0,k=1;
+  if(z) {
+    let [x0,y0,x1,y1]=z.bounds;
+    for(const corner of z.zone) {
+      const [u,v]=Geo.project(scene.g.H_ground2img,corner);
+      x0=Math.min(x0,u);x1=Math.max(x1,u);
+      y0=Math.min(y0,v);y1=Math.max(y1,v);
+    }
+    // 가까운 두 점포는 화면 아래에 닿으므로 점포별 최대 배율에 차이를 둔다.
+    const limit={B:1.9,D:2,F:2.1,G:2.1}[z.id];
+    k=clamp(Math.floor(9.6/Math.max(x1-x0,y1-y0))/10,1.8,limit);
+    x=clamp((x0+x1-1/k)/2,0,1-1/k);
+    y=clamp((y0+y1-1/k)/2-(z.id==='F' ? .052/k : 0),0,1-1/k);
+  }
+  crop={x,y,k};
+  stageFrame.style.transform=`translate(${-100*x*k}%,${-100*y*k}%) scale(${k})`;
+  zoomReset.hidden=!z;
+  zoomReset.textContent=z?`${storeName(z.id)}  ${k.toFixed(1)}×  ·  전체 보기`:'';
+}
+zoomReset.onclick=()=>{
+  selectStore(null);
+  $('#stagePlay').focus({preventScroll:true});
+};
+function judgeFrame(index) {
+  const {g,e,zones}=scene;
   const pixels=[];
   for(const z of zones) {
     if(!visible(z.id)) continue;
-    z.items.sort((a,b)=>a.id-b.id);
+    z.items=z.frames[index];
     z.results=Geo.judge({...z,g,e}).map((o,i)=>{
       const {inside,cm}=Geo.measure(o.q,z.zone);
       pixels.push(Geo.pixelCm(g,o.p,o.q,1));
@@ -717,7 +858,8 @@ for(const button of document.querySelectorAll('.caption .layer')) {
 function drawStage(force=false) {
   if(!scene||role==='gu'||video.readyState<1) return;
   const {m,g,zones}=scene, index=Math.min(m.frames.length-1,Math.floor(video.currentTime*m.fps));
-  const w=canvas.clientWidth,h=canvas.clientHeight,d=devicePixelRatio||1;
+  // 확대된 표시 픽셀로 그리면 선·폰트·핸들은 CSS 배율만큼 자동으로 역보정된다.
+  const w=canvas.clientWidth*crop.k,h=canvas.clientHeight*crop.k,d=devicePixelRatio||1;
   if(!w||!h) return;
   const tc=fmt(video.currentTime)+' / '+fmt(video.duration);
   if($('#stageTime').textContent!==tc) $('#stageTime').textContent=tc;
@@ -764,22 +906,25 @@ function drawStage(force=false) {
     }
   }
   c.globalAlpha=1;
-  const taken=[], size=w<480?10:12, height=size+8;
+  const taken=[], size=canvas.clientWidth<480?10:12, height=size+8;
+  const vx=crop.x*w,vy=crop.y*h,right=vx+w/crop.k,bottom=vy+h/crop.k;
+  if(!zoomReset.hidden) taken.push({x:right-zoomReset.offsetWidth-14,y:vy+10,w:zoomReset.offsetWidth+14,h:zoomReset.offsetHeight+4});
   c.font=`bold ${size}px Consolas,monospace`;c.textBaseline='middle';c.textAlign='center';
   for(const tag of badges) {
     const {x,y,dir,color,text}=tag,bw=c.measureText(text).width+12;
     let left,top,found=false;
     for(const direction of [dir,-dir]) {
-      left=clamp(direction===1?x+12:x-12-bw,2,w-bw-2);
+      left=direction===1?x+12:x-12-bw;
+      if(left<vx+2||left+bw>right-2) continue;
       for(let step=0;step<32;step++) {
         top=y-height/2+Math.ceil(step/2)*(step%2?1:-1)*(height+3);
-        if(top<1||top+height>h-1||taken.some(t=>Math.abs(t.y-top)<height+2&&left<t.x+t.w+2&&left+bw+2>t.x)) continue;
+        if(top<vy+1||top+height>bottom-1||taken.some(t=>top<t.y+t.h+2&&top+height+2>t.y&&left<t.x+t.w+2&&left+bw+2>t.x)) continue;
         found=true;break;
       }
       if(found) break;
     }
     if(!found) continue;
-    taken.push({x:left,y:top,w:bw});
+    taken.push({x:left,y:top,w:bw,h:height});
     c.strokeStyle=color;c.beginPath();c.moveTo(x,y);c.lineTo(left+bw/2,top+height/2);c.stroke();
     c.fillStyle=color;c.fillRect(left,top,bw,height);c.fillStyle='#101720';c.fillText(text,left+bw/2,top+height/2);
   }
@@ -805,11 +950,11 @@ for(const input of [$('#depth'),$('#clearance')]) {
     Object.assign(z,depth?{...next,edited:false}:{walk:next.walk,clear:next.clear});
     drawStage(true);
   };
-  input.onchange=syncInputs;
+  input.onchange=()=>{syncInputs();frameStore();drawStage(true);};
 }
 $('#resetZone').onclick=()=>{
   const z=focused();
-  if(z) {Object.assign(z,Geo.scenario({zone:z},scene.e.cam.mode),{edited:false});syncInputs();drawStage(true);}
+  if(z) {Object.assign(z,Geo.scenario({zone:z},scene.e.cam.mode),{edited:false});syncInputs();frameStore();drawStage(true);}
 };
 function pointer(ev) {
   const r=canvas.getBoundingClientRect();
@@ -819,9 +964,10 @@ canvas.onpointerdown=ev=>{
   const z=focused();
   if(!z||!overlay.permit) return;
   const [x,y]=pointer(ev);
+  const rect=canvas.getBoundingClientRect();
   const ds=z.zone.map(p=>{
     const [a,b]=Geo.project(scene.g.H_ground2img,p);
-    return Math.hypot((a-x)*canvas.clientWidth,(b-y)*canvas.clientHeight);
+    return Math.hypot((a-x)*rect.width,(b-y)*rect.height);
   });
   if(Math.min(...ds)>18) return;
   held={id:ev.pointerId,index:ds.indexOf(Math.min(...ds))};
@@ -1023,6 +1169,7 @@ for(const menu of menus) menu.addEventListener('toggle',()=>{
 });
 document.addEventListener('keydown',ev=>{
   if(ev.key!=='Escape') return;
+  if(queuePanel.hidden&&!menus.some(menu=>menu.open)&&focusId&&!dlg.open) selectStore(null);
   if(!queuePanel.hidden) {toggleQueue(false);queueButton.focus();}
   for(const menu of menus) if(menu.open) {menu.open=false;menu.querySelector('summary').focus();}
 });
@@ -1031,6 +1178,8 @@ function jump(e) {
   toggleQueue(false);
   showTab($('#storesTab'));playing=LIVE=false;
   T=e.t;elapsed=0;
+  // 후속 알림은 원 사건의 영상을 공유한다. 별도 영상이 없는 기록에 직전 점포를 보여주지 않는다.
+  recordOnly=!e.cam&&!e.cont&&e.k!=='gap' ? e : null;
   focusId=NAMES[e.s]?e.s:null;
   syncFocus();
   sceneKey='';refresh();
@@ -1054,6 +1203,8 @@ function setRole(next) {
   $('#toasts').textContent='';
   $('#sourceMenu').open=$('#layerMenu').open=false;
   role=next;focusId=role==='owner'?'B':null;
+  recordOnly=null;
+  layoutRail();
   toggleQueue(false);
   syncFocus();
   const anon=role==='gu';
@@ -1085,7 +1236,7 @@ $('#speedBtn').onclick=()=>{
 $('#ticks').innerHTML=Array.from({length:61},(_,i)=>`<path d="M${10*i} 0v${i%6?5:11}"/>`).join('');
 $('#liveBtn').onclick=()=>{elapsed=0;LIVE=!LIVE;playing=false;refresh();};
 $('#play').onclick=()=>{LIVE=false;if(T>=600) T=0;playing=!playing;refresh();};
-slider.oninput=()=>{elapsed=0;playing=LIVE=false;T=+slider.value;refresh();};
+slider.oninput=()=>{elapsed=0;playing=LIVE=false;recordOnly=null;T=+slider.value;refresh();};
 function clock() {
   const time=timeLabel();
   $('#clock').textContent=time;
@@ -1100,7 +1251,7 @@ function refresh() {
     T=h<5?Math.min(600,(h+6)*60+m):Math.max(0,(h-18)*60+m);
   }
   const rows=incidents();
-  summary();showSteps(rows);updateQueue(rows);
+  summary();showSteps(rows);updateQueue(rows);renderRail();
   clock();paintPins();renderData();feed();loadScene(rows);syncChain();renderDistrict();
 }
 let last=performance.now(),elapsed=0;
