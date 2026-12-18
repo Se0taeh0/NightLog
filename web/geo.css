@@ -21,7 +21,9 @@
 .metric #items,.metric #phoneMsg { max-height:180px; overflow:auto }
 .metric #phoneMsg { white-space:pre-line; line-height:1.6 }
 @media(max-width:600px) { .metric #geoPanel { grid-template-columns:1fr } }
-.localData b,.localData small { display:block; line-height:1.6 }
+.noiseSummary { font-size:12px; color:#a3dcd6; margin-top:6px }
+.localData { margin-top:8px; border-top:1px solid #354158; padding-top:7px; line-height:1.6; color:#c4d0e3; word-break:keep-all }
+.localData b,.localData small { display:block; font-size:12px }
 .localData button { display:inline-block; color:#82e6dd; border:0; border-bottom:1px dotted; background:none; font-size:12px; padding:0; margin:5px 10px 5px 0; cursor:pointer }
 .localData table { width:100%; font-size:12px; font-variant-numeric:tabular-nums; margin:5px 0 }
 .localData th,.localData td { text-align:right; padding:2px 0 }
