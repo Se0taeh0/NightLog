@@ -7,7 +7,7 @@ const VIDEO = 'media/cctv02.mp4?v=vj1';
 const W = 1280, H = 720;
 const SIDES = [
   { key: 'L', name: '왼쪽 야장', line: [[680 / W, 215 / H], [150 / W, 750 / H]], store: [0, 1], basis: '바닥 노란 점선' },
-  { key: 'R', name: '오른쪽 야장', line: [[790 / W, 100 / H], [905 / W, 760 / H]], store: [1, 1], basis: '시연 가정선' },
+  { key: 'R', name: '오른쪽 야장', line: [[930 / W, 0], [1239 / W, 1]], store: [1, 0.5], basis: '판정선' },
 ];
 const TILES = [[0, 0.18, 0.56, 0.82], [0.44, 0.18, 0.56, 0.82]]; // 의자가 작아서 좌우 두 장으로 잘라 넣는다
 const HOLD = 3000; // 허가선 밖이 3초 이어지면 사장님 알림(시연 배속)
@@ -32,7 +32,7 @@ function build() {
       <div id="vjCount"></div>
       <ol id="vjLog"></ol>
       <p class="vjNote">테이블·의자만 판정 · 사람은 검출 즉시 버림 · 영상은 이 기기 밖으로 나가지 않음<br>
-      허가선: 왼쪽 = 바닥 노란 점선, 오른쪽 = 시연 가정선 · 설치 때 한 번 지정</p>
+      허가선: 왼쪽 = 바닥 노란 점선, 오른쪽 = 판정선 · 설치 때 한 번 지정 · 박스 중심으로 판정</p>
       <button id="vjBack" class="lens">3D 관제로</button>
     </aside>`;
   $('#board').append(root);
@@ -81,8 +81,8 @@ async function detect() {
   const keep = [];
   for (const f of found) if (keep.every(k => k.c !== f.c || iou(k.b, f.b) < 0.4)) keep.push(f);
   return keep.map(it => {
-    const p = [(it.b[0] + it.b[2]) / 2, it.b[3]];
-    const sd = p[0] < 0.5 ? SIDES[0] : SIDES[1];
+    const p = [(it.b[0] + it.b[2]) / 2, (it.b[1] + it.b[3]) / 2]; // 판정 기준점 = 박스 중심
+    const sd = p[0] < 0.55 ? SIDES[0] : SIDES[1];
     return { ...it, p, side: sd.key, v: side(p, sd.line) === side(sd.store, sd.line) ? 'ok' : 'out' };
   });
 }
