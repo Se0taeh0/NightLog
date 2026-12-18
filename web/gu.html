@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<link rel="icon" href="data:,">
+<title>구청 관제실 · 나이트로그</title>
+<link rel="stylesheet" href="3d/ui.css">
+<link rel="stylesheet" href="gu.css">
+<script type="importmap">
+{ "imports": { "three": "./3d/vendor/build/three.module.js", "three/addons/": "./3d/vendor/examples/jsm/" } }
+</script>
+</head>
+<body class="monitor">
+<header></header>
+<main>
+  <section id="board" aria-label="사당로30길 관제">
+    <canvas id="c"></canvas>
+    <div id="shade"></div>
+    <svg id="overlay" class="geometry" aria-hidden="true"></svg>
+    <div id="markers"></div>
+    <button id="callout" hidden><span></span><small></small></button>
+    <div id="offline" hidden>기록 공백</div>
+    <div id="grid" hidden></div>
+  </section>
+  <h1 id="heading">CCTV-<span id="number"></span><small id="name"></small></h1>
+  <section id="tools" aria-label="가게 검색 및 판정 표시"></section>
+  <div id="privacy"></div>
+  <section id="cards" aria-label="관제 요약">
+    <section id="location" class="panel">
+      <h2>위치</h2>
+      <div id="map"><svg aria-label="사당로30길 전봇대 위치 · 북쪽은 왼쪽"></svg><div id="pins"></div></div>
+      <div class="fields"><div>주소<b>사당로30길</b></div><div>전봇대<b id="pole"></b></div></div>
+    </section>
+    <section id="stage" class="panel">
+      <h2>판정 단계</h2>
+      <div class="steps"><i></i><i></i><i></i><span class="lens"></span></div>
+      <div class="path">감지 → 사장님 알림 → 시정 / 확인 필요</div>
+      <div class="fields"><div>판정 시각<b id="since"></b></div><div>시정 기한<b id="due"></b></div></div>
+    </section>
+    <section id="today" class="panel">
+      <h2>오늘 운영</h2>
+      <div id="bars"></div>
+      <div class="fields"><div>운영 중<b id="open"></b></div><div>허가선 안<b id="rate"></b></div></div>
+    </section>
+    <button id="metric" class="panel"></button>
+    <section id="record" class="panel">
+      <h2>판정 대기열</h2>
+      <div class="radar"><i></i><span class="lens"></span></div>
+      <div id="recent"></div>
+    </section>
+    <section id="isaac" class="panel" hidden>
+      <h2>고품질 렌더</h2>
+      <button id="files" aria-label="고품질 렌더 크게 보기"><span class="folder"></span></button>
+    </section>
+  </section>
+</main>
+<dialog class="popover" aria-labelledby="queue-title" id="queue">
+  <h2 id="queue-title">판정 대기열 <span class="count"></span></h2>
+  <button aria-label="닫기" class="close"></button>
+  <div id="filters"></div>
+  <div id="feed"></div>
+  <p>사장님 알림 후 10분 미시정 시 구청 확인</p>
+</dialog>
+<dialog class="popover" id="details" aria-labelledby="dialog-title">
+  <h2 id="dialog-title"></h2><button aria-label="닫기" class="close"></button>
+  <div id="content"></div>
+</dialog>
+<div id="loading">사당로30길 CCTV 7대를 불러오는 중…</div>
+<script type="module" src="gu.js"></script>
+</body>
+</html>
