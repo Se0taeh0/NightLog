@@ -1216,6 +1216,9 @@ function lineDraw(c,video,canvas) {
   if(!w||!h) return;
   if(canvas.width!==Math.round(w*d)){canvas.width=Math.round(w*d);canvas.height=Math.round(h*d);}
   const ctx=canvas.getContext('2d'); ctx.setTransform(d,0,0,d,0,0); ctx.clearRect(0,0,w,h);
+  // 영상이 먼저 화면에 뜬 뒤(0.5초) 판정선과 YOLO 박스를 올린다
+  if(video.readyState<2||video.paused&&video.currentTime<0.1) { c.vStart=null; return; }
+  c.vStart??=performance.now(); if(performance.now()-c.vStart<500) return;
   const side=p=>(B[0]-A[0])*(p[1]-A[1])-(B[1]-A[1])*(p[0]-A[0]), shop=side([0,0.7])>0;
   ctx.fillStyle='#3ddc841c'; ctx.beginPath(); ctx.moveTo(A[0]*w,A[1]*h); ctx.lineTo(B[0]*w,B[1]*h); ctx.lineTo(0,h); ctx.lineTo(0,cap*h); ctx.lineTo(A[0]*w,cap*h); ctx.closePath(); ctx.fill();
   ctx.setLineDash([14,8]); ctx.strokeStyle='#3ddc84'; ctx.lineWidth=3;
