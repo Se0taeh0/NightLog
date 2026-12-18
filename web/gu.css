@@ -265,3 +265,16 @@ body.phoneBig #vjHud { opacity:.25; transition:opacity .6s }
 #vjPhone.big.app.tuck .ph-card { transform:translateY(-140%); opacity:0; pointer-events:none }
 @keyframes iosdrop { from { transform:translateY(-130%); opacity:0 } to { transform:none; opacity:1 } }
 #vjPhone.big.app { background:#171a1b }
+/* 모바일: 판정 기록을 화면 아래 가로 플로팅 띠로(데모 바 위) */
+@media (max-width:800px) {
+  #vjHud { backdrop-filter:none; -webkit-backdrop-filter:none; transform:none; padding-bottom:64px }
+  #vjHud .vjSec:has(+ #vjLog) { display:none }
+  #vjLog { position:fixed; left:8px; right:8px; bottom:64px; z-index:2147482000; flex-direction:row; gap:6px; margin:0; padding:6px; overflow-x:auto; scrollbar-width:none;
+    background:#0b0f17e6; border:1px solid #ffffff1f; border-radius:14px; box-shadow:0 8px 24px #0008; -webkit-backdrop-filter:blur(10px); backdrop-filter:blur(10px) }
+  #vjLog::-webkit-scrollbar { display:none }
+  #vjLog:empty { display:none }
+  #vjLog li, #vjLog li:nth-child(n+4) { display:block; flex:0 0 auto; max-width:72vw; padding:5px 10px 5px 20px; border-radius:10px; background:#ffffff0d !important; font-size:12px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
+  #vjLog li::before { left:8px; top:50% } #vjLog li::after { display:none }
+  #vjLog li time { display:inline; margin-right:6px }
+  #vjLog li.alert { background:#ff5a6333 !important }
+}
