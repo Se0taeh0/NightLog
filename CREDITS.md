@@ -75,6 +75,7 @@
 - 바닥 변환(`alley_*.geo.json`): 양측 노란 경계선 직선 피팅 기반 호모그래피(중앙 통로 2.4m, 협약 깊이 1.5m, 보행 확보 폭 2.0m 시연 가정 · 축척 불확실성 ±10% 표기).
 - 프레임별 기물 인식(`alley_*.det.json`): 최종 인코딩된 MP4 104프레임 전체에 Ultralytics YOLOv8l-worldv2 (AGPL-3.0) + OpenAI CLIP ViT-B/32 (MIT)로 실제 추론·추적 수행(정답 좌표 수동 보정 없음, 인물 프라이버시 제외).
 - 24fps 연속 실사 시뮬레이션(`alley_live_v5.*`, 12/19 추가): 동일 전봇대 골목 시작 이미지(`start_v4.jpg`)에서 오픈 웨이트 MiniMax H3 (`Comfy-Org/MiniMax-H3`, RTX 4090 로컬 추론) 2클립 I2V 체이닝으로 생성한 10.29초 24fps 1280×720 연속 실사 영상. 로컬 `YOLOv8l-worldv2` 8fps(83프레임) 실추론에 2단계 ByteTrack 가림 유지 + 적응형 EMA 스무딩 적용(인물 프라이버시 제외).
+- 30.8초 연속 실사 확장 시뮬레이션(`alley_live_30s.*`, 12/19 추가): `alley_live_v5`에서 동일 MiniMax H3 (`Comfy-Org/MiniMax-H3`, RTX 4090 로컬 추론) 6클립 I2V 체이닝으로 연장한 30.79초 24fps 1280×720 연속 실사 영상(6단계 이벤트: D 자진 정리·B 이탈·B 직원 수거·D 재이탈·B+D 동시 경보·D 직접 회수). 로컬 `YOLOv8l-worldv2` 8fps(247프레임) 실추론 + 2단계 ByteTrack/EMA 안정화(`scripts/alley_cctv/build_live_30s.py`).
 
 ## 거리 3D·구청 관제실 (web/3d, 3d.html, gu.html)
 - three.js r170 (MIT, © three.js authors) — `web/3d/vendor/` (build, OrbitControls, GLTFLoader, EffectComposer·UnrealBloomPass·GTAO 등 examples/jsm)

@@ -100,7 +100,7 @@
     const ev=[{t:'21:00',k:'시작',m:'오늘 밤 기록을 시작했어요'}];
     let outMin=0;
     for(const e of selectEvents(events,id).reverse()) {
-      ev.push({t:e.t,k:'선 밖 알림',m:`${e.title} (+${e.cm}cm)`});
+      ev.push({t:e.t,k:'선 밖 알림',m:e.title});
       if(e.kind==='done') {
         ev.push({t:e.end,k:'정리 완료',m:`${e.duration}분 만에 선 안으로 들어왔어요.`});
         outMin+=e.duration;
@@ -225,7 +225,7 @@
       }
       c.strokeStyle='white';c.lineWidth=d*1.2;c.lineJoin='round';c.stroke();
       if(thumbnail) continue;
-      const text='+'+o.cm+'cm';
+      const text='선 밖';
       const size=clamp(w*.042,12,19),height=size+9;
       c.font='bold '+size+'px Pretendard, sans-serif';
       const width=c.measureText(text).width+15;
@@ -331,7 +331,7 @@
     if(filter==='all'||filter==='open') {
       rows.push('<div class="divider">지금</div>');
       pending.forEach((e,i)=>rows.push(`<article>
-        <button class="message" data-clip="0" data-time="${e.t}"><b>${e.title} <strong>+${e.cm}cm</strong></b><time>${e.t}</time></button>
+        <button class="message" data-clip="0" data-time="${e.t}"><b>${e.title}</b><time>${e.t}</time></button>
         ${i===0?'<div id="nowPlayer"></div>':''}
         <p>안쪽으로 정리되면 자동으로 정상 기록돼요.</p>
       </article>`));
@@ -365,7 +365,7 @@
       parts.push(`<button class="recent" data-clip="1" data-time="${e.end}"><span>정리 완료 · ${e.duration}분</span><time>${e.end}</time></button>`);
     }
     for(const e of openEvents()) {
-      parts.push(`<button class="pending" data-clip="0" data-time="${e.t}"><span>${e.t}　확인 필요</span><strong>+${e.cm}cm</strong></button>`);
+      parts.push(`<button class="pending" data-clip="0" data-time="${e.t}"><span>${e.t}　확인 필요</span><strong>선 밖</strong></button>`);
     }
     $('#history').innerHTML=parts.join('');
   }
