@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>나이트로그 · 실시간 판정 (이 기기 카메라)</title>
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="live.css">
+</head>
+<body>
+<header>
+  <div class="brand"><b>나이트로그</b> <span>실시간 판정 · 이 기기 카메라</span></div>
+  <div class="roles">
+    <button id="camBtn">📷 카메라 켜기</button>
+    <button id="micBtn" disabled>🎤 마이크 켜기</button>
+    <button id="baseBtn" disabled>📌 설치 기준 화면 등록</button>
+    <label class="spd">알림까지 <select id="nSel" aria-label="알림까지 걸리는 시간"><option value="10000" selected>10초 (시연 배속)</option><option value="60000">1분</option><option value="180000">3분 (실제 기준)</option></select></label>
+    <a href="./" class="back">← 밤 지도</a>
+  </div>
+</header>
+<main class="livemain">
+  <section class="stage">
+    <div class="vbox" id="vbox"><video id="vid" muted playsinline autoplay></video><canvas id="ov"></canvas></div>
+    <div class="stagehint">바닥에 그은 줄을 끌어 보세요 — 끝점은 기울기, 가운데는 줄 전체 이동 · 초록 = 허가선, 빨간 점선 = 보행 확보선 · 줄의 화면 위쪽이 가게 쪽</div>
+    <div id="net" class="net">카메라를 켜면 인식 모델(COCO-SSD)을 한 번 받습니다.</div>
+  </section>
+  <aside id="side">
+    <div id="verdict" class="verdict">카메라를 켜 주세요</div>
+    <div class="kpis">
+      <div class="kpi"><b id="kItems">—</b><span>보이는 기물</span></div>
+      <div class="kpi"><b id="kDiff">—</b><span>기준 화면과 차이</span></div>
+      <div class="kpi"><b id="kDb">—</b><span>소리 dBFS (보정 전)</span></div>
+    </div>
+    <div id="music" class="music">음악 감지: 마이크 꺼짐 <small>(시연용 휴리스틱: 스펙트럼 평탄도 + 지속성)</small></div>
+    <div class="phone" aria-label="사장님 휴대폰 알림"><div class="ph-top">사장님 휴대폰</div><div id="phoneMsg" class="ph-msg">아직 알림 없음</div></div>
+    <h2>고칠 수 없는 기록 <button id="tamper" class="small">몰래 한 줄 수정</button> <button id="tamperAll" class="small">해시까지 재계산</button> <button id="verify" class="small">검증</button></h2>
+    <ol id="chain"></ol>
+    <p class="tiny">영상과 소리는 이 기기 메모리에서 숫자로 바꾼 뒤 버립니다. 저장·전송하지 않습니다(판정 해상도 320px — 얼굴을 알아볼 수 없는 크기). 사람은 인식 대상에서 뺐습니다. 인식: TensorFlow.js COCO-SSD(Apache-2.0) · 접지점 = 박스 아래 가운데.</p>
+  </aside>
+</main>
+<div id="toasts" aria-live="assertive"></div>
+<script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.22.0/dist/tf.min.js" integrity="sha384-vE8hbVJ4lezako5rlvE7bY0BVzWlFhZncPlckrqNwcUQpVtgbENTgZ8TBbnPjZre" crossorigin="anonymous"></script>
+<script src="https://cdn.jsdelivr.net/npm/@tensorflow-models/coco-ssd@2.2.3/dist/coco-ssd.min.js" integrity="sha384-7qLdgfEQyO9ZQi9ArRHigK+IBto4XPk468jAqc+fnsXaZIcMAhQeLwzggRK7aESl" crossorigin="anonymous"></script>
+<script src="live-core.js"></script>
+<script src="live.js"></script>
+</body>
+</html>
