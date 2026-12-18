@@ -1,4 +1,32 @@
 #geoPanel,.metric .stagehint,.metric .judge .tiny { display:none }
+#geoTabs:not([hidden]) { display:flex; flex-wrap:wrap; gap:6px; margin-bottom:8px }
+#geoTabs button {
+  display:inline-flex; align-items:center; gap:6px; padding:7px 11px; border-radius:8px;
+  border:1px solid #354762; background:#182338; color:#c7d5e8; font-size:13px; cursor:pointer;
+}
+#geoTabs button[aria-selected=true] { border-color:#51d99c; background:#1a453c; color:#ecfff6; font-weight:700 }
+#geoTabs button:hover { border-color:#91b9b4 }
+#geoTabs .gdot { width:8px; height:8px; border-radius:50%; box-shadow:0 0 0 2px #07101d55 }
+.alley #geoPanel #bev { height:230px; min-width:0 }
+.alley #geoPanel { grid-template-columns:minmax(0,1.3fr) minmax(0,1fr); gap:10px }
+.alley #geoPanel > div,.alley .camhead > * { min-width:0; overflow-wrap:anywhere }
+.alley #geoBasis { font-size:11px; color:#a2b5ce }
+.alley #geoHelp { color:#d0e1f6; margin-bottom:5px }
+.alley #geoNote { color:#bce7db }
+.alley #geoPanel label { white-space:nowrap }
+@media(max-width:600px) {
+  .alley #geoPanel,.alley .camgrid { grid-template-columns:minmax(0,1fr) }
+  .alley .camhead { flex-wrap:wrap; gap:4px }
+  .alley .camcredit { order:3; flex-basis:100% }
+  #geoTabs button { padding:7px 9px; font-size:12px }
+}
+#geoPlayback:not([hidden]) {
+  display:flex; align-items:center; gap:10px; margin-top:8px; padding:6px 10px;
+  background:#151e2f; border-radius:8px; color:#edf4ff; font-size:12px;
+}
+#geoPlay { width:76px; padding:6px 0; border:1px solid #425574; border-radius:6px; color:inherit; background:#24334a; cursor:pointer }
+#geoSeek { flex:1; min-width:0; accent-color:#3ddc84; cursor:pointer }
+#geoTime { min-width:5ch; text-align:right; font-variant-numeric:tabular-nums }
 .metric #geoPanel {
   display:grid; grid-template-columns:1fr 1fr; gap:14px; align-items:center;
   background:#151e2f; border-radius:10px; margin-top:10px; padding:10px;
