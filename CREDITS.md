@@ -64,6 +64,8 @@
 - 서울교통공사 지하철 호선별 첫차와 막차 정보 OA-15492 — 사당역 2·4호선 막차, 2026-12-18 16:35 수집 → web/data/last_train_snapshot.json, /api/lasttrain
 - haeundae.mp4 = YouTube 준준이 「해운대 노포횟집 타임랩스」 https://youtu.be/qsF85SNN0aM (부산, YouTube 표준 라이선스 — 출처 표기 인용, 9초 구간·무음·1280px 재인코딩). G포차 00:52 장면
 
+- 휴대폰 실시간 판정(live.html): Ultralytics YOLOv8n/s (AGPL-3.0) 가중치를 ONNX fp16으로 변환해 `web/models/`에 포함, onnxruntime-web (MIT, jsDelivr CDN)으로 브라우저 안에서 실행. `?model=coco`로 예전 TensorFlow.js COCO-SSD(Apache-2.0)도 선택 가능.
+
 ## 3D 가상 골목 카메라 장면 (12/18 저녁, `web/media/sim_*`)
 - 가상 골목 3D 애니메이션 CCTV 5개 점포 9개 영상(`sim_pocha_out/fix`, `sim_hof_block/fix`, `sim_iza_out/fix`, `sim_tent_out/fix`, `sim_late` — `scripts/sim/build_stores_12.py`, `build_stores_34.py`): Blender 4.3 Cycles(GPL-3.0)로 코드 생성한 16프레임(마감 8프레임, 4fps) 전봇대·외벽 시점 야간 골목(사당 실내포차 · 을지로 원조 황금생맥 · 을지로3가 저녁꼬치 · 전통 천막 한밤포차 · 을지 포장마차 소등 마감). 한국 사출 플라스틱 의자·스툴 3종, 파나플렉스·목각·주름 현수막 간판, CCTV 광학 후처리 적용. 외부 3D 에셋·유료 텍스처 미사용.
 - 프레임별 기물 인식(`sim_*.det.json`): Ultralytics YOLOv8l-worldv2 (AGPL-3.0) + OpenAI CLIP ViT-B/32 (MIT)로 매 프레임 실제 추론·추적(정답 좌표 미사용). 바닥 변환(`sim_*.geo.json`)은 가상 카메라 실측 호모그래피.

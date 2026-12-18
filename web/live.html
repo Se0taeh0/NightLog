@@ -16,7 +16,7 @@
     <button id="baseBtn" disabled>📌 설치 기준 화면 등록</button>
     <button id="coverBtn" class="demo-only">✋ 카메라 가려 보기</button>
     <button id="clearBtn" class="demo-only">🧹 철수 흉내</button>
-    <label class="spd">알림까지 <select id="nSel" aria-label="알림까지 걸리는 시간"><option value="10000" selected>10초 (시연 배속)</option><option value="60000">1분</option><option value="180000">3분 (실제 기준)</option></select></label>
+    <label class="spd">알림까지 <select id="nSel" aria-label="알림까지 걸리는 시간"><option value="10000" selected>10초 (시연 배속)</option><option value="60000">1분</option><option value="600000">10분 (실제 기준)</option></select></label>
     <a href="?demo=1" class="back cam-only">카메라 없이 체험 ▶</a><a href="live.html" class="back demo-only">내 카메라로 해 보기 ▶</a>
     <a href="./" class="back">← 밤 지도</a>
   </div>
@@ -31,7 +31,7 @@
       <li>✋ 카메라 가려 보기 → '기록 공백'</li>
       <li>🧹 철수 흉내 → 10초 뒤 철수 시각 서명</li>
       <li>[해시까지 재계산] → [검증] → 사장님 폰 사본으로 적발</li></ol></div>
-    <div id="net" class="net">카메라를 켜면 인식 모델(COCO-SSD)을 한 번 받습니다.</div>
+    <div id="net" class="net">카메라를 켜면 인식 모델(YOLOv8)을 한 번 받습니다. 설치 없음.</div>
   </section>
   <aside id="side">
     <div id="verdict" class="verdict">카메라를 켜 주세요</div>
@@ -44,13 +44,11 @@
     <div class="phone" aria-label="사장님 휴대폰 알림"><div class="ph-top">사장님 휴대폰</div><div id="phoneMsg" class="ph-msg">아직 알림 없음</div></div>
     <h2>고칠 수 없는 기록 <button id="tamper" class="small">몰래 한 줄 수정</button> <button id="tamperAll" class="small">해시까지 재계산</button> <button id="verify" class="small">검증</button></h2>
     <ol id="chain"></ol>
-    <p class="tiny">영상과 소리는 이 기기 메모리에서 숫자로 바꾼 뒤 버립니다. 저장·전송하지 않습니다(판정 해상도 320px — 얼굴을 알아볼 수 없는 크기). 사람은 인식 대상에서 뺐습니다. 인식: TensorFlow.js COCO-SSD(Apache-2.0) · 접지점 = 박스 아래 가운데.</p>
+    <p class="tiny">영상과 소리는 이 기기 메모리에서 숫자로 바꾼 뒤 버립니다. 이 체험판은 저장·전송하지 않습니다. 사람은 인식 대상에서 뺐습니다. 인식: Ultralytics YOLOv8(AGPL-3.0)을 onnxruntime-web(MIT)으로 이 기기 안에서 실행(WebGPU, 없으면 WASM) · 접지점 = 박스 아래 가운데.</p>
   </aside>
 </main>
 <div id="toasts" aria-live="assertive"></div>
-<script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.22.0/dist/tf.min.js" integrity="sha384-vE8hbVJ4lezako5rlvE7bY0BVzWlFhZncPlckrqNwcUQpVtgbENTgZ8TBbnPjZre" crossorigin="anonymous"></script>
-<script src="https://cdn.jsdelivr.net/npm/@tensorflow-models/coco-ssd@2.2.3/dist/coco-ssd.min.js" integrity="sha384-7qLdgfEQyO9ZQi9ArRHigK+IBto4XPk468jAqc+fnsXaZIcMAhQeLwzggRK7aESl" crossorigin="anonymous"></script>
 <script src="live-core.js"></script>
-<script src="live.js"></script>
+<script src="live.js?v=y1"></script>
 </body>
 </html>

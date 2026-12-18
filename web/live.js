@@ -3,7 +3,11 @@ const $ = s => document.querySelector(s);
 const pad = n => String(n).padStart(2, '0');
 const clock = (d = new Date()) => `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
 const vid = $('#vid'), ov = $('#ov'), octx = ov.getContext('2d');
-const DET_W = 320; // 판정 해상도: 모델에는 가로 320px로 줄인 화면만 넣는다
+const DET_W = 640; // 판정 해상도: 두 줄 둘레만 잘라 긴 변 640px로 모델에 넣는다(320px이던 COCO-SSD는 의자가 많으면 놓쳤다)
+// 인식 모델: 브라우저용 YOLOv8(onnxruntime-web, Web Worker). 기본 s, WebGPU 없는 폰은 n. ?model=n|s|coco 로 고정 가능
+const QM = new URLSearchParams(location.search).get('model');
+const YMODEL = QM === 'n' || QM === 's' ? QM : (navigator.gpu ? 's' : 'n');
+const USE_COCO = QM === 'coco' || QM === 'lite_mobilenet_v2' || QM === 'mobilenet_v2';
 const det = document.createElement('canvas'), dctx = det.getContext('2d', { willReadFrequently: true });
 const tiny = document.createElement('canvas'); tiny.width = 17; tiny.height = 16; const tctx = tiny.getContext('2d', { willReadFrequently: true });
 const KIND = { chair: 'chair', 'dining table': 'table', bench: 'bench' }; // 사람(person)은 인식 대상에서 뺀다
@@ -33,19 +37,38 @@ ov.addEventListener('pointermove', ev => { if (!dragLn) return; const p = evPt(e
 ov.addEventListener('pointerup', () => { if (dragLn) saveLines(); dragLn = null; drag = -1; });
 
 // ---------- 카메라 + 모델 ----------
+// 모델 로더: YOLOv8은 워커에서(화면 스레드 버벅임 없음), ?model=coco면 예전 COCO-SSD
+const addScript = src => new Promise((ok, no) => { const t = document.createElement('script'); t.src = src; t.onload = ok; t.onerror = no; document.head.appendChild(t); });
+async function loadModel() {
+  if (USE_COCO) {
+    await addScript('https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.22.0/dist/tf.min.js');
+    await addScript('https://cdn.jsdelivr.net/npm/@tensorflow-models/coco-ssd@2.2.3/dist/coco-ssd.min.js');
+    const m = await cocoSsd.load({ base: QM === 'lite_mobilenet_v2' ? QM : 'mobilenet_v2' });
+    window.NL_BACKEND = 'COCO-SSD ' + tf.getBackend();
+    return { detect: c => m.detect(c, 20, 0.3) };
+  }
+  const w = new Worker('yolo-worker.js?v=y1'); let seq = 0; const wait = new Map();
+  w.onmessage = e => { const f = wait.get(e.data.id ?? 'load'); if (f) { wait.delete(e.data.id ?? 'load'); f(e.data); } };
+  const call = (msg, id) => new Promise(r => { wait.set(id, r); w.postMessage({ ...msg, id }); });
+  const L = await new Promise(r => { wait.set('load', r); w.postMessage({ type: 'load', url: `models/yolov8${YMODEL}_640_fp16.onnx?v=y1`, size: 640, ep: new URLSearchParams(location.search).get('ep') }); });
+  if (L.type === 'error') throw new Error('모델을 불러오지 못했어요: ' + L.error);
+  window.NL_BACKEND = `YOLOv8${YMODEL} · ${L.backend}`;
+  return { detect: async c => { const id = ++seq; const r = await call({ type: 'detect', img: c.getContext('2d').getImageData(0, 0, c.width, c.height), minScore: 0.3 }, id);
+    if (r.type === 'error') throw new Error(r.error); window.NL_MS = r.ms; return r.preds; } };
+}
 let netBase = 0;
 $('#camBtn').onclick = async () => {
   try {
     if (DEMO) { // 시연: 카메라 대신 포차 밤 영상을 끝없는 카메라처럼 넣는다
-      vid.src = 'media/pocha1.mp4'; vid.loop = true; await vid.play();
+      vid.src = 'media/pocha1.mp4?v=fb1'; vid.loop = true; await vid.play();
       stream = { getVideoTracks: () => [{ readyState: 'live' }] };
     } else {
       $('#net').textContent = '카메라 권한을 요청합니다…';
       stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 } }, audio: false });
       vid.srcObject = stream; await vid.play();
     }
-    $('#net').textContent = '인식 모델(COCO-SSD)을 받는 중… (한 번만)';
-    model = model || await cocoSsd.load({ base: new URLSearchParams(location.search).get('model') || 'mobilenet_v2' }); // lite는 어두운 야장 의자를 0.3 아래로 놓쳐서 기본은 mobilenet_v2(약한 폰은 ?model=lite_mobilenet_v2)
+    $('#net').textContent = USE_COCO ? '인식 모델(COCO-SSD)을 받는 중… (한 번만)' : `인식 모델(YOLOv8${YMODEL}, ${YMODEL === 's' ? '22' : '6'}MB)을 받는 중… (한 번만, 이후 캐시)`;
+    model = model || await loadModel();
     netBase = performance.getEntriesByType('resource').length;
     $('#camBtn').disabled = true; $('#micBtn').disabled = false; $('#baseBtn').disabled = false;
     $('#verdict').textContent = '📌 설치 기준 화면을 등록하면 가림·화각 변경도 감시합니다';
@@ -90,10 +113,10 @@ async function detectLoop() {
     // 두 줄 둘레(가게 쪽으로 넉넉히)만 잘라 모델에 넣는다: 넓은 화면에선 의자가 너무 작아 COCO-SSD(내부 300px)가 놓친다
     // shortcut: 잘라낸 한 장만 본다, 구역이 넓어 놓치면 타일 여러 장 + NMS로
     const R = roi(), vw = vid.videoWidth, vh = vid.videoHeight;
-    det.width = DET_W; det.height = Math.max(1, Math.round(DET_W * R[3] * vh / (R[2] * vw)));
+    { const cw = R[2] * vw, ch = R[3] * vh, k = Math.min(1, DET_W / Math.max(cw, ch)); det.width = Math.max(1, Math.round(cw * k)); det.height = Math.max(1, Math.round(ch * k)); }
     dctx.drawImage(vid, R[0] * vw, R[1] * vh, R[2] * vw, R[3] * vh, 0, 0, det.width, det.height);
     if (cover) dctx.fillRect(0, 0, det.width, det.height);
-    const preds = await model.detect(det, 20, 0.3);
+    const preds = await model.detect(det);
     // 시연의 '철수 흉내' = 인식 결과를 비움(영상 속 의자는 그대로라서)
     items = cleared ? [] : preds.filter(p => KIND[p.class]).map(p => { const [x, y, w, h] = p.bbox, X = v => R[0] + v / det.width * R[2], Y = v => R[1] + v / det.height * R[3];
       return { c: KIND[p.class], s: p.score, b: [X(x), Y(y), X(x + w), Y(y + h)] }; });
@@ -105,9 +128,9 @@ async function detectLoop() {
     for (const e of step(Date.now(), { bad: kind, nBad: bad.length, nItems: items.length, blind, music: false })) onEvent(e);
     showVerdict(bad);
     const extra = performance.getEntriesByType('resource').length - netBase;
-    $('#net').textContent = `모델을 받은 뒤 네트워크 요청 ${extra}건 · 영상·소리 업로드 0바이트 (개발자도구 네트워크 탭에서 확인해 보세요)`;
+    $('#net').textContent = `${window.NL_BACKEND || ''}${window.NL_MS ? ` · 1장 ${Math.round(window.NL_MS)}ms` : ''} · 모델을 받은 뒤 네트워크 요청 ${extra}건 · 영상·소리 업로드 0바이트`;
   }
-  setTimeout(detectLoop, 150); // 약 5fps면 충분(판정 단위는 초)
+  setTimeout(detectLoop, 250); // 추론은 워커에서 → 화면은 안 멈춘다. 판정 단위는 초라서 2~4fps면 충분
 }
 
 // ---------- 마이크: dB + 스펙트럼 평탄도 (시연용 휴리스틱, 녹음 없음) ----------

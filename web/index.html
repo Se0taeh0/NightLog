@@ -5,8 +5,9 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>나이트로그 · 사당1동 달빛야장 밤 지도</title>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
-<link rel="stylesheet" href="style.css?v=12181743">
+<link rel="stylesheet" href="style.css?v=12182130">
 <link rel="stylesheet" href="geo.css?v=12182110">
+<link rel="stylesheet" href="desk.css?v=12182010">
 </head>
 <body class="anon">
 <header>
@@ -15,9 +16,8 @@
     <button data-role="gu" class="on" role="tab">구청</button>
     <button data-role="council" role="tab">상인회 협의체</button>
     <button data-role="owner" role="tab">B포차 사장님</button>
-    <button data-role="resident" role="tab">주민</button>
   </div>
-  <a class="camlink" href="live.html">📷 내 카메라로 해 보기</a>
+  <a class="camlink" href="live.html">📷 휴대폰 카메라로 판정 체험</a>
 </header>
 <main>
   <section id="mapwrap">
@@ -44,7 +44,7 @@
     <div id="city" class="city"></div>
     <div class="kpis" id="kpis"></div>
     <h2 id="feedTitle">실시간 이벤트</h2>
-    <p class="hint">이벤트를 누르면 그 순간의 카메라 판정을 직접 확인할 수 있어요.</p>
+    <p class="hint">이벤트를 누르면 그 순간 공공 CCTV의 판정 화면을 확인할 수 있어요(얼굴은 자동으로 가림).</p>
     <ol id="feed" aria-live="polite"></ol>
     <h2>고칠 수 없는 기록 <button id="tamper" class="small">몰래 한 줄 수정</button> <button id="tamperAll" class="small">해시까지 재계산</button> <button id="verify" class="small">검증</button> <button id="report" class="small">소명 리포트</button></h2>
     <ol id="chain"></ol>
@@ -68,13 +68,14 @@
         <div class="ph-top">사장님 휴대폰</div>
         <div id="phoneMsg" class="ph-msg"></div>
       </div>
-      <p class="tiny">영상은 기기 안에서 판정 후 바로 지우고, 숫자만 남깁니다. 판정은 의자 다리가 바닥에 닿는 점(박스 아래 가운데)이 허가선의 가게 쪽에 있는지로 합니다. 인식: YOLOv8m(사전 계산), 영상 출처는 화면 위에 표시.</p>
+      <p class="tiny">구청 관제센터(폐쇄망) 안에서 기존 방범 CCTV 영상을 판정하고, 밖으로는 숫자만 나갑니다. 사람은 판정에 쓰지 않고 화면에서도 얼굴을 자동으로 가립니다. 판정은 의자 다리가 바닥에 닿는 점(박스 아래 가운데)이 허가선의 가게 쪽에 있는지로 합니다. 인식: YOLOv8m(사전 계산), 영상 출처는 화면 위에 표시.</p>
     </div>
   </div>
 </dialog>
 
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script src="geo.js?v=12182110"></script>
-<script src="app.js?v=12182110"></script>
+<script src="app.js?v=12182325"></script>
+<script src="desk.js?v=12182110"></script>
 </body>
 </html>

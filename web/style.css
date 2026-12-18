@@ -109,3 +109,18 @@ details.src{margin-top:8px;font-size:11px;color:#9aa3b2}details.src summary{curs
   #toasts{width:calc(100% - 24px)}
 }
 .camcredit{font-size:11px;color:#9aa3b2;margin:2px 0 6px}
+
+/* 사장님 화면 = 휴대폰 푸시 알림만 (카메라·지도 직접 보기 없음) */
+body.ownerphone #feed{max-width:360px;margin:8px auto;background:#05070c;border:2px solid #2a3348;border-radius:28px;padding:34px 12px 16px;position:relative;min-height:220px}
+body.ownerphone #feed::before{content:'B포차 사장님 휴대폰 · 잠금 화면';position:absolute;top:10px;left:0;right:0;text-align:center;font-size:11px;color:#8b96ab}
+body.ownerphone #feed:empty::after{content:'아직 알림이 없어요. 허가선 밖이 10분 이어지면 여기로 와요.';display:block;color:#8b96ab;font-size:12px;text-align:center;padding:30px 10px}
+body.ownerphone #feed li.push{background:#ffffffe6;color:#111;border:0;border-radius:16px;padding:10px 12px;margin:8px 0;cursor:default;font-size:13px;line-height:1.45}
+body.ownerphone #feed li.push .ph{display:flex;justify-content:space-between;font-size:11px;color:#555;margin-bottom:3px}
+body.ownerphone #feed li.push .ph span:first-child{font-weight:700;color:#222}
+body.ownerphone #feed li.push button{margin-top:6px}
+body.ownerphone #feed li.push:hover{outline:none}
+body.ownerphone .toast{background:#ffffffee;color:#111;border:0;border-radius:16px}
+body.ownerphone #chain,body.ownerphone #tamper,body.ownerphone #tamperAll,body.ownerphone #verify{display:none}
+#osd{position:absolute;inset:0;pointer-events:none;font:600 13px/1.2 ui-monospace,Menlo,monospace;color:#fff;text-shadow:0 0 3px #000,0 0 2px #000}
+#osd span{position:absolute}#osd .osd-c{left:10px;top:8px}#osd .osd-t{right:10px;top:8px}
+#osd .osd-b{left:10px;bottom:8px;font-size:11px;color:#ffdf6b}

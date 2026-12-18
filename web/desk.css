@@ -1,0 +1,49 @@
+.deskbtn{background:#1d2740;color:#e6ebf5;border:1px solid #3a4a6e;border-radius:8px;padding:6px 12px;font-size:14px;cursor:pointer}
+.deskbtn.on{background:#3d5afe;border-color:#3d5afe}
+#desk{position:fixed;top:56px;right:0;bottom:0;width:min(520px,100%);z-index:1500;background:#0f1420f7;border-left:1px solid #3a4a6e;box-shadow:-6px 0 18px #0008;display:flex;flex-direction:column;color:#e6ebf5}
+#desk[hidden]{display:none}
+.dhead{display:flex;align-items:center;gap:8px;padding:10px 14px;border-bottom:1px solid #222b3d}
+.dhead b{font-size:16px}.dclose{margin-left:auto;background:none;border:0;color:#aab4c8;font-size:18px;cursor:pointer}
+.dbody{overflow:auto;padding:10px 14px 20px;font-size:13px;line-height:1.5}
+.dkpi{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-bottom:10px}
+.dkpi div{background:#161d2c;border-radius:8px;padding:6px;text-align:center}.dkpi b{display:block;font-size:20px}.dkpi span{font-size:11px;color:#9aa5ba}.dkpi small{display:block;font-size:10px}
+.dlist{list-style:none;margin:0 0 10px;padding:0;display:flex;flex-direction:column;gap:4px}
+.dlist li{background:#161d2c;border:1px solid transparent;border-radius:8px;padding:6px 8px;cursor:pointer}
+.dlist li.on{border-color:#3d5afe}.dlist li small{color:#9aa5ba}.dlist li.empty{cursor:default;color:#9aa5ba}
+.dtag{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px;background:#8a94a6}
+.dtag.ok{background:#3ddc84}.dtag.go{background:#ff4d4f}.dtag.check{background:#ffc53d}
+.dcase{background:#121a2a;border:1px solid #2a3550;border-radius:10px;padding:10px}
+.dverdict{font-weight:700;font-size:15px;padding:6px 10px;border-radius:8px;background:#22314f}
+.dverdict.ok{background:#12391f;color:#7cf0a8}.dverdict.go{background:#4a1518;color:#ff9a9c}.dverdict.check{background:#4a3a10;color:#ffd666}
+.dwhy{margin:6px 0 8px;color:#c9d2e3}
+.dstrip{position:relative;display:flex;height:16px;border-radius:4px;overflow:visible;margin-top:4px}
+.dstrip i{flex:1;height:100%}
+.dstrip .mk{position:absolute;top:-4px;bottom:-4px;width:2px;background:#fff}
+.dstrip .cc{position:absolute;top:-15px;transform:translateX(-50%);font-size:11px;color:#8fd3ff}
+.dscale{display:flex;justify-content:space-between;font-size:10px;color:#8b96ab;margin-bottom:8px}
+.dcols{display:grid;grid-template-columns:1fr 1.3fr 1.2fr;gap:8px}
+.dcols h4{margin:0 0 4px;font-size:12px}.dcols h4 small{font-weight:400;color:#8b96ab}
+.dcols ul{margin:0;padding-left:14px}.dcols p{margin:0}.dcols li{margin-bottom:2px}
+.dact{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.dact button{background:#1d2740;color:#e6ebf5;border:1px solid #3a4a6e;border-radius:6px;padding:5px 9px;font-size:12px;cursor:pointer}
+.dact button[data-cam]{background:#3d5afe;border-color:#3d5afe}
+.ddone{color:#7cf0a8;margin:8px 0 0}
+.dhint{color:#9aa5ba}
+.dai{margin-top:12px;background:#121a2a;border-radius:8px;padding:8px 10px}.dai summary{cursor:pointer;font-weight:700}.dai ol{padding-left:18px}
+@media (max-width:800px){#desk{top:auto;height:78vh;width:100%;border-left:0;border-top:1px solid #3a4a6e}.dcols{grid-template-columns:1fr}}
+
+/* 화면 분리: 왼쪽 = 위반 장면(카메라 판정), 오른쪽 = 민원 데스크 */
+#deskStage{display:none}
+@media (min-width:801px){
+  body.deskopen #desk{width:42%}
+  body.deskopen #deskStage{display:flex;position:fixed;left:0;top:56px;bottom:0;width:58%;z-index:1400;background:#0b0f18;align-items:center;justify-content:center;padding:30px;text-align:center;color:#c9d2e3;font-size:15px;line-height:1.6}
+  body.deskopen #deskStage:empty{display:none}
+  body.deskopen #deskStage p{max-width:440px;margin:8px auto 0;color:#9aa5ba}
+  body.deskopen dialog#cam[open]{position:fixed;left:0;top:var(--dtop,56px);bottom:0;margin:0;width:58%;max-width:none;height:calc(100% - var(--dtop,56px));max-height:none;border-radius:0;z-index:1450;overflow:auto;border-right:1px solid #3a4a6e}
+  body.deskopen dialog#cam .camgrid{grid-template-columns:1fr}
+  body.deskopen dialog#cam .judge{display:grid;grid-template-columns:1fr 1fr;gap:10px;align-items:start}
+  body.deskopen dialog#cam .judge .tiny{grid-column:1/-1}
+}
+.dact button.bad{border-color:#ff4d4f}.dact button.cur{background:#3d5afe;border-color:#3d5afe}
+.dact button[data-cam]{background:#1d2740}
+.dact button[data-cam].cur{background:#3d5afe}
