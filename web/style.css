@@ -121,3 +121,6 @@ body.ownerphone #feed li.push button{margin-top:6px}
 body.ownerphone #feed li.push:hover{outline:none}
 body.ownerphone .toast{background:#ffffffee;color:#111;border:0;border-radius:16px}
 body.ownerphone #chain,body.ownerphone #tamper,body.ownerphone #tamperAll,body.ownerphone #verify{display:none}
+#osd{position:absolute;inset:0;pointer-events:none;font:600 13px/1.2 ui-monospace,Menlo,monospace;color:#fff;text-shadow:0 0 3px #000,0 0 2px #000}
+#osd span{position:absolute}#osd .osd-c{left:10px;top:8px}#osd .osd-t{right:10px;top:8px}
+#osd .osd-b{left:10px;bottom:8px;font-size:11px;color:#ffdf6b}

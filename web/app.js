@@ -30,14 +30,14 @@ function sceneLines(m, mode, v) {
 }
 // ---------- 금요일 밤 시나리오 (분: 18:00 기준) ----------
 const EVENTS = [
-  { t: 30,  s: '*', k: 'fix',    m: '8곳 야장 시작 · 설치 기준 화면 확인' },
+  { t: 30,  s: '*', k: 'fix',    m: '8곳 야장 시작 · 방범 CCTV 4대 허가선 기준 확인' },
   { t: 223, s: 'B', k: 'out',    m: '의자가 허가선 밖 · 기록 시작', cam: { v: 'pocha1', mode: 'tight' } },
   { t: 233, s: 'B', k: 'out',    cont: true, push: true, m: '허가선 밖 10분째 → 사장님 폰 알림', pm: '의자가 허가선 밖에 10분째 있어요. 지금 들이면 \'자진 시정\'으로 남아요.' },
   { t: 236, s: 'B', k: 'fix',    m: '자진 시정 — 알림 3분 만에 안으로 (총 13분)', pm: '안으로 들인 것 확인했어요. 자진 시정으로 기록됐어요.', push: true, cam: { v: 'pocha1', mode: 'ok' } },
   { t: 270, s: 'D', k: 'block',  m: '보도 2m 보행 확보 구역에 의자 · 통행 방해', cam: { v: 'pocha2', mode: 'walk' } },
   { t: 280, s: 'D', k: 'block',  cont: true, push: true, m: '보행로 막힘 10분째 → 사장님 폰 알림' },
   { t: 283, s: 'D', k: 'fix',    m: '보행로 다시 확보 — 알림 3분 만에 (총 13분)', cam: { v: 'pocha2', mode: 'ok' } },
-  { t: 310, s: 'F', k: 'gap',    m: '카메라 가림 → 기록 공백 시작' },
+  { t: 310, s: 'F', k: 'gap',    m: 'CCTV 화각 가림(화물차 정차) → 기록 공백 시작' },
   { t: 314, s: 'F', k: 'fix',    m: '기록 재개 · 공백 4분은 리포트에 그대로 표시' },
   { t: 322, s: 'F', k: 'out',    m: '테이블·의자 일부가 허가선 밖 (손님 몰림)', cam: { v: 'izakaya', mode: 'tight' } },
   { t: 329, s: 'F', k: 'fix',    m: '자진 시정 — 7분 만에 안으로 (10분 전이라 알림 없이)', cam: { v: 'izakaya', mode: 'ok' } },
@@ -229,7 +229,7 @@ function pushItem(e) {
 function feedItem(e) {
   if (role === 'owner') return pushItem(e);
   const li = document.createElement('li'); li.className = e.k; li.tabIndex = 0;
-  li.innerHTML = `<b>${e.live ? e.at : hhmm(e.t)}</b> ${e.live ? '<span class="live">실시간</span> 사당역' : evLabel(e)}<small>${evMsg(e)}${e.cam ? ' · 눌러서 카메라 판정 보기' : ''}</small>`;
+  li.innerHTML = `<b>${e.live ? e.at : hhmm(e.t)}</b> ${e.live ? '<span class="live">실시간</span> 사당역' : evLabel(e)}<small>${evMsg(e)}${e.cam ? ' · 눌러서 CCTV 판정 보기' : ''}</small>`;
   li.onclick = li.onkeydown = ev => { if (ev.type === 'keydown' && ev.key !== 'Enter') return; if (role === 'gu') return anonNote(); e.cam ? openCam(e) : e.s !== '*' && openStore(e.s); };
   return li;
 }
@@ -297,18 +297,31 @@ let cam = null, drag = -1;
 async function loadMeta(v) { if (!META[v]) META[v] = await (await fetch('media/' + v + '.json')).json(); return META[v]; }
 const inPoly = (p, poly) => { let c = false; for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) { const [xi, yi] = poly[i], [xj, yj] = poly[j];
   if ((yi > p[1]) !== (yj > p[1]) && p[0] < (xj - xi) * (p[1] - yi) / (yj - yi) + xi) c = !c; } return c; };
+// 공공 방범 CCTV 1대가 업소 2곳을 비춘다(시연 배치)
+const CCTV_ID = { A: 11, B: 12, C: 12, D: 13, E: 14, F: 14, G: 15, H: 15 };
+const cctvName = id => `사당로30길 방범 CCTV #${CCTV_ID[id] || 10}`;
+let osdBase = 0;
+function drawOsd() {
+  const o = $('#osd'); if (!o || !dlg.open) return;
+  const sec = Math.floor(osdBase + (vid.currentTime || 0)), h = Math.floor(sec / 3600) % 24, mi = Math.floor(sec / 60) % 60, se = sec % 60;
+  o.querySelector('.osd-t').textContent = `2026-12-18 ${pad(h)}:${pad(mi)}:${pad(se)}`;
+  requestAnimationFrame(drawOsd);
+}
 async function openCam(e) {
   const next = await Geo.load(e, loadMeta), { m } = next;
   if (dlg.open || !Geo.canOpen()) return;
   cam = next.g ? next : { e, m, ...sceneLines(m, e.cam.mode || 'ok', e.cam.v), items: stableItems(m, e.cam.v) };
   Geo.mount(cam);
-  $('#camTitle').textContent = `${S[e.s].name} · ${hhmm(e.t)} · ${KLABEL[e.k]}`;
+  $('#camTitle').textContent = `📹 ${cctvName(e.s)} · ${role === 'gu' && !document.body.classList.contains('deskopen') ? '업소 1곳' : S[e.s].name + ' 앞'} · ${hhmm(e.t)} · ${KLABEL[e.k]}`;
+  let osd = $('#osd'); if (!osd) { osd = document.createElement('div'); osd.id = 'osd'; osd.innerHTML = '<span class="osd-c"></span><span class="osd-t"></span><span class="osd-b">● AI 분석 중 · 얼굴 자동 가림 · 영상 저장 안 함</span>'; $('.vbox').append(osd); }
+  osd.querySelector('.osd-c').textContent = `CAM-${CCTV_ID[e.s] || 10} 사당로30길`;
+  const hm = hhmm(e.t).split(':').map(Number); osdBase = ((hm[0] + 24) % 24) * 3600 + hm[1] * 60; requestAnimationFrame(drawOsd);
   const cr = CREDIT[e.cam.v]; let ce = $('#camCredit'); if (!ce) { ce = document.createElement('div'); ce.id = 'camCredit'; ce.className = 'camcredit'; $('#camTitle').after(ce); } ce.textContent = cr ? '영상 출처: ' + cr : '';
   vid.src = 'media/' + e.cam.v + '.mp4?v=fb1'; wasPlaying = playing; playing = false; dlg.showModal(); vid.play().catch(() => {});
   requestAnimationFrame(drawCam);
 }
 function anonNote() { const d = document.createElement('div'); d.className = 'toast warn';
-  d.innerHTML = '🔒 구청 화면은 어느 가게인지 보여 주지 않아요. 골목 준수율·이탈 건수만 받습니다. 가게별 기록은 <b>사장님 폰</b>에 있고, 민원이 오면 사장님이 직접 <b>소명 리포트</b>로 냅니다.'; $('#toasts').prepend(d); setTimeout(() => d.remove(), 6000); }
+  d.innerHTML = '🔒 구청 화면은 어느 가게인지 보여 주지 않아요. 골목 준수율·이탈 건수만 받습니다. 판정은 관제센터 안 공공 CCTV에서 하고, 업소별 기록은 민원 처리 때만 엽니다. 사장님께는 <b>10분 알림</b>과 <b>소명 리포트</b>가 갑니다.'; $('#toasts').prepend(d); setTimeout(() => d.remove(), 6000); }
 function openStore(id) { const e = [...EVENTS].reverse().find(x => x.s === id && x.cam && x.t <= T) || { t: T, s: id, k: 'fix', m: '', cam: { v: 'pocha1', mode: 'ok' } }; openCam(e); }
 let wasPlaying = true;
 $('#camClose').onclick = () => dlg.close();
