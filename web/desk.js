@@ -53,7 +53,7 @@
       const late = EVENTS.find(e => e.s === c.store && e.k === 'closed' && e.t <= c.t);
       v = { cls: 'ok', head: `${hhmm(late.t)} 철수 완료 · 출동 불필요`, why: `접수 시각엔 이미 철수했습니다.${lastViol && lastViol.m.includes('마감') ? ` 다만 마감 후 ${late.t - 360}분 늦게 철수한 기록이 있어 행정지도 근거가 됩니다.` : ''}` };
     }
-    else if (lastViol && lastFix && lastFix.t > lastViol.t) v = { cls: 'ok', head: `${hhmm(lastFix.t)} 이미 자진 시정 · 출동 불필요`, why: `${hhmm(startViol.t)} 이탈 → ${lastFix.t - startViol.t}분 만에 시정. 민원 접수(${hhmm(c.t)}) 전에 끝났습니다. 계도 문자로 종결 가능.` };
+    else if (lastViol && lastFix && lastFix.t > lastViol.t) v = { cls: 'ok', head: `${hhmm(lastFix.t)} 이미 자진 시정 · 출동 불필요`, why: `${hhmm(startViol.t)} 이탈 → ${lastFix.t - startViol.t}분 만에 시정. 민원 접수(${hhmm(c.t)}) 전에 끝났습니다. 왼쪽 영상은 ${hhmm(startViol.t + 1)} 이탈 당시 CCTV 판정 기록입니다. 계도 문자로 종결 가능.` };
     else v = { cls: 'ok', head: '기록상 준수 · 소명 요청', why: '접수 전후 30분 이 업소 기록에 위반이 없습니다. 인근 미참여 업소일 가능성 → 주소 재확인.' };
     return { ev, cc, atC, cur, v, now };
   }
