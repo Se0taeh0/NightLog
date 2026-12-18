@@ -18,15 +18,15 @@ const CONF = {
     tiles: [[0, 0.18, 0.56, 0.82], [0.44, 0.18, 0.56, 0.82]] },
   1: { video: 'media/cctv01.mp4?v=vj1', store: 'A호프', t0: 44 * 60, split: 0.5,
     sides: [
-      { key: 'L', name: '왼쪽 야장', line: [px([622, 236]), px([286, 720])], store: [0, 0.5], basis: '바닥 흰 점선', cap: [px([0, 236]), px([640, 236])] },
-      { key: 'R', name: '오른쪽 야장', line: [px([846, 236]), px([1030, 720])], store: [1, 0.5], basis: '바닥 흰 점선', cap: [px([640, 236]), px([1280, 236])] },
+      { key: 'L', name: '왼쪽 야장', line: [px([700, 125]), px([286, 720])], store: [0, 0.5], basis: '바닥 흰 점선', cap: [px([0, 125]), px([640, 125])] },
+      { key: 'R', name: '오른쪽 야장', line: [px([805, 125]), px([1030, 720])], store: [1, 0.5], basis: '바닥 흰 점선', cap: [px([640, 125]), px([1280, 125])] },
     ],
-    tiles: [[0, 0.25, 0.56, 0.75], [0.44, 0.25, 0.56, 0.75]] },
+    tiles: [[0, 0.15, 0.56, 0.85], [0.44, 0.15, 0.56, 0.85]] },
   4: { video: 'media/cctv04.mp4?v=vj1', store: 'D호프', t0: 44 * 60, split: 2,
     sides: [
-      { key: 'L', name: '왼쪽 야장', line: [px([738, 266]), px([186, 720])], store: [0, 0.5], basis: '바닥 흰 점선', cap: [px([0, 250]), px([1280, 250])] },
+      { key: 'L', name: '왼쪽 야장', line: [px([862, 165]), px([186, 720])], store: [0, 0.5], basis: '바닥 흰 점선', cap: [px([0, 160]), px([1280, 160])] },
     ],
-    tiles: [[0, 0.28, 0.5, 0.72], [0.3, 0.28, 0.5, 0.72]] },
+    tiles: [[0, 0.2, 0.5, 0.8], [0.3, 0.2, 0.5, 0.8]] },
 };
 export const VIDEO_CAMS = new Set(Object.keys(CONF).map(Number));
 let C = CONF[2], CAM = 2, SIDES = C.sides, TILES = C.tiles;
@@ -46,6 +46,9 @@ const inside = ([x, y], poly) => {
 };
 const clock = v => { const s = C.t0 + Math.floor(v.currentTime); return `21:${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`; };
 
+let shownAt = 0, zoneAt = 0; // 영상 첫 프레임이 보인 시각(performance.now), 0 = 아직
+const ZONE_DELAY = 500, BOX_DELAY = 1300;
+const ba = () => zoneAt ? Math.min(1, Math.max(0, (performance.now() - zoneAt - BOX_DELAY) / 400)) : 0;
 let loops = 0, lastCT = 0, looping = false, root, vid, cv, ctx, hud, worker, loading, running = false, items = [], history = [], badSince = null, alerted = false, seq = 0;
 const wait = new Map();
 
@@ -56,12 +59,15 @@ function build() {
     <div id="vjPhone" aria-live="polite"><div class="ph-notch"></div><div class="ph-time"></div><div class="ph-date">12월 18일 금요일 · <span class="ph-store">B포차</span> 사장님 폰</div>
       <div class="ph-card"><div class="ph-app">🌙 나이트로그 · 지금</div><b>테이블·의자가 허가선 밖에 있어요</b><p><span class="ph-cam">CCTV-02</span> · 기물 <span class="ph-n"></span>개 · 10분 안에 선 안으로 옮기면 '자진 시정'으로 기록돼요.</p><p class="ph-meta">구청에는 업소 이름 없이 건수만 보여요</p></div></div>
     <aside id="vjHud">
-      <h2 class="vjTitle">CCTV-02 실영상 판정</h2>
-      <div class="vjSrc"><span class="badge">AI 생성 시뮬레이션 영상</span> 실제 장소·인물 아님</div>
-      <div id="vjState">인식 모델을 받는 중… (22MB, 한 번만)</div>
-      <div id="vjCount"></div>
+      <div class="vjHead"><span class="vjLive"><i></i>LIVE</span><span class="vjCam"></span><button id="vjBack" class="vjX" title="3D 관제로">✕</button></div>
+      <h2 class="vjTitle">실영상 판정</h2>
+      <div class="vjSrc">AI 생성 시뮬레이션 영상 · 실제 장소·인물 아님</div>
+      <div id="vjStatus" class="wait">영상 연결 중</div>
+      <div id="vjCount"><span><b class="out">–</b>허가선 밖</span><span><b class="ok">–</b>안</span><span><b>–</b>인식</span></div>
+      <div id="vjHold"><i></i></div>
+      <div class="vjSec">판정 기록</div>
       <ol id="vjLog"></ol>
-      <div class="vjBtns"><button id="vjBack" class="lens">← 3D 관제</button></div>
+      <div class="vjFoot"><span id="vjState">인식 모델 준비 중…</span></div>
       <details class="vjNote"><summary>판정 기준</summary>테이블·의자만 판정(박스 중심) · 사람은 검출 즉시 버림 · 영상은 이 기기 밖으로 나가지 않음 · 초록 점선 = 허가 구역(설치 때 한 번 지정)</details>
     </aside>`;
   $('#board').append(root);
@@ -117,6 +123,7 @@ async function detect() {
   });
 }
 
+function setStatus(k, text) { const e = hud('vjStatus'); e.className = k; e.textContent = text; }
 function showPhone(n) {
   const p = hud('vjPhone');
   p.querySelector('.ph-time').textContent = clock(vid).slice(0, 5);
@@ -133,7 +140,7 @@ function log(text, tone = '') {
 async function loop() {
   if (!running) { looping = false; return; }
   looping = true;
-  if (vid.readyState >= 2) {
+  if (vid.readyState >= 2 && zoneAt && performance.now() - zoneAt > BOX_DELAY - 600) {
     try {
       const t0 = performance.now();
       items = await detect();
@@ -144,15 +151,22 @@ async function loop() {
       history = [...history.slice(-3), { out: bad.length, L: bad.filter(o => o.side === 'L').length, all: judged.length }];
       const med = k => [...history.map(h => h[k])].sort((a, b) => a - b)[Math.floor(history.length / 2)];
       const out = med('out'), left = med('L');
-      hud('vjState').textContent = `YOLOv8s 브라우저 추론 · ${ms}ms · 업로드 0바이트`;
+      hud('vjState').textContent = `YOLOv8s · 브라우저 추론 ${ms}ms · 업로드 0B`;
       hud('vjCount').innerHTML = `<span><b class="out">${out}</b>허가선 밖</span><span><b class="ok">${med('all') - out}</b>안</span><span><b>${med('all')}</b>인식</span>`;
       if (vid.currentTime < lastCT) loops++;
       lastCT = vid.currentTime;
       const now = (loops * vid.duration + vid.currentTime) * 1000; // 영상 시간 기준(탭이 느려도 3초 = 영상 3초)
       if (out > 0) {
+        if (ba() < 1) { setTimeout(loop, 120); return; }
         if (badSince == null) { badSince = now; log(`허가선 밖 기물 ${out}개 감지`, 'out'); }
         if (!alerted && now - badSince >= HOLD) { alerted = true; log(`3초 지속 → 사장님 알림 발송 · 10분 안에 시정 요청`, 'alert'); showPhone(bad.length); }
-      } else if (badSince != null && now - badSince > 1500) {
+      }
+      const holdP = out > 0 && badSince != null ? Math.min(1, (now - badSince) / HOLD) : 0;
+      hud('vjHold').style.setProperty('--p', alerted ? 1 : holdP);
+      if (alerted) setStatus('alert', '사장님 알림 발송 · 시정 기한 10분');
+      else if (out > 0) setStatus('out', `허가선 밖 ${out}개 · ${Math.max(0, Math.ceil((HOLD - (now - (badSince ?? now))) / 1000))}초 뒤 알림`);
+      else setStatus('ok', '정상 · 모든 기물이 허가선 안');
+      if (out > 0) {} else if (badSince != null && now - badSince > 1500) {
         if (alerted) log('허가선 안으로 정리됨 → 시정 완료 기록', 'ok');
         badSince = null; alerted = false;
       }
@@ -169,6 +183,11 @@ function draw() {
   ctx.setTransform(d, 0, 0, d, 0, 0);
   ctx.clearRect(0, 0, w, h);
   const P = ([x, y]) => [ox + x * W * s, oy + y * H * s];
+  const t = performance.now();
+  if (!zoneAt && vid.readyState >= 3 && vid.currentTime > 0.15) { zoneAt = t + ZONE_DELAY; root.classList.add('live'); setStatus('wait', '허가 구역 확인 · 판정 시작'); }
+  const za = zoneAt ? Math.min(1, Math.max(0, (t - zoneAt) / 500)) : 0;
+  const ba = zoneAt ? Math.min(1, Math.max(0, (t - zoneAt - BOX_DELAY) / 400)) : 0;
+  ctx.globalAlpha = za;
   ctx.lineWidth = 3;
   for (const sd of SIDES) {
     // 가게 쪽을 옅은 초록으로, 선은 초록 점선
@@ -185,6 +204,7 @@ function draw() {
     ctx.setLineDash([]);
     ctx.font = 'bold 13px sans-serif'; ctx.fillStyle = '#3ddc84';
       }
+  ctx.globalAlpha = ba;
   for (const it of items) {
     if (it.v === 'excluded') continue; // 판정 범위 밖(먼 기물)은 표시하지 않음
     const [x0, y0] = P(it.b), [x1, y1] = P([it.b[2], it.b[3]]), col = it.v === 'ok' ? '#3ddc84' : '#ff6468';
@@ -193,6 +213,11 @@ function draw() {
     const [fx, fy] = P(it.p);
     ctx.beginPath(); ctx.arc(fx, fy, 4, 0, 7); ctx.fillStyle = col; ctx.fill();
     if (false) { ctx.font = 'bold 12px sans-serif'; ctx.fillStyle = col; ctx.fillText(it.c === 'table' ? '테이블 밖' : '의자 밖', x0, y0 - 4); }
+  }
+  ctx.globalAlpha = 1;
+  if (!zoneAt || t < zoneAt) {
+    if (!zoneAt) { ctx.font = '14px sans-serif'; ctx.fillStyle = '#9fb0c6'; ctx.textAlign = 'center'; ctx.fillText(`CCTV-0${CAM} 영상 연결 중…`, w / 2, h / 2); ctx.textAlign = 'start'; }
+    requestAnimationFrame(draw); return;
   }
   ctx.font = 'bold 15px sans-serif'; ctx.fillStyle = '#fff';
   ctx.fillText(`CCTV-0${CAM} · 2026-12-18 ${clock(vid)}`, Math.max(ox, 0) + 14, Math.min(h, oy + H * s) - 14);
@@ -204,7 +229,9 @@ export function showVideoJudge(onBack, cam = 2) {
   CAM = CONF[cam] ? cam : 2; C = CONF[CAM]; SIDES = C.sides; TILES = C.tiles;
   if (!vid.src.includes(C.video.split('?')[0])) vid.src = C.video;
   const tag = 'CCTV-0' + CAM;
-  root.querySelector('.vjTitle').textContent = tag + ' 실영상 판정';
+  root.querySelector('.vjCam').textContent = `${tag} · ${C.store}`;
+  setStatus('wait', '영상 연결 중'); hud('vjHold').style.setProperty('--p', 0);
+  hud('vjCount').innerHTML = '<span><b class="out">–</b>허가선 밖</span><span><b class="ok">–</b>안</span><span><b>–</b>인식</span>';
   root.querySelector('.ph-store').textContent = C.store;
   root.querySelector('.ph-cam').textContent = tag;
   hud('vjBack').onclick = onBack;
@@ -212,6 +239,7 @@ export function showVideoJudge(onBack, cam = 2) {
   document.body.classList.add('vj');
   vid.currentTime = 0;
   vid.play().catch(() => {});
+  zoneAt = 0; root.classList.remove('live');
   items = []; history = []; badSince = null; alerted = false; loops = 0; lastCT = 0;
   hud('vjLog').replaceChildren(); hud('vjPhone').classList.remove('on');
   log(`3D 관제 → CCTV-0${CAM} 실영상 전환`);
