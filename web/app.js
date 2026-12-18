@@ -33,7 +33,7 @@ const alertMin = () => delayFor(cityNow()?.level);
 const EVENTS = [
   { t: 30,  s: '*', k: 'fix',    m: '8곳 야장 시작 · 방범 CCTV 허가선 기준 확인' },
   { t: 223, s: 'B', k: 'out',    m: '의자가 허가선 밖 · 기록 시작', cam: { v: 'alley_live_30s', mode: 'ok', start: 4 } },
-  { t: 227, s: 'B', k: 'fix',    m: '자진 시정 — 4분 만에 안으로', pm: '안으로 들인 것 확인했어요. 자진 시정으로 기록됐어요.', push: true, cam: { v: 'pocha1', mode: 'ok' } },
+  { t: 227, s: 'B', k: 'fix',    m: '자진 시정 — 4분 만에 안으로', pm: '안으로 들인 것 확인했어요. 자진 시정으로 기록됐어요.', push: true, cam: { v: 'cctv04_desk', mode: 'ok', start: 3 } },
   { t: 270, s: 'D', k: 'block',  m: '보도 2m 보행 확보 구역에 의자 · 통행 방해', cam: { v: 'alley_hof_block', mode: 'ok' } },
   { t: 283, s: 'D', k: 'fix',    m: '13분 만에 보행로 다시 확보', cam: { v: 'alley_live_v5', mode: 'ok' } },
   { t: 310, s: 'F', k: 'gap',    m: 'CCTV 화각 가림(화물차 정차) → 기록 공백 시작' },
@@ -1199,7 +1199,7 @@ async function openCam(e) {
   if(!next.g) return note('판정 자료를 읽을 수 없습니다.');
   cam=next;
   Geo.mount(cam);
-  $('#camTitle').textContent=`전봇대 01 · ${S[e.s].name} · ${hhmm(e.t)} · ${KLABEL[e.k]}　 /　 ${/^pocha\d/.test(e.cam.v)?'실사 영상(Pexels) · 판정 시뮬레이션':/^alley_live/.test(e.cam.v)?'AI 실사 시뮬레이션':'합성 CCTV'} · YOLOv8l-worldv2`;
+  $('#camTitle').textContent=`전봇대 01 · ${S[e.s].name} · ${hhmm(e.t)} · ${KLABEL[e.k]}　 /　 ${/^pocha\d/.test(e.cam.v)?'실사 영상(Pexels) · 판정 시뮬레이션 · YOLOv8l-worldv2':/^cctv/.test(e.cam.v)?'AI 생성 시뮬레이션 영상 · YOLOv8s':/^alley_live/.test(e.cam.v)?'AI 실사 시뮬레이션 · YOLOv8l-worldv2':'합성 CCTV · YOLOv8l-worldv2'}`;
   $('#toasts').textContent='';
   vid.onloadedmetadata=()=>{
     if(cam===next) vid.currentTime=e.cam.start ?? Math.floor(next.m.frames.length/2)/next.m.fps;
