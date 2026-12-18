@@ -99,8 +99,9 @@ const alertMin = () => ['붐빔', '약간 붐빔'].includes(levelNow()) ? 1 : 3;
 function drawCity() {
   if (!CITY) return; const h = hhmm(T).slice(0, 2), f = CITY.fcst.find(x => x.t.slice(11, 13) === h);
   const mx = Math.max(...CITY.fcst.map(x => x.max));
-  $('#city').innerHTML = `<b>사당역 혼잡도</b>${CITY.live ? '<span class="live">실시간</span>' : ' <small>(저장본)</small>'}<br>
-    지금 <span class="lv" style="color:${LVC[CITY.level]}">${CITY.level}</span> ${(CITY.min / 1e4).toFixed(1)}~${(CITY.max / 1e4).toFixed(1)}만 명 <small>${CITY.time.slice(11)} 기준</small><br>
+  const asOf = CITY.time.slice(11, 16);
+  $('#city').innerHTML = `<div class="city-heading"><b>사당역 혼잡도</b><span class="data-badge ${LIVE && CITY.live ? 'realtime-badge' : ''}">${LIVE && CITY.live ? '실시간 · ' : ''}${asOf} 기준</span>${CITY.live ? '' : ' <small>(저장본)</small>'}</div>
+    지금 <span class="lv" style="color:${LVC[CITY.level]}">${CITY.level}</span> ${(CITY.min / 1e4).toFixed(1)}~${(CITY.max / 1e4).toFixed(1)}만 명<br>
     <small>${f ? `오늘 ${h}시 예측: <b style="color:${LVC[f.level]}">${f.level}</b> ${(f.min / 1e4).toFixed(1)}~${(f.max / 1e4).toFixed(1)}만` : '예측 범위 밖'}</small>
     <div class="bars">${CITY.fcst.map(x => `<i class="${x.t.slice(11, 13) === h ? 'now' : ''}" style="height:${Math.round(100 * x.max / mx)}%;background:${LVC[x.level]}"></i>`).join('')}</div>
     <div class="hrs">${CITY.fcst.map(x => `<span>${x.t.slice(11, 13)}</span>`).join('')}</div>
@@ -145,11 +146,28 @@ function stepWalker(w, dt) {
 let T = 200, playing = true, last = performance.now(), fired = 0, LIVE = false, spawnAcc = 0;
 const nowT = () => { const d = new Date(Date.now() + (9 * 60 + new Date().getTimezoneOffset()) * 60000); let m = d.getHours() * 60 + d.getMinutes() - 18 * 60; if (m < -360) m += 1440; return m; };
 function setLive(on) { LIVE = on; $('#liveBtn').classList.toggle('on', on); document.body.classList.toggle('livemode', on);
-  if (on) { playing = false; $('#play').textContent = '▶'; T = Math.max(0, Math.min(600, nowT())); slider.value = T; rebuild(); loadCity(); } }
+  if (on) { playing = false; $('#play').textContent = '▶'; T = Math.max(0, Math.min(600, nowT())); slider.value = T; rebuild(); loadCity(); } drawCity(); }
 const slider = $('#slider'), speedSel = $('#speed');
 $('#liveBtn').onclick = () => setLive(!LIVE);
 $('#play').onclick = () => { if (LIVE) setLive(false); playing = !playing; $('#play').textContent = playing ? '❚❚' : '▶'; };
 slider.oninput = () => { if (LIVE) setLive(false); T = +slider.value; rebuild(); };
+
+const intro = $('#intro'), introKey = 'nightlog-intro-dismissed';
+try { intro.hidden = localStorage.getItem(introKey) === '1'; } catch { intro.hidden = false; }
+function dismissIntro() {
+  intro.hidden = true;
+  try { localStorage.setItem(introKey, '1'); } catch { /* 저장이 막혀도 이번 화면에서는 닫는다. */ }
+}
+$('#introClose').onclick = dismissIntro;
+$('#introScene').onclick = async () => {
+  const event = EVENTS.find(e => hhmm(e.t) === '21:43' && e.cam);
+  if (!event) return;
+  setLive(false); playing = false; $('#play').textContent = '▶';
+  T = event.t; slider.value = T; $('#clock').textContent = hhmm(T);
+  document.querySelector('[data-role="owner"]').click();
+  await openCam(event);
+  dismissIntro();
+};
 
 let role = 'gu';
 document.querySelectorAll('.roles button').forEach(b => b.onclick = () => {
