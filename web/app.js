@@ -32,7 +32,7 @@ const alertMin = () => delayFor(cityNow()?.level);
 // ---------- 금요일 밤 시나리오 (분: 18:00 기준) ----------
 const EVENTS = [
   { t: 30,  s: '*', k: 'fix',    m: '8곳 야장 시작 · 방범 CCTV 허가선 기준 확인' },
-  { t: 223, s: 'B', k: 'out',    m: '의자가 허가선 밖 · 기록 시작', cam: { v: 'alley_live_v5', mode: 'ok' } },
+  { t: 223, s: 'B', k: 'out',    m: '의자가 허가선 밖 · 기록 시작', cam: { v: 'alley_live_30s', mode: 'ok', start: 4 } },
   { t: 227, s: 'B', k: 'fix',    m: '자진 시정 — 4분 만에 안으로', pm: '안으로 들인 것 확인했어요. 자진 시정으로 기록됐어요.', push: true, cam: { v: 'alley_pocha_fix', mode: 'ok' } },
   { t: 270, s: 'D', k: 'block',  m: '보도 2m 보행 확보 구역에 의자 · 통행 방해', cam: { v: 'alley_hof_block', mode: 'ok' } },
   { t: 283, s: 'D', k: 'fix',    m: '13분 만에 보행로 다시 확보', cam: { v: 'alley_live_v5', mode: 'ok' } },
@@ -746,8 +746,8 @@ async function loadScene(rows) {
     seek.max=scene.m.frames.length-1;
     video.onloadedmetadata=()=>{
       if(gen!==sceneGen) return;
-      // 첫 컷은 변화 전, 중간 컷부터 선택한 사건의 실제 장면이다.
-      video.currentTime=Math.floor(scene.m.frames.length/2)/scene.m.fps;
+      // 첫 컷은 변화 전, 지정 시점이나 중간 컷부터 선택한 사건의 실제 장면이다.
+      video.currentTime=e.cam.start ?? Math.floor(scene.m.frames.length/2)/scene.m.fps;
       $('#stageNote').hidden=!!current;
       $('#stageNote').textContent=current?'':'첫 사건 전 · 정상 예시';
       if(current) video.play().catch(()=>{});
@@ -1109,7 +1109,7 @@ async function openCam(e) {
   $('#camTitle').textContent=`전봇대 01 · ${S[e.s].name} · ${hhmm(e.t)} · ${KLABEL[e.k]}　 /　 합성 CCTV · YOLOv8l-worldv2`;
   $('#toasts').textContent='';
   vid.onloadedmetadata=()=>{
-    if(cam===next) vid.currentTime=Math.floor(next.m.frames.length/2)/next.m.fps;
+    if(cam===next) vid.currentTime=e.cam.start ?? Math.floor(next.m.frames.length/2)/next.m.fps;
   };
   vid.src='media/'+e.cam.v+'.mp4';
   wasPlaying=playing;playing=false;
