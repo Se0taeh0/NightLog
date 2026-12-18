@@ -11,9 +11,9 @@ function lonAt(lat){ for(let i=0;i<ROAD30.length-1;i++){const [a,b]=[ROAD30[i],R
 const NAMES = { B:'사당포차', D:'황금생맥', F:'저녁꼬치', G:'한밤포차' };
 const IDS = Object.keys(NAMES);
 const STORES = 'A호프 B포차 C치킨 D호프 E포차 F이자카야 G포차 H전집'.split(' ').map((name,i) => {
-  const lat = [37.4777,37.47891,37.48085,37.4788,37.48046,37.47973,37.47986,37.47784][i];
+  const lat = [37.47808,37.47904,37.48018,37.47900,37.47995,37.47942,37.47946,37.47816][i];
   const side = 'ABCG'.includes(name[0]) ? -1 : 1;
-  return { id:name[0], name, lat, lon:lonAt(lat)+side*(NAMES[name[0]] ? .00022 : .00052), side };
+  return { id:name[0], name, lat, lon:lonAt(lat)+side*(NAMES[name[0]] ? .00014 : .00034), side };
 });
 const S = Object.fromEntries(STORES.map(s => [s.id,s]));
 const q = new URLSearchParams(location.search);
@@ -106,8 +106,8 @@ function anonNote() { note('구청에는 골목 집계만 공개합니다. 동�
 const map=L.map('map',{zoomControl:false,zoomSnap:.1,zoomDelta:.5,maxZoom:19});
 const coords=s=>[s.lat,s.lon];
 function fit() {
-  const pad=map.getSize().y<450?30:68;
-  map.fitBounds(STORES.map(coords),{padding:[32,pad],maxZoom:18,animate:false});
+  const pad=map.getSize().y<450?28:56;
+  map.fitBounds(STORES.map(coords),{padding:[32,pad],maxZoom:18.2,animate:false});
 }
 fit();
 const osmCredit='© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>';
@@ -177,9 +177,9 @@ function drawRoads() {
 }
 // 무상호 지도에서도 위치 맥락이 잡히도록 핵심 도로·역 출구 지명 3곳만 조용히 표시한다.
 for(const [pos,cls,html] of [
-  [[37.48108,126.98082],'landmark road','사당로30길'],
-  [[37.47965,126.98182],'landmark road','동작대로'],
-  [[37.47792,126.98152],'landmark station','<i>2</i><i class="l4">4</i>사당역 10번출구']
+  [[37.48038,126.98079],'landmark road','사당로30길'],
+  [[37.47962,126.98156],'landmark road','동작대로'],
+  [[37.47818,126.98125],'landmark station','<i>2</i><i class="l4">4</i>사당역 10번출구']
 ]) {
   L.marker(pos,{interactive:false,keyboard:false,pane:'overlayPane',icon:L.divIcon({className:'',iconSize:null,html:`<span class="${cls}">${html}</span>`})}).addTo(map);
 }
@@ -192,14 +192,14 @@ for (const id of ['restaurants','noise','fov','traffic']) {
   check.onchange=()=>check.checked ? layer.addTo(map) : layer.remove();
   check.onchange();
 }
-const pole=[37.47824,lonAt(37.47824)];
+const pole=[37.47862,lonAt(37.47862)];
 const arc=Array.from({length:41},(_,i)=>{
-  const a=(i-20)*.024;
-  return [pole[0]+.00194*Math.cos(a),pole[1]+.00244*Math.sin(a)];
+  const a=(i-20)*.0175;
+  return [pole[0]+.00108*Math.cos(a),pole[1]+.00112*Math.sin(a)];
 });
 const innerArc=Array.from({length:41},(_,i)=>{
-  const a=(i-20)*.024;
-  return [pole[0]+.00118*Math.cos(a),pole[1]+.00148*Math.sin(a)];
+  const a=(i-20)*.0175;
+  return [pole[0]+.00064*Math.cos(a),pole[1]+.00066*Math.sin(a)];
 });
 L.polygon([pole,...arc],{className:'fov-beam',color:'#7fd4aa',opacity:.48,weight:1.2,dashArray:'5 5',fillColor:'#71c99c',fillOpacity:.09,interactive:false}).addTo(layers.fov);
 L.polygon([pole,...innerArc],{stroke:false,fillColor:'#71c99c',fillOpacity:.08,interactive:false}).addTo(layers.fov);
