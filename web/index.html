@@ -5,31 +5,38 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>나이트로그 · 사당1동 달빛야장 밤 지도</title>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
-<link rel="stylesheet" href="style.css?v=12181619">
+<link rel="stylesheet" href="style.css?v=12181653">
 <link rel="stylesheet" href="geo.css?v=12181700">
 </head>
-<body>
+<body class="anon">
 <header>
   <div class="brand"><b>나이트로그</b> <span>사당1동 달빛야장 · 금요일 밤</span></div>
   <div class="roles" role="tablist" aria-label="보는 사람">
-    <button data-role="gu" class="on" role="tab">구청·협의체</button>
+    <button data-role="gu" class="on" role="tab">구청</button>
+    <button data-role="council" role="tab">상인회 협의체</button>
     <button data-role="owner" role="tab">B포차 사장님</button>
     <button data-role="resident" role="tab">주민</button>
   </div>
+  <a class="camlink" href="live.html">📷 내 카메라로 해 보기</a>
 </header>
 <main>
   <section id="mapwrap">
     <div id="map" aria-label="사당1동 먹자골목 지도"></div>
     <canvas id="walkers" aria-hidden="true"></canvas>
     <div class="legend" aria-label="범례">
-      <span><i class="dot ok"></i>정상</span><span><i class="dot out"></i>구역 이탈</span><span><i class="dot block"></i>보행로 막힘</span><span><i class="dot gap"></i>기록 공백</span><span><i class="dot closed"></i>철수 완료</span><span><i class="dot walker"></i>보행 흐름 연출(인원수 = 생활인구 기준)</span><span><i class="dot rest"></i>실제 인허가 음식점</span><span><i class="dot exitd"></i>역·정류장 출구</span><span><i class="ln"></i>도로 소통(실시간)</span>
+      <span><i class="dot ok"></i>정상</span><span><i class="dot out"></i>구역 이탈</span><span><i class="dot block"></i>보행로 막힘</span><span><i class="dot gap"></i>기록 공백</span><span><i class="dot closed"></i>철수 완료</span><span><i class="dot walker"></i>보행 점(개수 = 생활인구, 움직임은 연출)</span><span><i class="dot rest"></i>실제 인허가 음식점</span>
     </div>
     <div class="clock">
       <button id="liveBtn" class="livebtn" title="지금 사당역 실시간 데이터로 보기">● 지금</button>
       <button id="play" aria-label="밤 시뮬레이션 재생/일시정지">❚❚</button>
       <div class="time"><b id="clock">18:00</b><small id="pop"></small></div>
+      <span class="data-badge simulation-badge">재생 · 시뮬레이션</span>
       <input id="slider" type="range" min="0" max="600" value="0" aria-label="시각 (18시~04시)">
       <select id="speed" aria-label="재생 속도"><option value="2">느리게</option><option value="6" selected>보통</option><option value="15">빠르게</option></select>
+    </div>
+    <div id="intro" class="intro" aria-label="나이트로그 이용 안내" hidden>
+      <p>의자가 허가선을 넘으면 → 사장님 폰에 먼저 알림 → 들이면 '자진 시정'으로 기록 → 이 기록이 민원 때 사장님 방패가 됩니다</p>
+      <div class="intro-actions"><button id="introScene">21:43 장면 바로 보기</button><button id="introClose">닫기</button></div>
     </div>
     <div class="note">A~H 가게·사건은 시뮬레이션입니다. 실제 데이터: 사당역 실시간 혼잡도(서울시 실시간 도시데이터), 음식점 위치(일반음식점 인허가 정보), 보행 점 개수(사당제1동 금·토 시간대 생활인구 — 점의 움직임은 연출), 지도(OSM).</div>
   </section>
@@ -39,7 +46,7 @@
     <h2 id="feedTitle">실시간 이벤트</h2>
     <p class="hint">이벤트를 누르면 그 순간의 카메라 판정을 직접 확인할 수 있어요.</p>
     <ol id="feed" aria-live="polite"></ol>
-    <h2>고칠 수 없는 기록 <button id="tamper" class="small">기록 한 줄 고쳐 보기</button> <button id="verify" class="small">검증</button></h2>
+    <h2>고칠 수 없는 기록 <button id="tamper" class="small">몰래 한 줄 수정</button> <button id="tamperAll" class="small">해시까지 재계산</button> <button id="verify" class="small">검증</button> <button id="report" class="small">소명 리포트</button></h2>
     <ol id="chain"></ol>
   </aside>
 </main>
@@ -68,6 +75,6 @@
 
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script src="geo.js?v=12181700"></script>
-<script src="app.js?v=12181619"></script>
+<script src="app.js?v=12181653"></script>
 </body>
 </html>
