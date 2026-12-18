@@ -54,3 +54,11 @@
 - pocha1.mp4 = Pexels 40806778, pocha2.mp4 = Pexels 40806777, pocha3.mp4 = Pexels 40806776, pocha4.mp4 = Pexels 40806775 (같은 촬영자 서울 포차 거리 시리즈, Pexels License)
 - izakaya.mp4 = Pexels 30422969, streetside.mp4 = Pexels 28780676, terrace.mp4 = Pexels 7670864 (Pexels License)
 - 중구청·뉴스 영상은 저장소·시연에 포함하지 않음(발표 참고 자료로만 출처 표기)
+
+## 바닥 좌표 판정·열린데이터 보강 (12/18 저녁)
+- 바닥 평면(web/media/*.geo.json): 기준 프레임 1장을 Microsoft MoGe-2 ViT-S Normal로 깊이 추정 후 바닥 평면을 맞춰 화면↔바닥 변환식을 사전 계산. 코드 MIT, **가중치 CC BY-NC-SA 4.0(비상업)** — 가중치는 저장소에 넣지 않았고 사전 계산에만 사용. 사업화 단계에서는 상업 이용 가능한 모델이나 실측 보정(바닥 네 점)으로 교체 필요. https://github.com/microsoft/MoGe
+- 기물 인식(web/media/*.det.json): Ultralytics YOLOv8l-worldv2 + YOLOv8m (AGPL-3.0), 텍스트 인코더 OpenAI CLIP ViT-B/32 (MIT). 접지점 보강: MobileSAM (Apache-2.0, ultralytics 경유).
+- 길이·폭은 추정값: 축척은 출입구 높이 2.05m 가정, 허가 깊이 1.5m·보행 폭 2m는 시연용 가정, 가게 전면 두 점은 사람이 지정.
+- S-DoT 환경정보 OA-22833 (서울 열린데이터광장) — 사당1동 센서 2대 소음, 공개 표 2026-12-18 16:33 수집, 기준선 2026-12-11~17 → web/data/sdot_snapshot.json, /api/sdot
+- 서울시 상권분석서비스(추정매출-상권) OA-15572 — 사당1동먹자골목상점가(3130274) 2026년 2분기 외식업 야간 매출, 2026-12-18 16:32 수집 → web/data/night_sales_snapshot.json
+- 서울교통공사 지하철 호선별 첫차와 막차 정보 OA-15492 — 사당역 2·4호선 막차, 2026-12-18 16:35 수집 → web/data/last_train_snapshot.json, /api/lasttrain

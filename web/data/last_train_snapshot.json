@@ -1,0 +1,105 @@
+{
+  "live": false,
+  "source": "서울교통공사 지하철 호선별 첫차와 막차 정보(OA-15492)",
+  "time": "시간표 기준",
+  "fetched": "2026-12-18T07:35:47.192Z",
+  "station": "사당",
+  "trains": [
+    {
+      "line": "2호선",
+      "dir": "내선",
+      "dow": "평일",
+      "last": "24:56",
+      "last_next_day": true,
+      "dest": "서울대입구"
+    },
+    {
+      "line": "2호선",
+      "dir": "내선",
+      "dow": "토요일",
+      "last": "23:55",
+      "last_next_day": false,
+      "dest": "서울대입구"
+    },
+    {
+      "line": "2호선",
+      "dir": "내선",
+      "dow": "휴일",
+      "last": "23:55",
+      "last_next_day": false,
+      "dest": "서울대입구"
+    },
+    {
+      "line": "2호선",
+      "dir": "외선",
+      "dow": "평일",
+      "last": "24:45",
+      "last_next_day": true,
+      "dest": "삼성"
+    },
+    {
+      "line": "2호선",
+      "dir": "외선",
+      "dow": "토요일",
+      "last": "23:46",
+      "last_next_day": false,
+      "dest": "삼성"
+    },
+    {
+      "line": "2호선",
+      "dir": "외선",
+      "dow": "휴일",
+      "last": "23:46",
+      "last_next_day": false,
+      "dest": "삼성"
+    },
+    {
+      "line": "4호선",
+      "dir": "상행",
+      "dow": "평일",
+      "last": "24:30",
+      "last_next_day": true,
+      "dest": "한성대입구"
+    },
+    {
+      "line": "4호선",
+      "dir": "상행",
+      "dow": "토요일",
+      "last": "23:28",
+      "last_next_day": false,
+      "dest": "한성대입구"
+    },
+    {
+      "line": "4호선",
+      "dir": "상행",
+      "dow": "휴일",
+      "last": "23:28",
+      "last_next_day": false,
+      "dest": "한성대입구"
+    },
+    {
+      "line": "4호선",
+      "dir": "하행",
+      "dow": "평일",
+      "last": "24:06",
+      "last_next_day": true,
+      "dest": "금정"
+    },
+    {
+      "line": "4호선",
+      "dir": "하행",
+      "dow": "토요일",
+      "last": "24:00",
+      "last_next_day": true,
+      "dest": "산본"
+    },
+    {
+      "line": "4호선",
+      "dir": "하행",
+      "dow": "휴일",
+      "last": "24:00",
+      "last_next_day": true,
+      "dest": "산본"
+    }
+  ]
+}
