@@ -21,12 +21,12 @@ const CONF = {
       { key: 'L', name: '왼쪽 야장', line: [px([700, 125]), px([286, 720])], store: [0, 0.5], basis: '바닥 흰 점선', cap: [px([0, 125]), px([640, 125])] },
       { key: 'R', name: '오른쪽 야장', line: [px([805, 125]), px([1030, 720])], store: [1, 0.5], basis: '바닥 흰 점선', cap: [px([640, 125]), px([1280, 125])] },
     ],
-    tiles: [[0, 0.15, 0.56, 0.85], [0.44, 0.15, 0.56, 0.85]] },
+    tiles: [[0, 0.15, 0.56, 0.85], [0.44, 0.15, 0.56, 0.85], [380 / W, 110 / H, 330 / W, 200 / H, 0.22], [700 / W, 110 / H, 330 / W, 200 / H, 0.22]] },
   4: { video: 'media/cctv04.mp4?v=vj1', store: 'D호프', t0: 44 * 60, split: 2,
     sides: [
       { key: 'L', name: '왼쪽 야장', line: [px([862, 165]), px([186, 720])], store: [0, 0.5], basis: '바닥 흰 점선', cap: [px([0, 160]), px([1280, 160])] },
     ],
-    tiles: [[0, 0.2, 0.5, 0.8], [0.3, 0.2, 0.5, 0.8]] },
+    tiles: [[0, 0.2, 0.5, 0.8], [0.3, 0.2, 0.5, 0.8], [500 / W, 130 / H, 360 / W, 210 / H, 0.22], [300 / W, 230 / H, 400 / W, 230 / H, 0.25]] },
 };
 export const VIDEO_CAMS = new Set(Object.keys(CONF).map(Number));
 let C = CONF[2], CAM = 2, SIDES = C.sides, TILES = C.tiles;
@@ -100,11 +100,11 @@ function fit() {
 async function detect() {
   const tile = document.createElement('canvas'), tctx = tile.getContext('2d', { willReadFrequently: true });
   const found = [];
-  for (const [x, y, w, h] of TILES) {
+  for (const [x, y, w, h, ms = 0.3] of TILES) {
     const sw = w * vid.videoWidth, sh = h * vid.videoHeight, k = Math.min(1, 720 / Math.max(sw, sh));
     tile.width = Math.round(sw * k); tile.height = Math.round(sh * k);
     tctx.drawImage(vid, x * vid.videoWidth, y * vid.videoHeight, sw, sh, 0, 0, tile.width, tile.height);
-    const r = await call({ type: 'detect', img: tctx.getImageData(0, 0, tile.width, tile.height), minScore: 0.3 });
+    const r = await call({ type: 'detect', img: tctx.getImageData(0, 0, tile.width, tile.height), minScore: ms });
     if (r.type === 'error') throw new Error(r.error);
     for (const p of r.preds) {
       const [a, b, c, d] = p.bbox, X = v => x + v / tile.width * w, Y = v => y + v / tile.height * h;
