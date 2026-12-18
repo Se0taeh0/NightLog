@@ -93,7 +93,9 @@
     // 피드 시연에서 같은 영상 쌍을 앞선 기록과 직전 기록에 재사용한다.
     const past=[['21:10','21:12'],[before,after]].map(([start,end])=>settled?
       {...alert(start),kind:'done',end,duration:minutes(end)-minutes(start)}:alert(start));
-    return [...past,alert(now)].reverse();
+    // 시연(폰 속 앱·진행 바)에서는 21:43→21:47 이야기만 보이게 이후(22:15) 알림을 숨긴다.
+    const demo=typeof location!=='undefined' && /[?&](embed|demo)=1/.test(location.search);
+    return (demo?past:[...past,alert(now)]).reverse();
   }
   const selectEvents=(events,id,filter='all')=>events.filter(e=>e.store===id && (filter==='all'||filter===e.kind));
   function records(id,events) {
@@ -329,7 +331,7 @@
     }
     const rows=[];
     if(filter==='all'||filter==='open') {
-      rows.push('<div class="divider">지금</div>');
+      if(pending.length) rows.push('<div class="divider">지금</div>');
       pending.forEach((e,i)=>rows.push(`<article>
         <button class="message" data-clip="0" data-time="${e.t}"><b>${e.title}</b><time>${e.t}</time></button>
         ${i===0?'<div id="nowPlayer"></div>':''}
