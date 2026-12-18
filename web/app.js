@@ -62,11 +62,30 @@ let RESTN = null, CITY = null;
 const LVC = { '여유': '#3ddc84', '보통': '#ffd166', '약간 붐빔': '#ff9f1c', '붐빔': '#ff4d4f' };
 async function loadCity() {
   try { const r = await fetch('/api/citydata'); if (!r.ok) throw 0; CITY = await r.json(); if (!CITY.live) throw 0; }
-  catch { const d = await (await fetch('data/citydata_snapshot.json')).json(), c = d['SeoulRtd.citydata_ppltn'][0];
-    CITY = { area: c.AREA_NM, level: c.AREA_CONGEST_LVL, min: +c.AREA_PPLTN_MIN, max: +c.AREA_PPLTN_MAX, time: c.PPLTN_TIME, live: false,
-      fcst: c.FCST_PPLTN.map(f => ({ t: f.FCST_TIME, level: f.FCST_CONGEST_LVL, min: +f.FCST_PPLTN_MIN, max: +f.FCST_PPLTN_MAX })) }; }
-  drawCity();
+  catch { CITY = await (await fetch('data/citydata_snapshot.json')).json(); }
+  drawTraffic(); drawCity(); liveEvents();
 }
+// 도로 소통(실시간 도시데이터 도로 링크)
+const trafficLayer = L.layerGroup().addTo(map), exitLayer = L.layerGroup().addTo(map);
+const TRC = { '원활': '#3ddc84', '서행': '#ffd166', '정체': '#ff4d4f' };
+function drawTraffic() {
+  trafficLayer.clearLayers(); exitLayer.clearLayers();
+  CITY.traffic?.links?.forEach(l => l.g.length > 1 && L.polyline(l.g, { color: TRC[l.idx] || '#888', weight: 4, opacity: .55, interactive: true })
+    .bindTooltip(`${l.road} ${l.idx} ${l.spd}km/h (실시간)`).addTo(trafficLayer));
+  CITY.exits?.forEach(e => L.circleMarker([e.lat, e.lon], { radius: 5, color: '#4c8dff', weight: 2, fillOpacity: .2 }).bindTooltip(e.name + ' — 여기서 사람이 나와요').addTo(exitLayer));
+}
+// 실시간 값으로 만드는 이벤트(실제 데이터 기반)
+let liveShown = new Set();
+function liveEvents() {
+  const add = (key, k, m) => { if (liveShown.has(key)) return; liveShown.add(key); const now = new Date();
+    const e = { t: T, s: '*', k, m, live: true, at: `${pad(now.getHours())}:${pad(now.getMinutes())}` }; LIVE_EV.unshift(e); $('#feed').prepend(feedItem(e)); toast(e); };
+  if (['붐빔', '약간 붐빔'].includes(CITY.level)) add('cg' + CITY.time, 'block', `사당역 ${CITY.level} (${CITY.min}~${CITY.max}명) → 보행로 판정 민감도 올림`);
+  if (CITY.weather?.pcpType && CITY.weather.pcpType !== '없음') add('rain' + CITY.weather.time, 'warn', `${CITY.weather.pcpType} — 야장 사장님들께 기물 정리 안내`);
+  CITY.dst?.forEach(d => add('dst' + d.time, 'warn', `재난문자: ${d.msg.slice(0, 40)}…`));
+  const food = CITY.cmrcl?.food?.reduce((a, x) => a + (x.cnt || 0), 0);
+  add('cm' + CITY.cmrcl?.time, 'fix', `실시간 상권: 음식·음료 결제 ${food}건/10분 · 전체 '${CITY.cmrcl?.level}'`);
+}
+let LIVE_EV = [];
 function drawCity() {
   if (!CITY) return; const h = hhmm(T).slice(0, 2), f = CITY.fcst.find(x => x.t.slice(11, 13) === h);
   const mx = Math.max(...CITY.fcst.map(x => x.max));
@@ -75,7 +94,15 @@ function drawCity() {
     <small>${f ? `오늘 ${h}시 예측: <b style="color:${LVC[f.level]}">${f.level}</b> ${(f.min / 1e4).toFixed(1)}~${(f.max / 1e4).toFixed(1)}만` : '예측 범위 밖'}</small>
     <div class="bars">${CITY.fcst.map(x => `<i class="${x.t.slice(11, 13) === h ? 'now' : ''}" style="height:${Math.round(100 * x.max / mx)}%;background:${LVC[x.level]}"></i>`).join('')}</div>
     <div class="hrs">${CITY.fcst.map(x => `<span>${x.t.slice(11, 13)}</span>`).join('')}</div>
-    <small>서울시 실시간 도시데이터 · 음식점 점 ${RESTN ? RESTN.pts.length : ''}곳 = 일반음식점 인허가 정보</small>`;
+    <div class="live-grid">
+      <div><small>🚇 지하철 하차(10분)</small><b>${CITY.sub?.off10 ?? '—'}명</b></div>
+      <div><small>🚌 버스 하차(10분)</small><b>${CITY.bus?.off10 ?? '—'}명</b></div>
+      <div><small>🍺 음식·음료 결제</small><b>${CITY.cmrcl?.food?.reduce((a, x) => a + (x.cnt || 0), 0) ?? '—'}건 <i>${CITY.cmrcl?.level ?? ''}</i></b></div>
+      <div><small>🌡 날씨</small><b>${CITY.weather?.temp ?? '—'}℃ ${CITY.weather?.pcpType === '없음' ? '맑음' : CITY.weather?.pcpType ?? ''}</b></div>
+      <div><small>🚗 주변 도로</small><b>${CITY.traffic?.idx ?? '—'} ${CITY.traffic?.spd ?? ''}km/h</b></div>
+      <div><small>📢 재난문자</small><b>${CITY.dst?.length ? CITY.dst.length + '건' : '없음'}</b></div>
+    </div>
+    <small>서울시 실시간 도시데이터(사당역) · 음식점 점 ${RESTN ? RESTN.pts.length : ''}곳 = 일반음식점 인허가 정보</small>`;
 }
 setInterval(loadCity, 300000);
 const blockLine = L.polyline([], { color: '#ff9f1c', weight: 7, opacity: 0.85 }).addTo(map);
@@ -89,7 +116,14 @@ let walkers = [];
 function resize() { const r = cv.getBoundingClientRect(), d = devicePixelRatio || 1; cv.width = r.width * d; cv.height = r.height * d; ctx.setTransform(d, 0, 0, d, 0, 0); }
 addEventListener('resize', resize);
 function pickRoad() { let tot = ROADS.reduce((a, r) => a + r.w, 0), x = Math.random() * tot; for (const r of ROADS) { if ((x -= r.w) < 0) return r; } return ROADS[0]; }
-function newWalker() { const r = pickRoad(); return { r, seg: Math.floor(Math.random() * (r.g.length - 1)), f: Math.random(), dir: Math.random() < .5 ? 1 : -1, sp: 0.00000008 + Math.random() * 0.00000008, a: 0 }; }
+function nearestOnRoads(lat, lon) { let best = null, bd = 1e9;
+  for (const r of ROADS) for (let i = 0; i < r.g.length - 1; i++) { const d = (r.g[i][0] - lat) ** 2 + (r.g[i][1] - lon) ** 2; if (d < bd) { bd = d; best = { r, seg: i, f: 0 }; } }
+  return best; }
+let EXIT_SPOTS = [];
+function newWalker(fromExit) {
+  if (fromExit && EXIT_SPOTS.length) { const e = EXIT_SPOTS[Math.floor(Math.random() * EXIT_SPOTS.length)];
+    return { r: e.r, seg: e.seg, f: 0, dir: 1, sp: 0.00000008 + Math.random() * 0.00000008, a: 0, born: 1 }; }
+  const r = pickRoad(); return { r, seg: Math.floor(Math.random() * (r.g.length - 1)), f: Math.random(), dir: Math.random() < .5 ? 1 : -1, sp: 0.00000008 + Math.random() * 0.00000008, a: 0 }; }
 function stepWalker(w, dt) {
   const g = w.r.g; let a = g[w.seg], b = g[w.seg + 1]; const len = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1e-6;
   w.f += w.dir * w.sp * dt / len;
@@ -99,10 +133,14 @@ function stepWalker(w, dt) {
 }
 
 // ---------- 시계 ----------
-let T = 200, playing = true, last = performance.now(), fired = 0;
+let T = 200, playing = true, last = performance.now(), fired = 0, LIVE = false, spawnAcc = 0;
+const nowT = () => { const d = new Date(Date.now() + (9 * 60 + new Date().getTimezoneOffset()) * 60000); let m = d.getHours() * 60 + d.getMinutes() - 18 * 60; if (m < -360) m += 1440; return m; };
+function setLive(on) { LIVE = on; $('#liveBtn').classList.toggle('on', on); document.body.classList.toggle('livemode', on);
+  if (on) { playing = false; $('#play').textContent = '▶'; T = Math.max(0, Math.min(600, nowT())); slider.value = T; rebuild(); loadCity(); } }
 const slider = $('#slider'), speedSel = $('#speed');
-$('#play').onclick = () => { playing = !playing; $('#play').textContent = playing ? '❚❚' : '▶'; };
-slider.oninput = () => { T = +slider.value; rebuild(); };
+$('#liveBtn').onclick = () => setLive(!LIVE);
+$('#play').onclick = () => { if (LIVE) setLive(false); playing = !playing; $('#play').textContent = playing ? '❚❚' : '▶'; };
+slider.oninput = () => { if (LIVE) setLive(false); T = +slider.value; rebuild(); };
 
 let role = 'gu';
 document.querySelectorAll('.roles button').forEach(b => b.onclick = () => {
@@ -111,12 +149,12 @@ document.querySelectorAll('.roles button').forEach(b => b.onclick = () => {
 const visible = e => role === 'gu' ? true : role === 'owner' ? (e.s === 'B' || e.s === '*') : (e.k === 'closed' || e.k === 'warn');
 
 function statusAt(t) {
-  const st = Object.fromEntries(STORES.map(s => [s.id, t >= 30 ? 'ok' : 'closed']));
+  const st = Object.fromEntries(STORES.map(s => [s.id, t >= 30 ? 'ok' : 'prep']));
   for (const e of EVENTS) { if (e.t > t) break; const ids = e.s === '*' ? [] : [e.s];
     for (const id of ids) st[id] = e.k === 'fix' ? 'ok' : e.k; }
   return st;
 }
-const COLORS = { ok: '#3ddc84', out: '#ff4d4f', block: '#ff9f1c', gap: '#8a94a6', closed: '#4c8dff' };
+const COLORS = { prep: '#3a4256', ok: '#3ddc84', out: '#ff4d4f', block: '#ff9f1c', gap: '#8a94a6', closed: '#4c8dff' };
 function paintPins() {
   const st = statusAt(T);
   STORES.forEach(s => { const el = document.getElementById('pin-' + s.id); if (!el) return;
@@ -126,8 +164,8 @@ function paintPins() {
   // KPI
   const vals = Object.values(st), n = k => vals.filter(v => v === k).length;
   let html;
-  if (role === 'gu') html = [[n('ok') + n('out') + n('block') + n('gap'), '운영 중'], [n('out') + n('block'), '지금 확인 필요'], [n('closed') + '/8', '철수 완료']];
-  else if (role === 'owner') html = [[{ ok: '정상', out: '이탈', closed: '철수', block: '막힘', gap: '공백' }[st.B], 'B포차 지금'], [T >= 227 ? '4분' : T >= 223 ? '진행 중' : '0분', '오늘 이탈 시간'], [T >= 368 ? '00:08' : '—', '철수 시각']];
+  if (role === 'gu') html = [[n('prep') ? '영업 전' : n('ok') + n('out') + n('block') + n('gap'), n('prep') ? '18:30 야장 시작' : '운영 중'], [n('out') + n('block'), '지금 확인 필요'], [n('closed') + '/8', '철수 완료']];
+  else if (role === 'owner') html = [[{ prep: '영업 전', ok: '정상', out: '이탈', closed: '철수', block: '막힘', gap: '공백' }[st.B], 'B포차 지금'], [T >= 227 ? '4분' : T >= 223 ? '진행 중' : '0분', '오늘 이탈 시간'], [T >= 368 ? '00:08' : '—', '철수 시각']];
   else html = [[n('closed') + '/8', '철수 완료'], [T >= 350 ? '00:00' : '—', '협약 마감'], [EVENTS.filter(e => e.k === 'closed' && e.t <= T).map(e => e.t).reduce((a, b) => Math.max(a, b), 0) ? hhmm(EVENTS.filter(e => e.k === 'closed' && e.t <= T).map(e => e.t).reduce((a, b) => Math.max(a, b), 0)) : '—', '마지막 철수']];
   $('#kpis').innerHTML = html.map(([b, s]) => `<div class="kpi"><b>${b}</b><span>${s}</span></div>`).join('');
   $('#feedTitle').textContent = { gu: '실시간 이벤트 (구청·협의체)', owner: 'B포차 알림', resident: '오늘 밤 철수 기록' }[role];
@@ -137,12 +175,12 @@ function paintPins() {
 function evLabel(e) { return `${e.s === '*' ? '전체' : S[e.s].name} · ${KLABEL[e.k]}`; }
 function feedItem(e) {
   const li = document.createElement('li'); li.className = e.k; li.tabIndex = 0;
-  li.innerHTML = `<b>${hhmm(e.t)}</b> ${evLabel(e)}<small>${e.m}${e.cam ? ' · 눌러서 카메라 판정 보기' : ''}</small>`;
+  li.innerHTML = `<b>${e.live ? e.at : hhmm(e.t)}</b> ${e.live ? '<span class="live">실시간</span> 사당역' : evLabel(e)}<small>${e.m}${e.cam ? ' · 눌러서 카메라 판정 보기' : ''}</small>`;
   li.onclick = li.onkeydown = ev => { if (ev.type === 'keydown' && ev.key !== 'Enter') return; e.cam ? openCam(e) : e.s !== '*' && openStore(e.s); };
   return li;
 }
 function toast(e) {
-  const d = document.createElement('div'); d.className = 'toast ' + e.k; d.innerHTML = `🔔 <b>${hhmm(e.t)}</b> ${evLabel(e)} — ${e.m}`;
+  const d = document.createElement('div'); d.className = 'toast ' + e.k; d.innerHTML = `🔔 <b>${e.live ? e.at : hhmm(e.t)}</b> ${e.live ? '<span class="live">실시간</span>' : evLabel(e)} — ${e.m}`;
   d.onclick = () => { e.cam ? openCam(e) : e.s !== '*' && openStore(e.s); d.remove(); };
   $('#toasts').prepend(d); setTimeout(() => d.remove(), 6000);
   if (e.s !== '*') map.panTo([S[e.s].lat, S[e.s].lon], { animate: true });
@@ -150,6 +188,7 @@ function toast(e) {
 function rebuild() {
   $('#feed').innerHTML = ''; fired = 0;
   for (const e of EVENTS) { if (e.t > T) break; fired++; if (visible(e)) $('#feed').prepend(feedItem(e)); }
+  LIVE_EV.slice().reverse().forEach(e => $('#feed').prepend(feedItem(e)));
   paintPins(); rebuildChain();
 }
 
@@ -257,21 +296,32 @@ function frame(now) {
   if (playing) { T = Math.min(600, T + dt / 1000 * +speedSel.value); slider.value = T;
     while (fired < EVENTS.length && EVENTS[fired].t <= T) { const e = EVENTS[fired++]; if (visible(e)) { $('#feed').prepend(feedItem(e)); toast(e); } paintPins(); rebuildChain(); }
     if (T >= 600) { playing = false; $('#play').textContent = '▶'; } }
-  $('#clock').textContent = hhmm(T);
+  if (LIVE) { const d = new Date(Date.now() + (9 * 60 + new Date().getTimezoneOffset()) * 60000); $('#clock').textContent = pad(d.getHours()) + ':' + pad(d.getMinutes()); }
+  else $('#clock').textContent = hhmm(T);
   if (CITY && (frame.h !== hhmm(T).slice(0, 2))) { frame.h = hhmm(T).slice(0, 2); drawCity(); }
-  const P = popAt(T);
-  if (P) { $('#pop').textContent = `사당제1동 생활인구 ${Math.round(P.fs).toLocaleString()}명 (금·토 ${hhmm(T).slice(0, 2)}시 평균)`;
-    const lo = Math.min(...Object.values(POP).map(v => v.fri_sat)), hi = Math.max(...Object.values(POP).map(v => v.fri_sat));
-    const target = Math.round(60 + 440 * (P.fs - lo) / (hi - lo));
-    while (walkers.length < target) walkers.push(newWalker()); if (walkers.length > target) walkers.length = target; }
+  let target = null;
+  if (LIVE && CITY) {
+    const avg = (CITY.min + CITY.max) / 2, off = (CITY.sub?.off10 || 0) + (CITY.bus?.off10 || 0);
+    $('#pop').textContent = `실시간: 사당역 일대 ${CITY.min.toLocaleString()}~${CITY.max.toLocaleString()}명 · 10분 하차 ${off}명 → 점 개수·출구 유입에 반영`;
+    target = Math.min(650, Math.round(avg / 40));
+    // 하차 인원 비례로 출구에서 새로 나오는 사람 (10분 하차 off명 → 초당 off/600명을 화면 배속 60으로)
+    spawnAcc += dt / 1000 * off / 600 * 60 * 0.15;
+    while (spawnAcc >= 1 && walkers.length) { spawnAcc--; walkers[Math.floor(Math.random() * walkers.length)] = newWalker(true); }
+  } else { const P = popAt(T);
+    if (P) { $('#pop').textContent = `사당제1동 생활인구 ${Math.round(P.fs).toLocaleString()}명 (금·토 ${hhmm(T).slice(0, 2)}시 평균) → 점 개수에 반영`;
+      const lo = Math.min(...Object.values(POP).map(v => v.fri_sat)), hi = Math.max(...Object.values(POP).map(v => v.fri_sat));
+      target = Math.round(60 + 440 * (P.fs - lo) / (hi - lo)); } }
+  if (target != null) { while (walkers.length < target) walkers.push(newWalker(LIVE && Math.random() < .5)); if (walkers.length > target) walkers.length = target; }
   ctx.clearRect(0, 0, cv.width, cv.height);
   if (ROADS.length) { ctx.fillStyle = '#ffe9a8'; ctx.shadowColor = '#ffd166'; ctx.shadowBlur = 6;
-    for (const w of walkers) { const ll = stepWalker(w, dt), pt = map.latLngToContainerPoint(ll); ctx.beginPath(); ctx.arc(pt.x, pt.y, 3, 0, 7); ctx.fill(); } ctx.shadowBlur = 0; }
+    for (const w of walkers) { const ll = stepWalker(w, dt), pt = map.latLngToContainerPoint(ll); ctx.beginPath(); ctx.fillStyle = w.born ? '#9cc3ff' : '#ffe9a8'; ctx.arc(pt.x, pt.y, 3, 0, 7); ctx.fill(); } ctx.shadowBlur = 0; }
   requestAnimationFrame(frame);
 }
 (async () => {
   resize();
   [ROADS, POP] = await Promise.all([fetch('data/roads_lite.json').then(r => r.json()), fetch('data/sadang_pop.json').then(r => r.json())]);
   map.fitBounds(STORES.map(s => [s.lat, s.lon]), { padding: [70, 70], maxZoom: 18 });
-  rebuild(); loadCity(); requestAnimationFrame(frame);
+  const ex0 = await fetch('data/citydata_snapshot.json').then(r => r.json()); EXIT_SPOTS = ex0.exits.map(e => nearestOnRoads(e.lat, e.lon)).filter(Boolean);
+  rebuild(); await loadCity(); requestAnimationFrame(frame);
+  if (new URLSearchParams(location.search).has('live')) setLive(true);
 })();
