@@ -32,10 +32,10 @@ const alertMin = () => delayFor(cityNow()?.level);
 // ---------- 금요일 밤 시나리오 (분: 18:00 기준) ----------
 const EVENTS = [
   { t: 30,  s: '*', k: 'fix',    m: '8곳 야장 시작 · 방범 CCTV 허가선 기준 확인' },
-  { t: 223, s: 'B', k: 'out',    m: '의자가 허가선 밖 · 기록 시작', cam: { v: 'alley_pocha_out', mode: 'ok' } },
+  { t: 223, s: 'B', k: 'out',    m: '의자가 허가선 밖 · 기록 시작', cam: { v: 'alley_live_v5', mode: 'ok' } },
   { t: 227, s: 'B', k: 'fix',    m: '자진 시정 — 4분 만에 안으로', pm: '안으로 들인 것 확인했어요. 자진 시정으로 기록됐어요.', push: true, cam: { v: 'alley_pocha_fix', mode: 'ok' } },
   { t: 270, s: 'D', k: 'block',  m: '보도 2m 보행 확보 구역에 의자 · 통행 방해', cam: { v: 'alley_hof_block', mode: 'ok' } },
-  { t: 283, s: 'D', k: 'fix',    m: '13분 만에 보행로 다시 확보', cam: { v: 'alley_hof_fix', mode: 'ok' } },
+  { t: 283, s: 'D', k: 'fix',    m: '13분 만에 보행로 다시 확보', cam: { v: 'alley_live_v5', mode: 'ok' } },
   { t: 310, s: 'F', k: 'gap',    m: 'CCTV 화각 가림(화물차 정차) → 기록 공백 시작' },
   { t: 314, s: 'F', k: 'fix',    m: '기록 재개 · 공백 4분은 리포트에 그대로 표시' },
   { t: 322, s: 'F', k: 'out',    m: '테이블·의자 일부가 허가선 밖 (손님 몰림)', cam: { v: 'alley_iza_out', mode: 'ok' } },
@@ -348,11 +348,12 @@ const labels={ok:'정상',out:'이탈',block:'침범',unknown:'경계',late:'마
 let scene=null, focusId=null, sceneKey='', sceneGen=0, held=null;
 const clips=()=>EVENTS.filter(e=>e.cam && visible(e.s));
 const normal={t:0,s:'B',k:'fix',cam:{v:'alley_pocha_fix',mode:'ok'}};
+const clipKey=e=>e.t+':'+e.cam.v;
 function buildCards() {
   sceneSelect.replaceChildren();
   for(const e of clips()) {
     const title=e.cam.closed?'마감 후 잔류':NAMES[e.s]+' '+({fix:'자진 시정',closed:'철수',block:'보행로 침범',out:'이탈'})[e.k];
-    sceneSelect.add(new Option(hhmm(e.t)+' '+title,e.cam.v));
+    sceneSelect.add(new Option(hhmm(e.t)+' '+title,clipKey(e)));
   }
   $('.tags').replaceChildren();
   if(role==='gu') return;
@@ -378,7 +379,7 @@ function selectStore(id) {
   paintPins();
 }
 sceneSelect.onchange=()=>{
-  const e=clips().find(e=>e.cam.v===sceneSelect.value);
+  const e=clips().find(e=>clipKey(e)===sceneSelect.value);
   if(e) jump(e);
 };
 function stopStage() {
@@ -392,7 +393,7 @@ function stopStage() {
 async function loadScene() {
   if(role==='gu') return;
   const current=clips().findLast(e=>e.t<=T);
-  const e=current||normal, key=current?e.cam.v:'before';
+  const e=current||normal, key=current?clipKey(current):'before';
   if(sceneKey===key) return;
   stopStage();
   const gen=sceneGen;

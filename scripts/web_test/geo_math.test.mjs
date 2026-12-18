@@ -371,4 +371,34 @@ for (const [clip,s] of Object.entries(clips)) {
     else assert.match(nodes['#phoneMsg'].textContent,{out:/허가선 밖/,block:/보행로 침범/,late:/마감 후 남음/}[expected]);
   }
 }
+{
+  const v='alley_live_v5', geo='media/'+v+'.geo.json', detection='media/'+v+'.det.json';
+  const scene=json(geo), detv5=json(detection);
+  assert.equal(scene.scale.method,'alley-pole-cctv');
+  assert(['usable','good'].includes(scene.quality));
+  assert.deepEqual(scene.zones.map(z=>z.id).sort(),['B','D','F','G']);
+  for (const z of scene.zones) for (const p of [...z.polygon_m,...z.walk_line_m]) {
+    const q=G.project(scene.H_img2ground,G.project(scene.H_ground2img,p));
+    assert(Math.hypot(q[0]-p[0],q[1]-p[1])<1e-4,v+' projection');
+  }
+  routes={[geo]:scene,[detection]:detv5};
+  const cb=await G.load({s:'B',cam:{v,mode:'ok'}},()=>assert.fail(v+' legacy'));
+  assert.equal(cb.m.frames.length,83);
+  assert.equal(cb.m.fps,8);
+  draw(cb);
+  assert.equal(cb.focusStore,'B');
+  G.draw(cb,{currentTime:0},nodes['#ov']);
+  assert(!cb.results.some(o=>['out','block','late'].includes(o.v)));
+  G.draw(cb,{currentTime:42/cb.m.fps},nodes['#ov']);
+  assert(cb.results.some(o=>o.v==='out'));
+  assert.match(nodes['#phoneMsg'].textContent,/허가선 밖/);
+  const cd=await G.load({s:'D',cam:{v,mode:'ok'}},()=>assert.fail(v+' legacy'));
+  draw(cd);
+  assert.equal(cd.focusStore,'D');
+  G.draw(cd,{currentTime:0},nodes['#ov']);
+  assert(cd.results.some(o=>o.v==='out'));
+  G.draw(cd,{currentTime:26/cd.m.fps},nodes['#ov']);
+  assert(!cd.results.some(o=>['out','block','late'].includes(o.v)));
+  console.log(v,'B/D continuous transition verified (83 frames @ 8fps)');
+}
 console.log('geo tests passed');
