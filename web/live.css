@@ -11,3 +11,14 @@
 .music.on{background:#3a2a10;color:#ffb648}
 #side .verdict{margin-bottom:8px}
 @media (max-width:800px){.livemain{grid-template-columns:1fr;height:auto}}
+/* 시연 모드 전용 요소 */
+.demo-only{display:none}body.demo .demo-only{display:revert}body.demo .cam-only{display:none}
+.hintbox{background:#151c2b;border-left:4px solid #ffd166;border-radius:8px;padding:8px 10px;margin:8px 0;font-size:13px;line-height:1.6}.hintbox ol{margin:4px 0 0;padding-left:20px}
+.vbox.covered video{filter:brightness(0)}
+.vbox.cleared::after{content:'시연: 기물을 치운 것으로 흉내(인식 결과 비움)';position:absolute;left:8px;bottom:8px;background:#000c;color:#9cc3ff;font-size:12px;padding:3px 8px;border-radius:6px}
+/* 손가락 터치: 버튼 높이 36px 이상 */
+.roles button,.spd select,#side button.small{min-height:36px}
+#side button.small{padding:6px 10px;font-size:12px}
+@media (max-width:800px){.roles button{font-size:13px;padding:6px 10px}.livemain .stage{padding:8px}}
+/* 폰: 알림을 화면 아래에 띄워 위쪽 버튼을 가리지 않고, 영상 줄을 만지면서도 결과가 보이게 */
+@media (max-width:800px){#toasts{top:auto;bottom:12px}}

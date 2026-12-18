@@ -14,7 +14,10 @@
     <button id="camBtn">📷 카메라 켜기</button>
     <button id="micBtn" disabled>🎤 마이크 켜기</button>
     <button id="baseBtn" disabled>📌 설치 기준 화면 등록</button>
+    <button id="coverBtn" class="demo-only">✋ 카메라 가려 보기</button>
+    <button id="clearBtn" class="demo-only">🧹 철수 흉내</button>
     <label class="spd">알림까지 <select id="nSel" aria-label="알림까지 걸리는 시간"><option value="10000" selected>10초 (시연 배속)</option><option value="60000">1분</option><option value="180000">3분 (실제 기준)</option></select></label>
+    <a href="?demo=1" class="back cam-only">카메라 없이 체험 ▶</a><a href="live.html" class="back demo-only">내 카메라로 해 보기 ▶</a>
     <a href="./" class="back">← 밤 지도</a>
   </div>
 </header>
@@ -22,6 +25,12 @@
   <section class="stage">
     <div class="vbox" id="vbox"><video id="vid" muted playsinline autoplay></video><canvas id="ov"></canvas></div>
     <div class="stagehint">바닥에 그은 줄을 끌어 보세요 — 끝점은 기울기, 가운데는 줄 전체 이동 · 초록 = 허가선, 빨간 점선 = 보행 확보선 · 줄의 화면 위쪽이 가게 쪽</div>
+    <div id="demoHint" class="demo-only hintbox"><b>시연 모드</b> — 카메라 대신 포차 밤 영상(Pexels)을 넣었습니다. 판정은 이 기기 안에서 진짜로 돌아갑니다.<ol>
+      <li>초록 <b>허가선</b>을 의자 위로 끌어 올리고 10초 → 사장님 알림</li>
+      <li>다시 내리면 → '자진 시정' 기록</li>
+      <li>✋ 카메라 가려 보기 → '기록 공백'</li>
+      <li>🧹 철수 흉내 → 10초 뒤 철수 시각 서명</li>
+      <li>[해시까지 재계산] → [검증] → 사장님 폰 사본으로 적발</li></ol></div>
     <div id="net" class="net">카메라를 켜면 인식 모델(COCO-SSD)을 한 번 받습니다.</div>
   </section>
   <aside id="side">
