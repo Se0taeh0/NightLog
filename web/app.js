@@ -19,7 +19,8 @@ const CREDIT = { pocha1: 'Pexels 40806778 (Pexels License)', pocha2: 'Pexels 408
   sim_pocha_out: simCredit('사당 실내포차'), sim_pocha_fix: simCredit('사당 실내포차'),
   sim_hof_block: simCredit('을지로 노가리 황금생맥'), sim_hof_fix: simCredit('을지로 노가리 황금생맥'),
   sim_iza_out: simCredit('을지로3가 저녁꼬치'), sim_iza_fix: simCredit('을지로3가 저녁꼬치'),
-  sim_tent_out: simCredit('전통 천막 한밤포차'), sim_tent_fix: simCredit('전통 천막 한밤포차') };
+  sim_tent_out: simCredit('전통 천막 한밤포차'), sim_tent_fix: simCredit('전통 천막 한밤포차'),
+  sim_late: '가상 3D 골목 · 을지 포장마차 마감 후 (Blender 4.3 · YOLOv8 실인식)' };
 const XR = { pocha1: [0.45, 0.9], pocha2: [0.4, 0.95] };
 const stableItems = (m, v) => { const xr = XR[v] || [0, 1]; return m.registered.filter(r => r.c !== 'person' && r.hits.length >= Math.max(3, m.frames.length * 0.25) && (r.b[0] + r.b[2]) / 2 >= xr[0] && (r.b[0] + r.b[2]) / 2 <= xr[1]); };
 function sceneLines(m, mode, v) {
@@ -48,7 +49,7 @@ const EVENTS = [
   { t: 368, s: 'B', k: 'closed', m: '철수 완료 00:08 · 구역 안 기물 0' },
   { t: 372, s: 'A', k: 'closed', m: '철수 완료 00:12' },
   { t: 376, s: 'C', k: 'closed', m: '철수 완료 00:16' },
-  { t: 380, s: 'E', k: 'out',    m: '마감 후 20분 · 테이블이 아직 밖에 (철수 지연)', cam: { v: 'sim_tent_out', mode: 'zero', closed: true } },
+  { t: 380, s: 'E', k: 'out',    m: '마감 후 20분 · 테이블이 아직 밖에 (철수 지연)', cam: { v: 'sim_late', mode: 'zero', closed: true } },
   { t: 384, s: 'D', k: 'closed', m: '철수 완료 00:24' },
   { t: 390, s: 'H', k: 'closed', m: '철수 완료 00:30' },
   { t: 396, s: 'E', k: 'closed', m: '철수 완료 00:36 (지연 36분 기록)' },
