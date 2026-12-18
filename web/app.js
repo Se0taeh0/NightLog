@@ -411,7 +411,7 @@ railToggle.onclick=()=>{
 function renderRail() {
   if(role!=='council'||rail.hidden) return;
   const c=cityNow(), delay=alertMin(), noise=sensors().map(s=>s.noise_avg);
-  $('#asof').textContent=timeLabel()+' 기준';
+  $('#asof').textContent=liveClock()+' 기준';
   $('#level').textContent=c?.level||'—';
   $('#level').style.color=levelColor(c?.level);
   $('#crowdRange').textContent=crowdRange(c);
@@ -430,32 +430,48 @@ function renderRail() {
     bar.style.setProperty('--bar',levelColor(h?.level));
     bar.firstElementChild.style.height=(h?Math.max(4,Math.round(h.max/peak*56)):12)+'px';
   });
+  const liveEv=liveFrameEvents();
   const comp=compliance(T);
-  $('#obey').textContent=comp.rate==null?'—':comp.rate+'%';
-  $('#cleared').textContent=comp.self+'/'+comp.viol;
+  if(liveEv.length) {
+    const ov=overview();
+    const rate=ov.rate==null?'—':ov.rate.toFixed(1).replace(/\.0$/,'')+'%';
+    const outs=liveEv.filter(ev=>ev.k!=='fix').length;
+    const fixes=liveEv.filter(ev=>ev.k==='fix').length;
+    $('#obey').textContent=rate;
+    $('#cleared').textContent=fixes+'/'+outs;
+  } else {
+    $('#obey').textContent=comp.rate==null?'—':comp.rate+'%';
+    $('#cleared').textContent=comp.self+'/'+comp.viol;
+  }
   $('#closure').textContent=closedCountAt(T)+'/'+STORES.length;
-  const past=EVENTS.filter(e=>e.t<=T).reverse();
+  const past=liveEv.length
+    ? [...liveEv.slice().reverse(),...EVENTS.filter(e=>e.t<scene.e.t).reverse()]
+    : EVENTS.filter(e=>e.t<=T).reverse();
   $('#eventCount').textContent=past.length;
   const list=$('#railEvents');
   // 같은 사건 목록에서는 재생 중에도 스크롤 위치와 키보드 포커스를 유지한다.
-  const key=past.map(e=>e.t).join(',');
+  const key=past.map(e=>e.live?`${e.t}:${e.fi}:${e.s}:${e.k}`:String(e.t)).join(',');
   if(list.dataset.times!==key) {
     list.dataset.times=key;
     list.replaceChildren(...past.map(railEvent));
     list.scrollTop=0;
     if(!past.length) list.append(node('small','운영 시작 전입니다.'));
   }
-  for(const button of list.querySelectorAll('button')) button.setAttribute('aria-current',String(+button.dataset.t===T));
+  for(const button of list.querySelectorAll('button')) {
+    button.setAttribute('aria-current',String(liveEv.length ? button.dataset.fi===String(liveEv.at(-1).fi) && button.dataset.store===liveEv.at(-1).s : +button.dataset.t===T));
+  }
 }
 function railEvent(e) {
   const button=node('button',''), line=node('span','');
-  const kind={out:'이탈',block:'침범',late:'잔류',fix:e.s==='*'?'운영 시작':e.cam?'정리':'재개',closed:'철수',gap:'공백',warn:'알림'};
+  const kind={out:'이탈',block:'침범',late:'잔류',fix:e.s==='*'?'운영 시작':(e.cam||e.live)?'정리':'재개',closed:'철수',gap:'공백',warn:'알림'};
   const badge=node('span',kind[e.k]||KLABEL[e.k]);
   badge.className='kind';
   line.className='row';
-  line.append(node('time',hhmm(e.t)),node('strong',e.s==='*'?'사당로30길':storeName(e.s)),badge);
+  const ts=e.live?hhmm(e.t)+':'+pad(Math.floor(e.sec)):hhmm(e.t);
+  line.append(node('time',ts),node('strong',e.s==='*'?'사당로30길':storeName(e.s)),badge);
   button.className='railEvent';
   button.dataset.t=e.t;
+  if(e.live) {button.dataset.fi=e.fi;button.dataset.store=e.s;}
   button.style.setProperty('--flag',({fix:colors.ok,warn:colors.block})[e.k]||colors[e.k]);
   // 장문은 핵심 내용만 한 줄에 두고 원문은 툴팁과 기록 검증 탭에서 제공한다.
   const count=e.k==='closed'?closedCountAt(e.t):0;
@@ -464,7 +480,15 @@ function railEvent(e) {
   else if(e.k==='out'&&e.t>360&&!NAMES[e.s]) description=`마감 후 ${e.t-360}분 · ${e.push?'미철수 알림':'테이블 미철수'}`;
   button.title=e.m;
   button.append(line,node('small',description));
-  button.onclick=()=>jump(e);
+  button.onclick=()=>{
+    if(e.live && scene) {
+      video.currentTime=Math.min(video.duration-.05,e.sec+.25);
+      drawStage(true);
+      if(NAMES[e.s]) selectStore(e.s);
+      return;
+    }
+    jump(e);
+  };
   return button;
 }
 function renderDistrict() {
@@ -514,8 +538,21 @@ const graceMin=3;
 const storeName=id=>NAMES[id]||S[id].name;
 const queueButton=$('#queueBtn'), queuePanel=$('#queuePanel');
 let queueFilter='전체';
+const liveActive=()=>role==='council'&&!!scene?.liveLog?.length&&!recordOnly&&!LIVE&&T===scene.e.t&&video.readyState>=1;
+const liveClock=()=>liveActive()?hhmm(T)+':'+pad(Math.floor(video.currentTime)):timeLabel();
+function liveFrameEvents() {
+  if(role!=='council'||!scene?.liveLog?.length||scene.frame==null||recordOnly||T!==scene.e.t) return [];
+  return scene.liveLog.filter(ev=>ev.fi<=scene.frame);
+}
 function overview() {
-  const states=statusAt(T);
+  const states={...statusAt(T)};
+  if(role==='council'&&scene?.zones&&!recordOnly) {
+    for(const z of scene.zones) {
+      if(!['prep','closed','gap'].includes(states[z.id]) && z.status && z.status!=='empty') {
+        states[z.id]=z.status==='unknown'?'ok':z.status;
+      }
+    }
+  }
   const active=Object.values(states).filter(v=>v!=='prep'&&v!=='closed');
   const normal=active.filter(v=>v==='ok').length;
   return {states,operating:active.length,normal,rate:active.length?100*normal/active.length:null};
@@ -538,8 +575,11 @@ function summary() {
 }
 function incidents() {
   const rows=[], pending=new Map();
-  for(const e of EVENTS) {
-    if(e.t>T) break;
+  const liveEv=liveFrameEvents();
+  const source=liveEv.length
+    ? [...EVENTS.filter(e=>e.t<scene.e.t),...liveEv]
+    : EVENTS.filter(e=>e.t<=T);
+  for(const e of source) {
     if(e.s==='*'||!visible(e.s)) continue;
     const row=pending.get(e.s);
     if(!e.cont && ['out','block','gap'].includes(e.k)) {
@@ -551,7 +591,7 @@ function incidents() {
       if(e.cam) row.target=e;
     } else if(row && ['fix','closed'].includes(e.k)) {
       row.end=e;
-      if(e.cam) row.target=e;
+      if(e.cam||e.live) row.target=e;
       pending.delete(e.s);
     }
   }
@@ -616,16 +656,27 @@ function updateQueue(rows) {
   for(const row of rows) {
     if(queueFilter!=='전체'&&queueFilter!==row.status) continue;
     // 배속 재생 중에도 동일한 사건의 버튼을 유지해 클릭과 키보드 포커스를 보존한다.
-    const item=results.querySelector('[data-incident="'+row.start.t+'"]')||node('button','');
+    const key=row.start.live?`${row.start.t}:${row.start.fi}:${row.start.s}`:String(row.start.t);
+    const item=results.querySelector('[data-incident="'+key+'"]')||node('button','');
     const info=node('div',''),state=node('span',row.status);
-    item.dataset.incident=row.start.t;
+    item.dataset.incident=key;
     item.className='record';
     state.className='state';
     state.style.setProperty('--tone',tones[row.status]);
     info.append(node('b',storeName(row.start.s)),node('small',row.note));
     if(row.left) info.append(progress(row));
-    item.replaceChildren(node('time',hhmm(row.target.t)),info,state);
-    item.onclick=()=>jump(row.target);
+    const ts=row.target.live?hhmm(row.target.t)+':'+pad(Math.floor(row.target.sec)):hhmm(row.target.t);
+    item.replaceChildren(node('time',ts),info,state);
+    item.onclick=()=>{
+      if(row.target.live&&scene) {
+        toggleQueue(false);
+        video.currentTime=Math.min(video.duration-.05,row.target.sec+.25);
+        drawStage(true);
+        if(NAMES[row.start.s]) selectStore(row.start.s);
+        return;
+      }
+      jump(row.target);
+    };
     list.push(item);
   }
   if(!list.length) {
@@ -773,7 +824,8 @@ $('#stagePlay').onclick=()=>{if(scene) video.paused?video.play().catch(()=>{}):v
 seek.oninput=()=>{if(scene){video.pause();video.currentTime=+seek.value/scene.m.fps;drawStage(true);}};
 // 접지점으로 점포를 배정해 판정과 자동 확대가 동일한 기물을 보도록 한다.
 // 장면을 불러올 때 한 번만 전체 프레임을 훑고, 재생 중에는 구도를 고정한다.
-function indexObjects({g,m,zones}) {
+function indexObjects(next) {
+  const {g,m,zones}=next;
   for(const z of zones) {
     z.frames=m.frames.map(()=>[]);
     z.bounds=[1,1,0,0];
@@ -792,6 +844,28 @@ function indexObjects({g,m,zones}) {
     }
   });
   for(const z of zones) for(const items of z.frames) items.sort((a,b)=>a.id-b.id);
+  const log=[];
+  if(next.e?.cam?.v?.startsWith('alley_live_')) {
+    for(const z of zones) {
+      let open=null, streak=0;
+      for(let fi=0;fi<m.frames.length;fi++) {
+        const res=Geo.judge({...z,g,e:next.e,items:z.frames[fi]});
+        const bad=res.find(o=>problem(o.v))?.v||null;
+        if(bad && !open) {
+          open=bad;streak=0;
+          log.push({fi,sec:fi/m.fps,t:next.e.t,s:z.id,k:bad,m:bad==='block'?'보행로 쪽 의자 · 실시간 감지':'의자가 허가선 밖 · 실시간 감지',live:true});
+        } else if(!bad && open) {
+          streak++;
+          if(streak>=2||fi===m.frames.length-1) {
+            open=null;streak=0;
+            log.push({fi,sec:fi/m.fps,t:next.e.t,s:z.id,k:'fix',m:'선 안으로 정리 완료 · 실시간 확인',live:true});
+          }
+        } else if(bad) streak=0;
+      }
+    }
+    log.sort((a,b)=>a.fi-b.fi||a.s.localeCompare(b.s));
+  }
+  next.liveLog=log;
 }
 const stageFrame=$('.stageFrame'), zoomReset=$('#zoomReset');
 let crop={x:0,y:0,k:1};
@@ -843,6 +917,15 @@ function judgeFrame(index) {
   const i=Math.floor(pixels.length/2), median=pixels.length%2?pixels[i]:(pixels[i-1]+pixels[i])/2;
   $('#precision').textContent=(Number.isFinite(median)?'1px ≈ '+median.toFixed(1)+'cm':'거리 미산정')+' · 축척 ±'+g.scale.uncertainty_pct+'% · ';
   paintPins();
+  const sig=zones.map(z=>z.status).join(',')+'|'+liveFrameEvents().length;
+  if(scene.liveSig!==sig) {
+    scene.liveSig=sig;
+    summary();
+    const rows=incidents();
+    showSteps(rows);
+    updateQueue(rows);
+    renderRail();
+  }
 }
 const signed=n=>(n>0?'+':'')+n;
 const overlay={permit:true,walk:true,detect:true};
@@ -862,8 +945,16 @@ function drawStage(force=false) {
   // 확대된 표시 픽셀로 그리면 선·폰트·핸들은 CSS 배율만큼 자동으로 역보정된다.
   const w=canvas.clientWidth*crop.k,h=canvas.clientHeight*crop.k,d=devicePixelRatio||1;
   if(!w||!h) return;
-  const tc=fmt(video.currentTime)+' / '+fmt(video.duration);
+  const tc=(liveActive()?liveClock()+' · ':'')+fmt(video.currentTime)+' / '+fmt(video.duration);
   if($('#stageTime').textContent!==tc) $('#stageTime').textContent=tc;
+  if(liveActive()) {
+    const lc=liveClock();
+    if($('#clock').textContent!==lc) {
+      $('#clock').textContent=lc;
+      const asof=$('#asof');
+      if(asof) asof.textContent=lc+' 기준';
+    }
+  }
   if(!force&&scene.frame===index&&canvas.width===Math.round(w*d)&&canvas.height===Math.round(h*d)) return;
   scene.frame=index;seek.value=index;
   judgeFrame(index);
@@ -1240,7 +1331,7 @@ $('#liveBtn').onclick=()=>{elapsed=0;LIVE=!LIVE;playing=false;refresh();};
 $('#play').onclick=()=>{LIVE=false;if(T>=600) T=0;playing=!playing;refresh();};
 slider.oninput=()=>{elapsed=0;playing=LIVE=false;recordOnly=null;T=+slider.value;refresh();};
 function clock() {
-  const time=timeLabel();
+  const time=liveClock();
   $('#clock').textContent=time;
   $('#liveBtn').classList.toggle('on',LIVE);
   $('#play').textContent=playing?'Ⅱ':'▶';
