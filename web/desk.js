@@ -45,7 +45,8 @@
     else if (atC === 'gap') v = { cls: 'check', head: '기록 공백 · 현장 확인', why: '접수 시각에 카메라 기록이 비어 있습니다. 공백은 리포트에 그대로 표시되므로 업소에 유리하게 쓰이지 않습니다.' };
     else if (atC === 'out' || atC === 'block' || (c.type === 'late' && atC !== 'closed')) {
       if (fixAfter) v = { cls: 'ok', head: `${hhmm(fixAfter.t)} ${fixAfter.k === 'closed' ? '철수' : '시정'} 완료 · 계도 처리`, why: `접수 때 ${since != null ? hhmm(since) + '부터 ' : ''}${KLABEL[atC] || '위반'} 중이었고, ${fixAfter.t - c.t}분 뒤 ${fixAfter.k === 'closed' ? '철수' : '시정'}됐습니다. 위반 사실은 기록으로 확인됩니다.` };
-      else v = { cls: 'go', head: `지금 ${KLABEL[atC] || '위반'} ${now - (since ?? c.t)}분째 · 출동 우선`, why: `사장님 알림은 이미 갔지만 시정되지 않았습니다.${EVENTS.some(e => e.s === c.store && e.t <= now && /상인회/.test(e.m)) ? ' 상인회 자체 조치가 진행 중입니다.' : ''}` };
+      else if (now - (since ?? c.t) < 10) v = { cls: 'check', head: `지금 ${KLABEL[atC] || '위반'} ${now - (since ?? c.t)}분째 · 사장님 알림 대기`, why: `10분이 되면 사장님 폰으로 먼저 알림이 갑니다. 그 뒤에도 그대로면 출동 우선으로 바뀝니다.` };
+      else v = { cls: 'go', head: `지금 ${KLABEL[atC] || '위반'} ${now - (since ?? c.t)}분째 · 출동 우선`, why: `${now - (since ?? c.t) >= 10 ? '10분이 지나 사장님 폰 알림은 이미 갔지만 시정되지 않았습니다.' : '아직 10분 전이라 사장님 알림 전입니다(10분 넘으면 폰 알림).'}${EVENTS.some(e => e.s === c.store && e.t <= now && /상인회/.test(e.m)) ? ' 상인회 자체 조치가 진행 중입니다.' : ''}` };
     }
     else if (c.type === 'late' && atC === 'closed') {
       const late = EVENTS.find(e => e.s === c.store && e.k === 'closed' && e.t <= c.t);
