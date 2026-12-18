@@ -5,23 +5,58 @@ import { $, timeline, card, icon, params, ready } from './3d/ui.js';
 
 const tick = timeline(true);
 const board = $('#board'), map = $('#map'), feed = $('#feed');
+const rail = $('#rail'), overlay = $('#overlay'), queuePanel = $('#queue');
+const layers = [...document.querySelectorAll('[data-layer]')];
+const compact = matchMedia('(max-width:900px), (max-height:580px)');
 const metrics = [
-  ['shop','운영 중',''], ['check','허가선 안','ok'], ['bell','사장님 알림 중','alert'],
-  ['alert','확인 필요','review'], ['gap','기록 공백','gap']
+  ['alert','알림 중'], ['review','확인 필요'], ['gap','기록 공백']
 ];
-$('#metrics').innerHTML = metrics.map(([symbol,label,tone]) =>
-  `<div class="${tone}">${icon(symbol)}<span>${label}</span><b></b></div>`).join('');
+const incidentLabels = {
+  D:'의자 보행 구역 침범', E:'테이블 철수 지연', F:'기물 허가선 밖', G:'구역 이탈 미시정'
+};
+$('#metrics').innerHTML = metrics.map(([tone,label]) =>
+  `<button class="panel ${tone}"><i></i>${label}<b></b></button>`).join('');
 $('#privacy').insertAdjacentHTML('afterbegin', icon('shield'));
-$('.policy').insertAdjacentHTML('afterbegin', icon('bell'));
+$('#fold').insertAdjacentHTML('beforeend',icon('down'));
+$('#lookup').insertAdjacentHTML('afterbegin',icon('search'));
 
+let currentTime, selected, grid, dirty = true, lastMinute = -1;
 function summary(t) {
   const open = STORES.filter(s => !['pre','closed'].includes(stateOf(s.id,t)));
   const count = tone => open.filter(s => status(s.id,t)[0] === tone).length;
   const known = open.length - count('gap');
   const percent = known ? (100 * count('ok') / known).toFixed(1).replace(/\.0$/, '') + '%' : '—';
-  const values = [open.length,percent,count('alert'),count('review'),count('gap')];
-  document.querySelectorAll('#metrics b').forEach((b,i) => b.textContent = values[i]);
-  $('#metrics .ok').title = '운영 중 기록 공백 제외 · ' + known + '곳 중 ' + count('ok') + '곳';
+  $('#open').textContent = open.length;
+  $('#rate').textContent = percent;
+  $('#rate').title = '운영 중 기록 공백 제외 · ' + known + '곳 중 ' + count('ok') + '곳';
+  $('#bars').innerHTML = STORES.map(s => {
+    const [tone,label] = status(s.id,t);
+    return `<i class="${open.includes(s) ? tone : ''}" title="${s.name} · ${label}"></i>`;
+  }).join('');
+  document.querySelectorAll('#metrics b').forEach((b,i) => b.textContent = count(metrics[i][0]));
+
+  const s = selected.store;
+  const [tone,label] = status(s.id,t);
+  const event = EVENTS.findLast(e => e.t <= t && (e.s === s.id || (e.s === '*' && e.k === 'fix')));
+  const due = event && violation(event) ? hhmm(deadline(event)) : '—';
+  $('#status').className = tone;
+  $('#stage').className = $('#record').className = 'panel ' + tone;
+  $('#status').textContent = label;
+  $('.steps span').textContent = label;
+  $('.radar span').textContent = s.name;
+  $('#serial').textContent = event ? '#' + String(EVENTS.indexOf(event)+1).padStart(3,'0') : '—';
+  $('#pending').textContent = Number(tone === 'review' || tone === 'alert');
+  $('#since').textContent = event ? hhmm(event.t) : '—';
+  $('#due').textContent = due;
+  $('#offline').hidden = tone !== 'gap';
+  const callout = $('#callout');
+  callout.hidden = !event || !violation(event);
+  if (!callout.hidden) {
+    const label = s.id === 'B' ? `의자 ${s.tables.at(-1).chairs.length}개 허가선 밖` : incidentLabels[s.id];
+    callout.firstChild.textContent = hhmm(event.t) + '  ·  ' + label;
+    callout.lastChild.textContent = '시정 기한  ' + due;
+    callout.onclick = () => showQueue(tone);
+  }
 }
 
 // 과거 사건은 그 뒤에 실제로 발생한 시정·철수까지만 연결한다.
@@ -39,7 +74,7 @@ for (const [key,label] of [['all','전체'],['alert','알림 중'],['review','�
   const button = document.createElement('button');
   button.textContent = label;
   button.dataset.key = key;
-  button.onclick = () => { filter = key; lastQueue = ''; };
+  button.onclick = () => showQueue(key);
   $('#filters').append(button);
 }
 let lastQueue = '';
@@ -62,13 +97,13 @@ function queue(t) {
         const path = ['사장님 알림'];
         if ((end?.t ?? t) >= deadline(e)) path.push('확인 필요');
         if (end) path.push(step[1]);
-        if (step[0] === 'alert') {
+        if (!end) {
           row.insertAdjacentHTML('beforeend', `<div class="timer" data-end="${deadline(e)}"><span></span><progress max="${GRACE}"></progress></div>`);
         } else row.insertAdjacentHTML('beforeend', '<small>'+path.join(' → ')+'</small>');
       }
       const button = document.createElement('button');
       button.innerHTML = icon(store ? 'camera' : 'grid') + (store ? '이 CCTV 보기' : '전체 CCTV 보기') + icon('right');
-      button.onclick = () => { select(store); board.scrollIntoView({block:'nearest'}); };
+      button.onclick = () => { select(store); };
       row.append(button);
       return row;
     }));
@@ -76,93 +111,84 @@ function queue(t) {
   }
   for (const timer of feed.querySelectorAll('.timer')) {
     const left = Math.ceil(timer.dataset.end - t);
-    timer.firstChild.textContent = '시정 유예 ' + left + '분 남음';
+    timer.firstChild.textContent = left > 0 ? '시정 유예 ' + left + '분 남음' : '시정 기한 경과 · ' + hhmm(+timer.dataset.end);
     timer.lastChild.value = left;
   }
 }
 
+function fold(closed) {
+  if (queuePanel.classList.contains('closed') === closed) return;
+  queuePanel.classList.toggle('closed',closed);
+  $('#fold').setAttribute('aria-expanded',!closed);
+  dirty = true;
+}
+$('#fold').onclick = () => fold(!queuePanel.classList.contains('closed'));
+function showQueue(key) {
+  fold(false);
+  filter = key;
+  lastQueue = '';
+  queue(currentTime);
+  if (compact.matches) queuePanel.scrollIntoView({block:'center'});
+}
+[...$('#metrics').children].forEach((button,i) => {
+  button.onclick = () => showQueue(metrics[i][0]);
+});
+
+$('#export').onclick = () => {
+  const history = EVENTS.filter(e => e.t <= currentTime);
+  const rows = history.map(e => [hhmm(e.t),storeFor(e)?.name ?? '전체',stage(e,history,currentTime)[1],
+    e.m,violation(e) ? hhmm(deadline(e)) : '']);
+  rows.unshift(['시각','가게','상태','기록 (시뮬레이션)','시정 기한']);
+  const csv = rows.map(row => row.map(v => '"' + v.replaceAll('"','""') + '"').join(',')).join('\r\n');
+  const link = document.createElement('a');
+  link.href = URL.createObjectURL(new Blob(['\ufeff',csv],{type:'text/csv;charset=utf-8'}));
+  link.download = '나이트로그_시뮬레이션_' + hhmm(currentTime).replace(':','') + '.csv';
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href),1000);
+};
+
 const tiles = cameras.map(cam => {
   const el = document.createElement('button');
   el.className = 'tile';
-  el.innerHTML = `<span class="top"><b>CCTV-${pad(cam.id)}</b>
-    <span class="place">· 사당로30길 전봇대 #${cam.id}</span>
-    <span class="rec"><i></i><span>REC</span></span></span>
+  el.innerHTML = `<canvas></canvas><span class="top">CCTV-${pad(cam.id)}<i></i></span>
     <span class="bottom"><b></b><span class="label"></span><time></time></span>`;
-  board.append(el);
+  rail.append(el);
   const pin = document.createElement('button');
   pin.dataset.number = pad(cam.id);
   $('#pins').append(pin);
   const tile = { cam, el, pin, store:cam.primary, camera:new THREE.PerspectiveCamera(50,1,.24,1600) };
-  el.onclick = () => select(selected === tile ? null : tile.store);
-  pin.onclick = () => select(tile.store);
+  el.onclick = pin.onclick = () => select(tile.store);
   return tile;
 });
-const overlay = document.createElementNS('http://www.w3.org/2000/svg','svg');
-overlay.id = 'overlay';
-const back = document.createElement('button'), pan = document.createElement('button');
-back.innerHTML = icon('grid') + '전체 보기';
-back.onclick = () => select(null);
-pan.onclick = () => select(selected.store.id === 'G' ? STORES[7] : STORES[6]);
-$('#legend').prepend(back,pan);
-// 로컬 서버의 폴더 목록에서 사진을 찾는다. 없는 파일을 요청하지 않는다.
-let thumbnails;
-async function loadRenders() {
-  async function listing(path) {
-    const response = await fetch(path,{mode:'same-origin'});
-    if (!response.ok) return [];
-    const html = new DOMParser().parseFromString(await response.text(),'text/html');
-    return [...html.links].map(a => a.getAttribute('href'));
+function select(store, multi = !store) {
+  if (store) {
+    selected = tiles.find(tile => tile.cam === store.cam);
+    selected.store = store;
   }
-  try {
-    // 정적 호스팅(Cloudflare Pages)은 폴더 목록이 없으므로 list.json을 먼저 본다.
-    const fixed = await fetch('3d/isaac/list.json').then(r => r.ok ? r.json() : null).catch(() => null);
-    const files = fixed || ((await listing('3d/')).includes('isaac/') ? await listing('3d/isaac/') : []);
-    if (!files.length) return;
-    const strip = $('#isaac');
-    for (const file of files) {
-      if (!/^[^/:?#\\]+\.(png|jpe?g|webp)$/i.test(file)) continue;
-      const link = document.createElement('a'), image = new Image();
-      link.href = '3d/isaac/' + file;
-      link.target = '_blank';
-      link.rel = 'noopener';
-      image.alt = file;
-      image.onload = () => {
-        link.append(image);
-        strip.append(link);
-        strip.hidden = false;
-      };
-      image.src = link.href;
-    }
-  } catch {
-    // 디렉터리 목록을 제공하지 않는 배포 환경에서는 숨긴다.
-  }
-}
-
-let selected, dirty = true, lastMinute = -1;
-function select(store) {
-  selected = tiles.find(tile => tile.cam === store?.cam);
+  grid = multi;
+  document.body.classList.toggle('multi',grid);
+  $('#grid').setAttribute('aria-pressed',grid);
+  $('#grid span').textContent = grid ? '단일 보기' : '7분할 보기';
+  $('#pan').hidden = selected.cam.id !== 7;
+  $('#pan').textContent = selected.store.id === 'G' ? 'H전집 방향' : 'G포차 방향';
+  $('#number').textContent = pad(selected.cam.id);
+  $('#name').textContent = ' · ' + selected.store.name;
+  $('#pole').textContent = '#' + selected.cam.id;
+  $('#marker').textContent = selected.store.name;
   for (const tile of tiles) {
-    tile.store = tile === selected ? store : tile.cam.primary;
-    tile.el.classList.toggle('large', tile === selected);
+    tile.el.setAttribute('aria-pressed', !grid && tile === selected);
+    tile.pin.setAttribute('aria-pressed', tile === selected);
   }
-  board.classList.toggle('focus',!!selected);
-  $('#legend').hidden = !selected;
-  pan.hidden = store?.cam.id !== 7;
-  pan.textContent = store?.id === 'G' ? 'H전집 방향' : 'G포차 방향';
-  if (selected) {
-    thumbnails ??= loadRenders();
-    selected.el.append(overlay);
-    $('#queue').append(map);
-  } else {
-    overlay.remove();
-    board.append(map);
-  }
-  if (selected && board.getBoundingClientRect().top < $('main').getBoundingClientRect().top) {
-    board.scrollIntoView({block:'start'});
+  if (compact.matches) {
+    if (!grid) rail.scrollLeft = selected.el.offsetLeft - (rail.clientWidth - selected.el.clientWidth)/2;
+    window.scrollTo(0,0);
   }
   lastMinute = -1;
   dirty = true;
 }
+$('#grid').onclick = () => select(selected.store,!grid);
+$('#pan').onclick = () => select(selected.store.id === 'G' ? STORES[7] : STORES[6]);
+
 function updateTiles(t) {
   for (const { el, pin, cam, store } of tiles) {
     const [tone,label] = status(store.id,t);
@@ -170,42 +196,217 @@ function updateTiles(t) {
     if (el.dataset.state === store.id + label) continue;
     el.dataset.state = store.id + label;
     dirty = true;
-    pin.className = tone + (cam.id % 2 ? '' : ' above');
-    el.className = 'tile ' + tone + (el === selected?.el ? ' large' : '');
-    el.querySelector('.bottom b').textContent = store.name;
+    pin.className = tone;
+    el.className = 'tile ' + tone;
+    el.querySelector('b').textContent = store.name;
     el.querySelector('.label').textContent = label;
-    el.querySelector('.rec span').textContent = tone === 'gap' ? 'OFF' : 'REC';
     el.title = pin.title = 'CCTV-' + pad(cam.id) + ' · 사당로30길 전봇대 #' + cam.id + ' · ' + store.name + ' · ' + label;
     pin.setAttribute('aria-label',pin.title);
+    el.setAttribute('aria-label',el.title);
   }
 }
 
-// 남쪽에서 북쪽으로 읽는 도로도. 좌표는 3D 렌더와 같은 지역 평면(m)이다.
-function drawMap() {
-  const svg = $('#map svg'), w = svg.clientWidth, h = svg.clientHeight;
+const search = $('#search'), results = $('#results');
+function findStores() {
+  const query = search.value.replace(/\s/g,'').toLowerCase();
+  results.replaceChildren();
+  for (const s of STORES) {
+    const name = 'CCTV-' + pad(s.cam.id) + ' · ' + s.name;
+    if (!('사당로30길전봇대#' + s.cam.id + name).toLowerCase().includes(query)) continue;
+    const item = document.createElement('button');
+    item.textContent = name;
+    item.onclick = () => {
+      results.hidden = true;
+      search.value = '';
+      search.blur();
+      select(s);
+    };
+    results.append(item);
+  }
+  if (!results.childElementCount) results.textContent = '검색 결과가 없습니다';
+  results.hidden = false;
+}
+search.oninput = search.onfocus = search.onclick = findStores;
+search.onkeydown = e => {
+  if (e.key === 'Enter') results.firstElementChild?.click();
+  if (e.key === 'ArrowDown') results.firstElementChild?.focus();
+};
+document.addEventListener('pointerdown', e => {
+  if (!$('#lookup').contains(e.target)) results.hidden = true;
+});
+$('#lookup').onfocusout = e => {
+  if (e.relatedTarget && !$('#lookup').contains(e.relatedTarget)) results.hidden = true;
+};
+document.addEventListener('keydown', e => { if (e.key === 'Escape') results.hidden = true; });
+function setLayers(key) {
+  for (const button of layers) {
+    const name = button.dataset.layer;
+    if (key === name || !key) {
+      const hide = (key ? button : $('#all')).getAttribute('aria-pressed') === 'true';
+      board.classList.toggle('hide-' + name,hide);
+      button.setAttribute('aria-pressed',!hide);
+    }
+  }
+  $('#all').setAttribute('aria-pressed',layers.every(b => b.getAttribute('aria-pressed') === 'true'));
+}
+for (const button of layers) button.onclick = () => setLayers(button.dataset.layer);
+$('#all').onclick = () => setLayers();
+setLayers();
+
+const dialog = $('dialog'), content = $('#content');
+$('#close').innerHTML = icon('close');
+$('#close').onclick = () => dialog.close();
+dialog.onclick = e => { if (e.target === dialog) dialog.close(); };
+function expand(title, html) {
+  $('#dialog-title').textContent = title;
+  content.innerHTML = html;
+  dialog.showModal();
+}
+function details(id, title, show) {
+  const button = document.createElement('button');
+  button.innerHTML = icon('expand');
+  button.setAttribute('aria-label',title + ' 상세 보기');
+  button.onclick = show;
+  $(id+' h2').append(button);
+}
+details('#location','위치',() => {
+  expand('사당로30길 · CCTV 위치','<div id="expanded-map"></div>');
+  for (const tile of tiles) {
+    const b = document.createElement('button');
+    b.textContent = tile.el.title;
+    b.onclick = () => { dialog.close(); select(tile.store); };
+    content.append(b);
+  }
+  drawMap($('#expanded-map'));
+});
+details('#stage','판정 상태',() => {
+  const s = selected.store;
+  const history = EVENTS.filter(e => e.t <= currentTime);
+  expand(s.name + ' · ' + status(s.id,currentTime)[1],'<p>사장님에게 먼저 알리고 10분 안에 시정하지 않으면 구청 확인 단계로 전환합니다.</p>');
+  for (const e of history.filter(e => e.s === '*' || e.s === s.id).reverse()) content.append(card(e,stage(e,history,currentTime)));
+});
+details('#today','오늘 운영 현황',() => {
+  expand(hhmm(currentTime)+' · 오늘 운영 현황','<p>허가선 안 비율은 운영 중인 가게 중 기록 공백을 제외한 비율입니다.</p>');
+  for (const s of STORES) {
+    const b = document.createElement('button');
+    b.textContent = s.name + ' · ' + status(s.id,currentTime)[1];
+    b.onclick = () => { dialog.close(); select(s); };
+    content.append(b);
+  }
+});
+details('#record','기록',() => {
+  expand(selected.store.name+' · 기록 상세',
+    '<p>기록 번호는 마지막 가게 기록 또는 전체 운영 시작 기록의 순번입니다. 설치일과 교체일은 시뮬레이션에서 제공하지 않습니다.</p>');
+  const fields = $('#record .fields').cloneNode(true);
+  for (const field of fields.querySelectorAll('[id]')) field.removeAttribute('id');
+  content.prepend(fields);
+});
+details('#isaac','고품질 렌더',() => $('#files').click());
+async function loadRenders() {
+  try {
+    const base = '3d/isaac/';
+    const list = await fetch(base+'list.json').then(r => r.json());
+    const files = list.filter(name => /^[^/:?#\\]+\.(png|jpe?g|webp)$/i.test(name));
+    if (!files.length) return;
+    const folder = $('.folder');
+    folder.textContent = '고품질 렌더 · ' + files.length;
+    for (const name of files.slice(0,3)) {
+      const image = new Image();
+      image.alt = name;
+      image.src = base+name;
+      $('#files').insertBefore(image,folder);
+    }
+    $('#files').onclick = () => {
+      expand('고품질 렌더 · Isaac Sim','<img id="large" alt=""><div id="pages"></div>');
+      function show(i) {
+        $('#large').src = base+files[i];
+        $('#large').alt = files[i];
+        [...$('#pages').children].forEach((button,j) => button.setAttribute('aria-pressed',i === j));
+      }
+      files.forEach((name,i) => {
+        const page = document.createElement('button');
+        page.textContent = name;
+        page.onclick = () => show(i);
+        $('#pages').append(page);
+      });
+      show(Math.max(0,files.findIndex(f => f.startsWith('cctv'+pad(selected.cam.id)))));
+    };
+    $('#isaac').hidden = false;
+  } catch {
+    // 렌더 목록이 없는 배포에서는 카드 숨김.
+  }
+}
+
+// 3D와 같은 지역 평면(m)을 사용한다. 북쪽이 오른쪽 위로 향한다.
+function drawMap(container = map) {
+  if (container !== map) {
+    container.innerHTML = '<svg></svg><div></div>';
+    for (const {pin,store} of tiles) {
+      const copy = pin.cloneNode();
+      copy.onclick = () => { dialog.close(); select(store); };
+      container.lastChild.append(copy);
+    }
+  }
+  const svg = container.querySelector('svg'), w = svg.clientWidth, h = svg.clientHeight;
   const scale = w / (R30.at(-1).n - R30[0].n);
-  const project = p => [(p.n - R30[0].n)*scale, h*.54 + p.x*scale];
+  const tilt = Math.min(.16,h*.4/w);
+  const project = p => [(p.n - R30[0].n + p.x*tilt)*scale, h*.6 + (p.x - p.n*tilt)*scale];
   const line = road => 'M' + road.map(p => project(p).join(',')).join('L');
   svg.innerHTML = `<path d="${RL.map(line).join('')}"/><path d="${line(R30)}"/>`;
-  tiles.forEach(({pin,cam}) => {
-    const [x,y] = project(cam.pole);
+  container.querySelectorAll('button').forEach((pin,i) => {
+    const [x,y] = project(tiles[i].cam.pole);
     pin.style.left = x+'px';
     pin.style.top = y+'px';
   });
 }
 
-// 판정 표시는 가게의 바닥 좌표와 기물 메시만 투영한다.
-function drawOverlay(s, camera, w, h, t) {
-  const project = v => {
-    const p = v.project(camera);
-    return [(p.x+1)*w/2,(1-p.y)*h/2];
-  };
-  const zone = (from,to) => [[from,-1],[to,-1],[to,1],[from,1]].map(([d,end]) =>
-    project(s.grp.localToWorld(new THREE.Vector3(-s.side*d,.025,end*s.LEN/2))).join(',')).join(' ');
-  overlay.innerHTML = `<polygon class="walk" points="${zone(s.DEP,s.DEP+s.CL)}"/>
-    <polygon class="permit" points="${zone(0,s.DEP)}"/>`;
-  const state = stateOf(s.id,t);
-  const outside = state === 'out' || state === 'block';
+const mainCamera = new THREE.PerspectiveCamera(50,1,.24,1600);
+let composer;
+const ground = (s,d,z,y=.025) => s.grp.localToWorld(new THREE.Vector3(-s.side*d,y,z));
+function zone(s,from,to) {
+  return [[from,-1],[to,-1],[to,1],[from,1]].map(([d,end]) => ground(s,d,end*s.LEN/2));
+}
+function project(v,w,h) {
+  const p = v.project(mainCamera);
+  return new THREE.Vector2((p.x+1)*w/2,(1-p.y)*h/2);
+}
+
+// 렌즈 위치와 광축은 그대로 두고 판정 구역이 패널 사이에 들어오게 화면의 중심을 이동한다.
+function frameStore(s,w,h) {
+  const camera = mainCamera;
+  camera.clearViewOffset();
+  camera.zoom = 1;
+  camera.aspect = w/h;
+  aimCamera(camera,s);
+  const area = new THREE.Box2().setFromPoints(zone(s,0,s.DEP+s.CL).map(v => project(v,w,h)));
+  const center = area.getCenter(new THREE.Vector2()), size = area.getSize(new THREE.Vector2());
+  const mobile = compact.matches;
+  // 7번 G 방향은 가장 가까운 기물이 허가 구역의 왼쪽 위로 튀어나온다.
+  const margin = s.id === 'G' ? $('#heading').getBoundingClientRect().right + 62 : 0;
+  const left = mobile ? (s.id === 'G' ? 46 : 15) : Math.max(margin,$('#tools').getBoundingClientRect().right + 12);
+  const obstacle = queuePanel.classList.contains('closed') ? rail : queuePanel;
+  const right = mobile ? w-15 : obstacle.getBoundingClientRect().left-14;
+  const top = mobile ? (s.cam.id === 7 ? 198 : 166) : Math.min(180,h*.19);
+  const bottom = mobile ? h-46 : $('#cards').offsetTop-22;
+  camera.zoom = Math.min((right-left)/size.x,(bottom-top)/size.y);
+  const dx = w/2 + (center.x-w/2)*camera.zoom - (left+right)/2;
+  const dy = h/2 + (center.y-h/2)*camera.zoom - (top+bottom)/2;
+  camera.setViewOffset(w,h,dx,dy,w,h);
+  return {left,right,top,bottom};
+}
+
+// 판정은 바닥 좌표와 기물 메시의 경계만 사용한다.
+function drawOverlay(s,w,h,t,frame) {
+  const points = (a,b) => zone(s,a,b).map(v => project(v,w,h).toArray().join(',')).join(' ');
+  const [tone] = status(s.id,t);
+  board.classList.remove('ok','alert','review');
+  board.classList.add(tone);
+  overlay.innerHTML = `<polygon class="walk" points="${points(s.DEP,s.DEP+s.CL)}"/>
+    <polygon class="permit" points="${points(0,s.DEP)}"/>`;
+  const marker = project(ground(s,0,0,1.45),w,h);
+  $('#marker').style.left = marker.x+'px';
+  $('#marker').style.top = Math.max(frame.top-18,marker.y)+'px';
+  const outside = tone === 'alert' || tone === 'review';
   const tables = s.tables.filter(item => item.g.visible);
   const targets = outside ? tables.slice(-1) : tables;
   for (const item of targets) {
@@ -217,86 +418,85 @@ function drawOverlay(s, camera, w, h, t) {
     for (const x of [bounds.min.x,bounds.max.x])
       for (const y of [bounds.min.y,bounds.max.y])
         for (const z of [bounds.min.z,bounds.max.z])
-          pixels.expandByPoint(new THREE.Vector2(...project(new THREE.Vector3(x,y,z))));
+          pixels.expandByPoint(project(new THREE.Vector3(x,y,z),w,h));
     const {min,max} = pixels.expandByScalar(3);
-    overlay.insertAdjacentHTML('beforeend', `<rect x="${min.x}" y="${min.y}" width="${max.x-min.x}" height="${max.y-min.y}" rx="4"/>
-      <text x="${min.x}" y="${min.y-6}">${chair ? '의자' : '테이블'}${outside ? ' · ' + (state === 'block' ? '보행 구역 침범' : '허가선 밖') : ''}</text>`);
+    const {x,y} = pixels.getCenter(new THREE.Vector2());
+    const r = Math.max(max.x-x,max.y-y)*1.18;
+    overlay.insertAdjacentHTML('beforeend',`<rect x="${min.x}" y="${min.y}" width="${max.x-min.x}" height="${max.y-min.y}" rx="10"/>
+      <circle cx="${x}" cy="${y}" r="${r}"/>`);
+    if (!outside) continue;
+    const bubble = $('#callout');
+    const bw = bubble.offsetWidth, bh = bubble.offsetHeight;
+    const bx = THREE.MathUtils.clamp(x-bw-r-12,frame.left,frame.right-bw);
+    const by = Math.min(frame.bottom-bh,y+r+10);
+    bubble.style.left = bx+'px';
+    bubble.style.top = by+'px';
+    overlay.insertAdjacentHTML('beforeend',`<path d="M${x},${y} L${bx+bw/2},${by+12}"/>
+      <circle class="light" cx="${x}" cy="${y}" r="8"/><circle class="dot" cx="${x}" cy="${y}" r="4"/>`);
   }
 }
 
-const mainCamera = new THREE.PerspectiveCamera(50,1,.24,1600);
-let composer;
-// 관제 화면은 보행자·손님을 그리지 않는다. 시점, 배치, 크기가 같으면 직전 프레임을 유지한다.
 function render(t) {
-  const bounds = board.getBoundingClientRect();
-  const scale = selected ? Math.min(devicePixelRatio,MOBILE ? 1.25 : 1.75) : .85;
-  renderer.setPixelRatio(scale);
-  renderer.setSize(bounds.width,bounds.height,false);
-  renderer.setScissorTest(false);
-  renderer.setClearColor(0x0b1018);
-  renderer.clear();
+  const w = board.clientWidth, h = board.clientHeight;
+  if (renderer.domElement.width !== Math.floor(w*renderer.getPixelRatio()) ||
+      renderer.domElement.height !== Math.floor(h*renderer.getPixelRatio())) renderer.setSize(w,h,false);
   for (const s of STORES) {
     layoutStore(s,stateOf(s.id,t),0,0,true);
     s.canopy.visible = true;
     s.zone.visible = s.cf.visible = s.zf.visible = false;
   }
+  // 같은 WebGL 장면에서 각 카메라의 현재 배치를 그려 두면 스크롤할 때 다시 그릴 필요가 없다.
+  renderer.shadowMap.enabled = false;
   renderer.setScissorTest(true);
-  // 6개 썸네일을 먼저 그리고 확대 영역만 그림자와 후처리를 적용한다.
-  const order = selected ? [...tiles.filter(x => x !== selected), selected] : tiles;
-  for (const tile of order) {
-    const { el,store } = tile;
-    if (stateOf(store.id,t) === 'gap') {
-      if (selected === tile) overlay.replaceChildren();
-      continue;
-    }
-    const rect = el.getBoundingClientRect();
-    const x = rect.left-bounds.left, y = bounds.bottom-rect.bottom, w = rect.width, h = rect.height;
-    const large = tile === selected;
-    const camera = large ? mainCamera : tile.camera;
-    camera.aspect = w/h;
-    const target = aimCamera(camera,store);
-    if (large) {
-      // 허가 구역과 보행 띠의 가까운 모서리도 프레임 안에 둔다.
-      target.y -= .55;
-      camera.lookAt(target);
-      camera.updateMatrixWorld();
-      camera.zoom = 1;
-      camera.updateProjectionMatrix();
-      let extent = 1;
-      for (const d of [0,store.DEP+store.CL]) {
-        for (const z of [-store.LEN/2,store.LEN/2]) {
-          const p = store.grp.localToWorld(new THREE.Vector3(-store.side*d,0,z)).project(camera);
-          extent = Math.max(extent,Math.abs(p.x)/.94,Math.abs(p.y)/.86);
-        }
-      }
-      camera.zoom = 1/extent;
-      camera.updateProjectionMatrix();
-    }
+  for (const {el,store,camera} of tiles) {
+    const preview = el.querySelector('canvas');
+    const pw = el.clientWidth, ph = el.clientHeight;
+    const ratio = renderer.getPixelRatio();
+    preview.width = Math.floor(pw*ratio);
+    preview.height = Math.floor(ph*ratio);
+    if (stateOf(store.id,t) === 'gap') continue;
+    camera.aspect = pw/ph;
+    aimCamera(camera,store);
     store.canopy.visible = false;
     sky.position.copy(camera.position);
-    renderer.shadowMap.enabled = large && !MOBILE;
     updateLight(store,0,t);
-    renderer.setViewport(x,y,w,h);
-    renderer.setScissor(x,y,w,h);
-    if (large) {
-      composer ??= highQuality(camera);
-      composer.setSize(w,h);
-      composer.render();
-      drawOverlay(store,camera,w,h,t);
-    } else renderer.render(scene,camera);
+    renderer.setViewport(0,0,pw,ph);
+    renderer.setScissor(0,0,pw,ph);
+    renderer.render(scene,camera);
+    const {width,height} = preview;
+    preview.getContext('2d').drawImage(renderer.domElement,0,renderer.domElement.height-height,width,height,0,0,width,height);
     store.canopy.visible = true;
   }
   renderer.setScissorTest(false);
+  renderer.setViewport(0,0,w,h);
+  renderer.clear();
+  const s = selected.store;
+  if (grid || stateOf(s.id,t) === 'gap') {
+    overlay.replaceChildren();
+  } else {
+    const frame = frameStore(s,w,h);
+    s.canopy.visible = false;
+    sky.position.copy(mainCamera.position);
+    renderer.shadowMap.enabled = !MOBILE;
+    updateLight(s,0,t);
+    composer ??= highQuality(mainCamera);
+    composer.setSize(w,h);
+    composer.render();
+    drawOverlay(s,w,h,t,frame);
+    s.canopy.visible = true;
+  }
   drawMap();
   dirty = false;
 }
-
 const observer = new ResizeObserver(() => { dirty = true; });
-for (const el of [board,map,...tiles.map(tile => tile.el)]) observer.observe(el);
-select(cameras.find(c => c.id === Number(params.get('cam')))?.primary);
+for (const el of [board,map,rail,tiles[0].el,$('#cards')]) observer.observe(el);
+loadRenders();
+select(cameras.find(c => c.id === Number(params.get('cam')))?.primary ?? cameras[1].primary,
+  params.get('view') === 'grid' || params.get('grid') === '1');
 function frame(now) {
   const {t} = tick(now);
-  if (lastMinute !== Math.floor(t) || !lastQueue) {
+  currentTime = t;
+  if (lastMinute !== Math.floor(t)) {
     lastMinute = Math.floor(t);
     summary(t);
     queue(t);
@@ -306,5 +506,4 @@ function frame(now) {
   if (!window.__ready) ready();
   requestAnimationFrame(frame);
 }
-
 requestAnimationFrame(frame);
