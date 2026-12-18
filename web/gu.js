@@ -1,26 +1,22 @@
 import * as THREE from 'three';
-import { renderer, scene, sky, cameras, R30, RL, MOBILE, highQuality, aimCamera, updateLight, layoutStore } from './3d/scene.js';
+import { renderer, aerialLight, scene, sky, cameras, street, R30, RL, MOBILE, highQuality, aimCamera, updateLight, layoutStore } from './3d/scene.js';
 import { STORES, EVENTS, GRACE, eventChip, stateOf, status, storeFor, violation, deadline, pad, hhmm } from './3d/scenario.js';
-import { $, timeline, card, icon, params, ready } from './3d/ui.js';
+import { $, timeline, card, icon, params, ready, tools, modeLabel } from './3d/ui.js';
+import { aerial, frameStore, drawOverlay, drawTile, incidentLabel, flight } from './3d/monitor.js';
 
 const tick = timeline(true);
-const board = $('#board'), map = $('#map'), feed = $('#feed');
-const rail = $('#rail'), overlay = $('#overlay'), queuePanel = $('#queue');
-const layers = [...document.querySelectorAll('[data-layer]')];
-const compact = matchMedia('(max-width:900px), (max-height:580px)');
-const metrics = [
-  ['alert','알림 중'], ['review','확인 필요'], ['gap','기록 공백']
-];
-const incidentLabels = {
-  D:'의자 보행 구역 침범', E:'테이블 철수 지연', F:'기물 허가선 밖', G:'구역 이탈 미시정'
-};
-$('#metrics').innerHTML = metrics.map(([tone,label]) =>
-  `<button class="panel ${tone}"><i></i>${label}<b></b></button>`).join('');
-$('#privacy').insertAdjacentHTML('afterbegin', icon('shield'));
-$('#fold').insertAdjacentHTML('beforeend',icon('down'));
-$('#lookup').insertAdjacentHTML('afterbegin',icon('search'));
+const board = $('#board'), map = $('#map'), feed = $('#feed'), queuePanel = $('#queue');
+const updateList = tools({permit:'허가선', walk:'보행 구역', boxes:'판정 박스'}, cameras, STORES, select);
+for (const button of document.querySelectorAll('#layers [data-key]')) {
+  button.setAttribute('aria-pressed', true);
+  button.onclick = () => {
+    const hide = board.classList.toggle('hide-' + button.dataset.key);
+    button.setAttribute('aria-pressed', !hide);
+  };
+}
 
-let currentTime, selected, grid, dirty = true, lastMinute = -1;
+let currentTime, selected, view, dirty = true, lastMinute = -1, lastEvent = -1;
+let active, transition;
 function summary(t) {
   const open = STORES.filter(s => !['pre','closed'].includes(stateOf(s.id,t)));
   const count = tone => open.filter(s => status(s.id,t)[0] === tone).length;
@@ -33,32 +29,34 @@ function summary(t) {
     const [tone,label] = status(s.id,t);
     return `<i class="${open.includes(s) ? tone : ''}" title="${s.name} · ${label}"></i>`;
   }).join('');
-  document.querySelectorAll('#metrics b').forEach((b,i) => b.textContent = count(metrics[i][0]));
-
   const s = selected.store;
   const [tone,label] = status(s.id,t);
-  const event = EVENTS.findLast(e => e.t <= t && (e.s === s.id || (e.s === '*' && e.k === 'fix')));
-  const due = event && violation(event) ? hhmm(deadline(event)) : '—';
-  $('#status').className = tone;
-  $('#stage').className = $('#record').className = 'panel ' + tone;
-  $('#status').textContent = label;
-  $('.steps span').textContent = label;
-  $('.radar span').textContent = s.name;
-  $('#serial').textContent = event ? '#' + String(EVENTS.indexOf(event)+1).padStart(3,'0') : '—';
-  $('#pending').textContent = Number(tone === 'review' || tone === 'alert');
+  const history = EVENTS.filter(e => e.t <= t);
+  if (history.length !== lastEvent) dirty = true;
+  lastEvent = history.length;
+  const event = history.findLast(e => e.s === s.id || (e.s === '*' && e.k === 'fix'));
+  const incident = event && violation(event);
+  const headline = incident && s.id === 'B' ? '허가선 밖 '+s.tables.at(-1).chairs.length+'개' :
+    incident && tone === 'alert' ? incidentLabel(s) : label;
+  $('#name').textContent = s.name+' · '+headline;
+  $('#stage').className = 'panel ' + tone;
+  $('.steps span').textContent = event && event.k === 'fix' && eventChip(event)[0] === 'fixed' ? '시정 완료' : label;
   $('#since').textContent = event ? hhmm(event.t) : '—';
-  $('#due').textContent = due;
-  $('#offline').hidden = tone !== 'gap';
-  const callout = $('#callout');
-  callout.hidden = !event || !violation(event);
-  if (!callout.hidden) {
-    const label = s.id === 'B' ? `의자 ${s.tables.at(-1).chairs.length}개 허가선 밖` : incidentLabels[s.id];
-    callout.firstChild.textContent = hhmm(event.t) + '  ·  ' + label;
-    callout.lastChild.textContent = '시정 기한  ' + due;
-    callout.onclick = () => showQueue(tone);
-  }
+  $('#due').textContent = incident ? hhmm(deadline(event)) : '—';
+  const pending = count('alert') + count('review');
+  const alert = history.findLast(e => violation(e) && status(e.s,t)[0] === 'alert');
+  $('#metric').innerHTML = alert ? `알림 <b>${Math.ceil(deadline(alert)-t)}<small>분 남음</small></b>` :
+    `확인 필요 <b>${count('review')}<small>건</small></b>`;
+  $('#metric').onclick = () => showQueue(alert ? 'alert' : count('review') ? 'review' : 'all');
+  $('.radar span').textContent = '대기 '+pending+'건';
+  $('#recent').replaceChildren(...history.slice(-3).reverse().map(e => {
+    const row = document.createElement('button');
+    const [tone,label] = stage(e,history,t);
+    row.innerHTML = `<time>${hhmm(e.t)}</time>${storeFor(e)?.name ?? '전체'}<span class="${tone}">${label}</span>`;
+    row.onclick = () => showQueue('all');
+    return row;
+  }));
 }
-
 // 과거 사건은 그 뒤에 실제로 발생한 시정·철수까지만 연결한다.
 function stage(e, history, t) {
   if (e.s === '*') return ['ok', e.k === 'warn' ? '마감 알림' : '운영 시작'];
@@ -116,24 +114,12 @@ function queue(t) {
   }
 }
 
-function fold(closed) {
-  if (queuePanel.classList.contains('closed') === closed) return;
-  queuePanel.classList.toggle('closed',closed);
-  $('#fold').setAttribute('aria-expanded',!closed);
-  dirty = true;
-}
-$('#fold').onclick = () => fold(!queuePanel.classList.contains('closed'));
 function showQueue(key) {
-  fold(false);
   filter = key;
   lastQueue = '';
   queue(currentTime);
-  if (compact.matches) queuePanel.scrollIntoView({block:'center'});
+  if (!queuePanel.open) queuePanel.showModal();
 }
-[...$('#metrics').children].forEach((button,i) => {
-  button.onclick = () => showQueue(metrics[i][0]);
-});
-
 $('#export').onclick = () => {
   const history = EVENTS.filter(e => e.t <= currentTime);
   const rows = history.map(e => [hhmm(e.t),storeFor(e)?.name ?? '전체',stage(e,history,currentTime)[1],
@@ -150,9 +136,9 @@ $('#export').onclick = () => {
 const tiles = cameras.map(cam => {
   const el = document.createElement('button');
   el.className = 'tile';
-  el.innerHTML = `<canvas></canvas><span class="top">CCTV-${pad(cam.id)}<i></i></span>
+  el.innerHTML = `<canvas></canvas><svg class="geometry" aria-hidden="true"></svg><span class="top">CCTV-${pad(cam.id)}<i></i></span>
     <span class="bottom"><b></b><span class="label"></span><time></time></span>`;
-  rail.append(el);
+  $('#grid').append(el);
   const pin = document.createElement('button');
   pin.dataset.number = pad(cam.id);
   $('#pins').append(pin);
@@ -160,34 +146,30 @@ const tiles = cameras.map(cam => {
   el.onclick = pin.onclick = () => select(tile.store);
   return tile;
 });
-function select(store, multi = !store) {
+function select(store, mode = store ? 'camera' : 'grid') {
+  queuePanel.close();
+  $('#modes').open = false;
+  if (view === mode && (!store || selected.store === store)) return;
   if (store) {
     selected = tiles.find(tile => tile.cam === store.cam);
     selected.store = store;
   }
-  grid = multi;
-  document.body.classList.toggle('multi',grid);
-  $('#grid').setAttribute('aria-pressed',grid);
-  $('#grid span').textContent = grid ? '단일 보기' : '7분할 보기';
-  $('#pan').hidden = selected.cam.id !== 7;
-  $('#pan').textContent = selected.store.id === 'G' ? 'H전집 방향' : 'G포차 방향';
+  if (active && view && view !== 'grid' && mode !== 'grid' && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    transition = { from:active.clone(), start:performance.now() };
+  } else transition = null;
+  view = mode;
+  document.body.dataset.view = view;
+  $('#grid').hidden = view !== 'grid';
+  modeLabel(view === 'grid' ? '7분할' : '관제');
   $('#number').textContent = pad(selected.cam.id);
-  $('#name').textContent = ' · ' + selected.store.name;
   $('#pole').textContent = '#' + selected.cam.id;
-  $('#marker').textContent = selected.store.name;
-  for (const tile of tiles) {
-    tile.el.setAttribute('aria-pressed', !grid && tile === selected);
-    tile.pin.setAttribute('aria-pressed', tile === selected);
-  }
-  if (compact.matches) {
-    if (!grid) rail.scrollLeft = selected.el.offsetLeft - (rail.clientWidth - selected.el.clientWidth)/2;
-    window.scrollTo(0,0);
-  }
+  for (const tile of tiles) tile.pin.setAttribute('aria-pressed', tile === selected);
   lastMinute = -1;
   dirty = true;
 }
-$('#grid').onclick = () => select(selected.store,!grid);
-$('#pan').onclick = () => select(selected.store.id === 'G' ? STORES[7] : STORES[6]);
+const modes = $('#modes nav').children;
+modes[0].onclick = e => { e.preventDefault(); select(null,'aerial'); };
+modes[2].onclick = e => { e.preventDefault(); select(null,'grid'); };
 
 function updateTiles(t) {
   for (const { el, pin, cam, store } of tiles) {
@@ -206,57 +188,13 @@ function updateTiles(t) {
   }
 }
 
-const search = $('#search'), results = $('#results');
-function findStores() {
-  const query = search.value.replace(/\s/g,'').toLowerCase();
-  results.replaceChildren();
-  for (const s of STORES) {
-    const name = 'CCTV-' + pad(s.cam.id) + ' · ' + s.name;
-    if (!('사당로30길전봇대#' + s.cam.id + name).toLowerCase().includes(query)) continue;
-    const item = document.createElement('button');
-    item.textContent = name;
-    item.onclick = () => {
-      results.hidden = true;
-      search.value = '';
-      search.blur();
-      select(s);
-    };
-    results.append(item);
-  }
-  if (!results.childElementCount) results.textContent = '검색 결과가 없습니다';
-  results.hidden = false;
+const dialog = $('#details'), content = $('#content');
+for (const panel of [dialog,queuePanel]) {
+  const close = panel.querySelector('.close');
+  close.innerHTML = icon('close');
+  close.onclick = () => panel.close();
+  panel.onclick = e => { if (e.target === panel) panel.close(); };
 }
-search.oninput = search.onfocus = search.onclick = findStores;
-search.onkeydown = e => {
-  if (e.key === 'Enter') results.firstElementChild?.click();
-  if (e.key === 'ArrowDown') results.firstElementChild?.focus();
-};
-document.addEventListener('pointerdown', e => {
-  if (!$('#lookup').contains(e.target)) results.hidden = true;
-});
-$('#lookup').onfocusout = e => {
-  if (e.relatedTarget && !$('#lookup').contains(e.relatedTarget)) results.hidden = true;
-};
-document.addEventListener('keydown', e => { if (e.key === 'Escape') results.hidden = true; });
-function setLayers(key) {
-  for (const button of layers) {
-    const name = button.dataset.layer;
-    if (key === name || !key) {
-      const hide = (key ? button : $('#all')).getAttribute('aria-pressed') === 'true';
-      board.classList.toggle('hide-' + name,hide);
-      button.setAttribute('aria-pressed',!hide);
-    }
-  }
-  $('#all').setAttribute('aria-pressed',layers.every(b => b.getAttribute('aria-pressed') === 'true'));
-}
-for (const button of layers) button.onclick = () => setLayers(button.dataset.layer);
-$('#all').onclick = () => setLayers();
-setLayers();
-
-const dialog = $('dialog'), content = $('#content');
-$('#close').innerHTML = icon('close');
-$('#close').onclick = () => dialog.close();
-dialog.onclick = e => { if (e.target === dialog) dialog.close(); };
 function expand(title, html) {
   $('#dialog-title').textContent = title;
   content.innerHTML = html;
@@ -294,13 +232,7 @@ details('#today','오늘 운영 현황',() => {
     content.append(b);
   }
 });
-details('#record','기록',() => {
-  expand(selected.store.name+' · 기록 상세',
-    '<p>기록 번호는 마지막 가게 기록 또는 전체 운영 시작 기록의 순번입니다. 설치일과 교체일은 시뮬레이션에서 제공하지 않습니다.</p>');
-  const fields = $('#record .fields').cloneNode(true);
-  for (const field of fields.querySelectorAll('[id]')) field.removeAttribute('id');
-  content.prepend(fields);
-});
+details('#record','판정 대기열',() => showQueue('all'));
 details('#isaac','고품질 렌더',() => $('#files').click());
 async function loadRenders() {
   try {
@@ -309,7 +241,7 @@ async function loadRenders() {
     const files = list.filter(name => /^[^/:?#\\]+\.(png|jpe?g|webp)$/i.test(name));
     if (!files.length) return;
     const folder = $('.folder');
-    folder.textContent = '고품질 렌더 · ' + files.length;
+    folder.innerHTML = '<span>'+files.length+'</span>파일';
     for (const name of files.slice(0,3)) {
       const image = new Image();
       image.alt = name;
@@ -337,7 +269,7 @@ async function loadRenders() {
   }
 }
 
-// 3D와 같은 지역 평면(m)을 사용한다. 북쪽이 오른쪽 위로 향한다.
+// 3D와 같은 지역 평면(m)을 사용한다. 북쪽이 왼쪽 위로 향한다.
 function drawMap(container = map) {
   if (container !== map) {
     container.innerHTML = '<svg></svg><div></div>';
@@ -348,11 +280,18 @@ function drawMap(container = map) {
     }
   }
   const svg = container.querySelector('svg'), w = svg.clientWidth, h = svg.clientHeight;
+  if (svg.dataset.size === w+'x'+h) return;
+  svg.dataset.size = w+'x'+h;
   const scale = w / (R30.at(-1).n - R30[0].n);
   const tilt = Math.min(.16,h*.4/w);
-  const project = p => [(p.n - R30[0].n + p.x*tilt)*scale, h*.6 + (p.x - p.n*tilt)*scale];
+  const project = p => [w-(p.n - R30[0].n - p.x*tilt)*scale, h*.56 - (p.x + p.n*tilt)*scale];
   const line = road => 'M' + road.map(p => project(p).join(',')).join('L');
-  svg.innerHTML = `<path d="${RL.map(line).join('')}"/><path d="${line(R30)}"/>`;
+  const blocks = street.buildings.map(b => {
+    const ring = b.rings[0], points = [];
+    for (let i=0; i<ring.length; i+=2) points.push({x:ring[i],n:ring[i+1]});
+    return line(points)+'Z';
+  });
+  svg.innerHTML = `<path class="blocks" d="${blocks.join('')}"/><path d="${RL.map(line).join('')}"/><path d="${line(R30)}"/>`;
   container.querySelectorAll('button').forEach((pin,i) => {
     const [x,y] = project(tiles[i].cam.pole);
     pin.style.left = x+'px';
@@ -360,91 +299,8 @@ function drawMap(container = map) {
   });
 }
 
-const mainCamera = new THREE.PerspectiveCamera(50,1,.24,1600);
-let composer;
-const ground = (s,d,z,y=.025) => s.grp.localToWorld(new THREE.Vector3(-s.side*d,y,z));
-function zone(s,from,to) {
-  return [[from,-1],[to,-1],[to,1],[from,1]].map(([d,end]) => ground(s,d,end*s.LEN/2));
-}
-function project(v,w,h) {
-  const p = v.project(mainCamera);
-  return new THREE.Vector2((p.x+1)*w/2,(1-p.y)*h/2);
-}
-
-// 렌즈 위치와 광축은 그대로 두고 판정 구역이 패널 사이에 들어오게 화면의 중심을 이동한다.
-function frameStore(s,w,h) {
-  const camera = mainCamera;
-  camera.clearViewOffset();
-  camera.zoom = 1;
-  camera.aspect = w/h;
-  aimCamera(camera,s);
-  const area = new THREE.Box2().setFromPoints(zone(s,0,s.DEP+s.CL).map(v => project(v,w,h)));
-  const center = area.getCenter(new THREE.Vector2()), size = area.getSize(new THREE.Vector2());
-  const mobile = compact.matches;
-  // 7번 G 방향은 가장 가까운 기물이 허가 구역의 왼쪽 위로 튀어나온다.
-  const margin = s.id === 'G' ? $('#heading').getBoundingClientRect().right + 62 : 0;
-  const left = mobile ? (s.id === 'G' ? 46 : 15) : Math.max(margin,$('#tools').getBoundingClientRect().right + 12);
-  const obstacle = queuePanel.classList.contains('closed') ? rail : queuePanel;
-  const right = mobile ? w-15 : obstacle.getBoundingClientRect().left-14;
-  const top = mobile ? (s.cam.id === 7 ? 198 : 166) : Math.min(180,h*.19);
-  const bottom = mobile ? h-46 : $('#cards').offsetTop-22;
-  camera.zoom = Math.min((right-left)/size.x,(bottom-top)/size.y);
-  const dx = w/2 + (center.x-w/2)*camera.zoom - (left+right)/2;
-  const dy = h/2 + (center.y-h/2)*camera.zoom - (top+bottom)/2;
-  camera.setViewOffset(w,h,dx,dy,w,h);
-  return {left,right,top,bottom};
-}
-
-// 판정은 바닥 좌표와 기물 메시의 경계만 사용한다.
-function drawOverlay(s,w,h,t,frame) {
-  const points = (a,b) => zone(s,a,b).map(v => project(v,w,h).toArray().join(',')).join(' ');
-  const [tone] = status(s.id,t);
-  board.classList.remove('ok','alert','review');
-  board.classList.add(tone);
-  overlay.innerHTML = `<polygon class="walk" points="${points(s.DEP,s.DEP+s.CL)}"/>
-    <polygon class="permit" points="${points(0,s.DEP)}"/>`;
-  const marker = project(ground(s,0,0,1.45),w,h);
-  $('#marker').style.left = marker.x+'px';
-  $('#marker').style.top = Math.max(frame.top-18,marker.y)+'px';
-  const outside = tone === 'alert' || tone === 'review';
-  const tables = s.tables.filter(item => item.g.visible);
-  const targets = outside ? tables.slice(-1) : tables;
-  for (const item of targets) {
-    const chair = outside && ['B','D'].includes(s.id);
-    const mesh = chair ? item.chairs.reduce((a,b) =>
-      -s.side*a.position.x > -s.side*b.position.x ? a : b) : item.table;
-    const bounds = new THREE.Box3().setFromObject(mesh);
-    const pixels = new THREE.Box2();
-    for (const x of [bounds.min.x,bounds.max.x])
-      for (const y of [bounds.min.y,bounds.max.y])
-        for (const z of [bounds.min.z,bounds.max.z])
-          pixels.expandByPoint(project(new THREE.Vector3(x,y,z),w,h));
-    const {min,max} = pixels.expandByScalar(3);
-    const {x,y} = pixels.getCenter(new THREE.Vector2());
-    const r = Math.max(max.x-x,max.y-y)*1.18;
-    overlay.insertAdjacentHTML('beforeend',`<rect x="${min.x}" y="${min.y}" width="${max.x-min.x}" height="${max.y-min.y}" rx="10"/>
-      <circle cx="${x}" cy="${y}" r="${r}"/>`);
-    if (!outside) continue;
-    const bubble = $('#callout');
-    const bw = bubble.offsetWidth, bh = bubble.offsetHeight;
-    const bx = THREE.MathUtils.clamp(x-bw-r-12,frame.left,frame.right-bw);
-    const by = Math.min(frame.bottom-bh,y+r+10);
-    bubble.style.left = bx+'px';
-    bubble.style.top = by+'px';
-    overlay.insertAdjacentHTML('beforeend',`<path d="M${x},${y} L${bx+bw/2},${by+12}"/>
-      <circle class="light" cx="${x}" cy="${y}" r="8"/><circle class="dot" cx="${x}" cy="${y}" r="4"/>`);
-  }
-}
-
-function render(t) {
-  const w = board.clientWidth, h = board.clientHeight;
-  if (renderer.domElement.width !== Math.floor(w*renderer.getPixelRatio()) ||
-      renderer.domElement.height !== Math.floor(h*renderer.getPixelRatio())) renderer.setSize(w,h,false);
-  for (const s of STORES) {
-    layoutStore(s,stateOf(s.id,t),0,0,true);
-    s.canopy.visible = true;
-    s.zone.visible = s.cf.visible = s.zf.visible = false;
-  }
+function renderGrid(w,h,t) {
+  aerialLight(false);
   // 같은 WebGL 장면에서 각 카메라의 현재 배치를 그려 두면 스크롤할 때 다시 그릴 필요가 없다.
   renderer.shadowMap.enabled = false;
   renderer.setScissorTest(true);
@@ -465,44 +321,66 @@ function render(t) {
     renderer.render(scene,camera);
     const {width,height} = preview;
     preview.getContext('2d').drawImage(renderer.domElement,0,renderer.domElement.height-height,width,height,0,0,width,height);
+    drawTile(el.querySelector('svg'),camera,store,t,pw,ph);
     store.canopy.visible = true;
   }
   renderer.setScissorTest(false);
   renderer.setViewport(0,0,w,h);
-  renderer.clear();
-  const s = selected.store;
-  if (grid || stateOf(s.id,t) === 'gap') {
-    overlay.replaceChildren();
-  } else {
-    const frame = frameStore(s,w,h);
-    s.canopy.visible = false;
-    sky.position.copy(mainCamera.position);
-    renderer.shadowMap.enabled = !MOBILE;
-    updateLight(s,0,t);
-    composer ??= highQuality(mainCamera);
+}
+
+const camera = new THREE.PerspectiveCamera(50,1,.24,1600);
+let composer, destination;
+function render(t,now) {
+  const w = board.clientWidth, h = board.clientHeight, s = selected.store;
+  if (dirty) {
+    renderer.setSize(w,h,false);
+    for (const shop of STORES) {
+      layoutStore(shop,stateOf(shop.id,t),0,0,true);
+      shop.canopy.visible = true;
+      shop.zone.visible = shop.cf.visible = shop.zf.visible = false;
+    }
+    drawMap();
+    $('#overlay').replaceChildren();
+    $('#markers').replaceChildren();
+    $('#callout').hidden = true;
+    $('#offline').hidden = view !== 'camera' || stateOf(s.id,t) !== 'gap';
+    dirty = false;
+    if (view === 'grid') return renderGrid(w,h,t);
+    destination = view === 'aerial' ? aerial(w,h) : frameStore(s,w,h,camera);
+  }
+  if (transition && now-transition.start >= 1150) transition = null;
+  active = transition ? flight(transition.from,destination,(now-transition.start)/1150) : destination;
+  const wide = view === 'aerial' || transition;
+  aerialLight(wide);
+  sky.position.copy(active.position);
+  s.canopy.visible = view !== 'camera';
+  renderer.shadowMap.enabled = !wide && !MOBILE;
+  updateLight(s,0,t);
+  if (wide) renderer.render(scene,active);
+  else {
+    composer ??= highQuality(camera);
     composer.setSize(w,h);
     composer.render();
-    drawOverlay(s,w,h,t,frame);
-    s.canopy.visible = true;
   }
-  drawMap();
-  dirty = false;
+  if (!transition && $('#offline').hidden) drawOverlay(active,s,t,select);
 }
 const observer = new ResizeObserver(() => { dirty = true; });
-for (const el of [board,map,rail,tiles[0].el,$('#cards')]) observer.observe(el);
+for (const el of [board,map,$('#grid'),tiles[0].el,$('#cards')]) observer.observe(el);
 loadRenders();
-select(cameras.find(c => c.id === Number(params.get('cam')))?.primary ?? cameras[1].primary,
-  params.get('view') === 'grid' || params.get('grid') === '1');
+const initial = cameras.find(c => c.id === Number(params.get('cam')) || params.get('view') === 'cctv'+c.id);
+const multi = params.get('mode') === 'grid' || params.get('view') === 'grid' || params.get('grid') === '1';
+select(initial?.primary ?? cameras[1].primary, multi ? 'grid' : initial ? 'camera' : 'aerial');
 function frame(now) {
   const {t} = tick(now);
   currentTime = t;
   if (lastMinute !== Math.floor(t)) {
     lastMinute = Math.floor(t);
     summary(t);
-    queue(t);
+    if (queuePanel.open) queue(t);
+    updateList(t);
     updateTiles(t);
   }
-  if (dirty) render(t);
+  if (dirty || transition) render(t,now);
   if (!window.__ready) ready();
   requestAnimationFrame(frame);
 }

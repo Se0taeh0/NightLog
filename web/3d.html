@@ -13,21 +13,16 @@
 <body class="street">
 <header></header>
 <main>
-  <canvas id="c"></canvas>
-  <section id="cctv" hidden>
-    <div class="rec"><i></i><span id="recTxt"></span></div>
-    <div id="judge"></div>
+  <section id="board">
+    <canvas id="c"></canvas>
+    <div id="shade"></div>
+    <div id="offline" hidden>기록 공백</div>
   </section>
-  <nav class="panel" id="views" aria-label="거리 시점">
-    <button id="collapse" aria-expanded="true"><span>시점</span></button>
-  </nav>
-  <aside class="panel" id="events">
-    <button id="sheet" aria-controls="feed" aria-expanded="true">이벤트 <span class="count"></span></button>
-    <div id="feed"></div>
-  </aside>
-  <div id="help">드래그로 회전 · 휠로 확대</div>
+  <h1 id="heading"></h1>
+  <section id="tools" aria-label="가게 검색 및 시점 선택"></section>
+  <div id="privacy"></div>
+  <section id="cards" aria-label="이벤트"></section>
 </main>
-<footer></footer>
 <div id="loading">사당로30길 3D 골목을 불러오는 중…</div>
 <script type="module" src="3d.js"></script>
 </body>

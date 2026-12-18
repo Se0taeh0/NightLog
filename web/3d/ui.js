@@ -1,4 +1,4 @@
-import { EVENTS, hhmm, eventChip, storeFor } from './scenario.js';
+import { EVENTS, hhmm, eventChip, status, storeFor } from './scenario.js';
 
 const credit = `
   3D 지형·건물 원자료: © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a>, Overture Maps (ODbL 1.0) ·
@@ -17,19 +17,9 @@ const paths = {
   close: 'M5 5l14 14M19 5 5 19',
   moon: 'M20 15A9 9 0 0 1 9 3a9.3 9.3 0 1 0 11 12Z M17 2v8M13 6h8',
   play: 'M7 4 20 12 7 20Z', pause: 'M8 5v14m8-14v14',
-  panel: 'M3 5h18v14H3zM10 5v14m6-10-3 3 3 3',
-  overview: 'm2 8 10-5 10 5-10 5zM2 12l10 5 10-5M2 16l10 5 10-5',
-  eye: 'M2 12Q12-3 22 12 12 27 2 12ZM15 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0',
-  walk: 'M14 4a1.5 1.5 0 1 1-3 0 1.5 1.5 0 1 1 3 0M6 13l1-4 5-2 3 5 4 1M12 7l-2 7 5 3v5m-5-8-1 4-4 3',
   camera: 'M3 7l15-4 2 8-15 4zM18 12l4 2-1-5M12 14l1 5H5m0-2v4',
   down: 'm6 9 6 6 6-6', right: 'm9 6 6 6-6 6',
   grid: 'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',
-  bell: 'M5 16v-6a7 7 0 0 1 14 0v6l2 2H3zM10 21h4',
-  shop: 'M4 11v10h16V11M2 9l3-6h14l3 6q-2 5-7 1-3 4-6 0-5 4-7-1ZM10 21v-6h4v6',
-  check: 'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M8 12l3 3 5-6',
-  alert: 'M12 3 1.5 21h21ZM12 10v4m0 3v.2',
-  gap: 'M3 3l18 18M3 8v10h12M8 6h8v7m0-2 5-3v9',
-  shield: 'm12 2 8 3v6q0 7-8 11-8-4-8-11V5zM9 12l2 2 4-5',
 };
 export function icon(name) {
   return `<svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="${paths[name]}"/></svg>`;
@@ -37,31 +27,47 @@ export function icon(name) {
 export function timeline(monitor = false) {
   $('header').innerHTML = `
     <a class="brand" title="2D 지도" href="index.html">${icon('moon')}나이트로그</a>
-    <span class="badge">시뮬레이션</span>
-    <nav><a href="3d.html">거리 3D</a><a href="gu.html" title="구청 관제실">관제</a></nav>
-    <div class="actions">${monitor ? `
-      <button id="grid">${icon('grid')}<span>7분할 보기</span></button>
-      <button id="export" aria-label="기록 내보내기">${icon('download')}<span>기록 내보내기</span></button>`
-      : '<a class="back" href="index.html">← 2D 지도</a>'}
-      <details><summary aria-label="출처">${icon('info')}<span>출처</span></summary><div class="panel">${credit}</div></details>
+    <details id="modes">
+      <summary><span></span>${icon('down')}</summary>
+      <nav class="popover">
+        <a href="gu.html">관제</a><a href="3d.html">거리 3D</a><a href="gu.html?mode=grid">7분할</a>
+      </nav>
+    </details>
+    <div class="actions">
+      <details id="clock">
+        <summary class="lens">시각 <time id="t"></time>${icon('down')}</summary>
+        <div class="popover">
+          <button id="play"></button><button id="speed" aria-label="재생 속도">×3</button>
+          <div class="track">
+            <div id="ticks"></div>
+            <input id="slider" type="range" min="0" max="480" step="1" aria-label="밤 시간">
+            <div id="hours"></div>
+          </div>
+        </div>
+      </details>
+      ${monitor ? `<button class="lens" id="export" aria-label="기록 내보내기">${icon('download')}<span>기록 내보내기</span></button>` : ''}
     </div>`;
-  const links = $('header nav').children;
-  links[+monitor].setAttribute('aria-current','page');
-  const other = links[+!monitor];
-  $('footer').innerHTML = `
-    <button id="play"></button><time id="t"></time>
-    <button id="speed" aria-label="재생 속도">×3</button>
-    <div class="track">
-      <div id="ticks"></div>
-      <input id="slider" type="range" min="0" max="480" step="1" aria-label="밤 시간">
-      <div id="hours"></div>
-    </div>`;
+  $('#privacy').innerHTML = `<span class="badge">시뮬레이션</span>
+    판정은 테이블·의자만 · 사람·얼굴 미처리 · 영상은 관제망 밖으로 나가지 않음(시연은 3D 시뮬레이션)`;
+  // 관제에서는 배지가 출처를 겸해 상단 버튼을 두 개로 유지한다.
+  const info = document.createElement('details');
+  info.id = 'credit';
+  info.innerHTML = `<summary class="lens" aria-label="출처">${monitor ? '시뮬레이션' : icon('info')}</summary>
+    <div class="popover">${credit}</div>`;
+  if (monitor) $('.badge').replaceWith(info);
+  else $('.actions').append(info);
+  const links = [...$('#modes nav').children];
+  modeLabel(monitor ? '관제' : '거리 3D');
   $('#ticks').innerHTML = EVENTS.map(e => `<i class="${eventChip(e)[0]}" style="left:${100 * e.t / 480}%"></i>`).join('');
   $('#hours').innerHTML = Array.from({length:9},(_,i) => `<span>${hhmm(i*60)}</span>`).join('');
-  const details = $('details');
-  document.addEventListener('pointerdown', e => { if (!details.contains(e.target)) details.open = false; });
-  document.addEventListener('keydown', e => { if (e.key === 'Escape') details.open = false; });
-
+  document.addEventListener('pointerdown', e => {
+    for (const menu of document.querySelectorAll('details[open]')) {
+      if (!menu.contains(e.target)) menu.open = false;
+    }
+  });
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Escape') for (const menu of document.querySelectorAll('details[open]')) menu.open = false;
+  });
   const initial = monitor ? 224 : 200;
   const start = Number(params.get('t') ?? initial);
   let t = Number.isFinite(start) ? Math.min(480,Math.max(0,start)) : initial;
@@ -76,7 +82,10 @@ export function timeline(monitor = false) {
     slider.value = minute;
     slider.style.setProperty('--played', (minute / 4.8) + '%');
     $('#t').textContent = hhmm(t);
-    other.href = (monitor ? '3d' : 'gu') + '.html?t=' + minute + (playing ? '' : '&pause=1');
+    links.forEach((link,i) => {
+      link.href = (i === 1 ? '3d' : 'gu') + '.html?t=' + minute +
+        (i === 2 ? '&mode=grid' : '') + (playing ? '' : '&pause=1');
+    });
   }
   function syncPlay() {
     $('#play').innerHTML = icon(playing ? 'pause' : 'play');
@@ -112,4 +121,86 @@ export function card(e, [tone, label]) {
 export function ready() {
   $('#loading')?.remove();
   window.__ready = true;
+}
+
+export function modeLabel(label) {
+  $('#modes summary span').textContent = label;
+  for (const link of $('#modes nav').children) {
+    if (link.textContent === label) link.setAttribute('aria-current','page');
+    else link.removeAttribute('aria-current');
+  }
+}
+
+export function tools(options, cameras, stores, select) {
+  const tools = $('#tools');
+  tools.innerHTML = `
+    <div id="lookup">
+      <input id="search" type="search" placeholder="가게·CCTV 검색" aria-label="가게·CCTV 검색" autocomplete="off" aria-controls="results">
+      <div id="results" class="popover" hidden></div>
+    </div>
+    <div class="controls">
+      <div id="layers">${Object.entries(options).map(([key,name]) => `<button data-key="${key}">${name}</button>`).join('')}
+        <button id="list" aria-controls="cameras" aria-expanded="false">CCTV 목록</button>
+      </div>
+      <div id="cameras" hidden></div>
+    </div>`;
+  const list = $('#cameras'), search = $('#search'), results = $('#results');
+  function toggle(on) {
+    list.hidden = !on;
+    $('#list').setAttribute('aria-expanded',on);
+  }
+  function close() {
+    toggle(false);
+    results.hidden = true;
+    tools.classList.remove('open');
+    search.value = '';
+    search.blur();
+  }
+  function choose(s) {
+    close();
+    select(s);
+  }
+  $('#list').onclick = () => toggle(list.hidden);
+  const rows = cameras.map(cam => {
+    const row = document.createElement('div');
+    row.innerHTML = `<i></i>CCTV-${String(cam.id).padStart(2,'0')}`;
+    for (const s of stores.filter(s => s.cam === cam)) {
+      const button = document.createElement('button');
+      button.textContent = s.name;
+      button.onclick = () => choose(s);
+      row.append(button);
+    }
+    row.onclick = e => { if (e.target === row) choose(cam.primary); };
+    list.append(row);
+    return row;
+  });
+  function findStores() {
+    tools.classList.add('open');
+    const query = search.value.toLowerCase().replace(/[\s-]/g,'');
+    results.hidden = !query;
+    if (!query) return;
+    toggle(false);
+    results.replaceChildren();
+    for (const s of stores) {
+      const name = 'CCTV-' + String(s.cam.id).padStart(2,'0') + ' · ' + s.name;
+      if (!('사당로30길전봇대#'+s.cam.id+name).toLowerCase().replace(/[\s-]/g,'').includes(query)) continue;
+      const item = document.createElement('button');
+      item.textContent = name;
+      item.onclick = () => choose(s);
+      results.append(item);
+    }
+    if (!results.childElementCount) results.textContent = '검색 결과가 없습니다';
+  }
+  search.oninput = search.onfocus = search.onclick = findStores;
+  search.onkeydown = e => {
+    if (e.key === 'Enter') results.firstElementChild?.click();
+    if (e.key === 'ArrowDown') results.firstElementChild?.focus();
+  };
+  document.addEventListener('pointerdown', e => { if (!tools.contains(e.target)) close(); });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') close(); });
+  return t => rows.forEach((row,i) => {
+    const [tone,label] = status(cameras[i].primary.id,t);
+    row.className = tone;
+    row.title = label;
+  });
 }

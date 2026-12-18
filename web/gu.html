@@ -14,44 +14,28 @@
 <body class="monitor">
 <header></header>
 <main>
-  <section id="board" aria-label="선택한 CCTV 영상">
+  <section id="board" aria-label="사당로30길 관제">
     <canvas id="c"></canvas>
     <div id="shade"></div>
-    <svg id="overlay" aria-hidden="true"></svg>
-    <span id="marker" class="lens"></span>
+    <svg id="overlay" class="geometry" aria-hidden="true"></svg>
+    <div id="markers"></div>
     <button id="callout" hidden><span></span><small></small></button>
     <div id="offline" hidden>기록 공백</div>
+    <div id="grid" hidden></div>
   </section>
-  <div id="heading">
-    <h1>CCTV-<b id="number"></b><span id="name"></span></h1>
-    <div><span id="status"></span><button id="pan" class="lens" hidden></button></div>
-  </div>
-  <section id="tools" aria-label="가게 검색 및 판정 표시">
-    <div id="lookup">
-      <input id="search" type="search" placeholder="주소·가게 검색" aria-label="주소·가게 검색" autocomplete="off" aria-controls="results">
-      <div id="results" class="panel" hidden></div>
-    </div>
-    <div id="layers" class="panel">
-      <button data-layer="permit">허가선</button><button data-layer="walk">보행 구역</button>
-      <button data-layer="boxes">판정 박스</button><button id="all">전체 보기</button>
-    </div>
-  </section>
-  <nav id="rail" aria-label="CCTV 선택"></nav>
-  <aside id="queue" class="panel">
-    <h2><button id="fold" aria-expanded="true" aria-controls="feed filters">판정 대기열 <span class="count"></span></button></h2>
-    <div id="filters"></div>
-    <div id="feed"></div>
-    <div class="policy">사장님 알림 후 10분 미시정 시 구청 확인</div>
-  </aside>
+  <h1 id="heading">CCTV-<span id="number"></span><small id="name"></small></h1>
+  <section id="tools" aria-label="가게 검색 및 판정 표시"></section>
+  <div id="privacy"></div>
   <section id="cards" aria-label="관제 요약">
     <section id="location" class="panel">
       <h2>위치</h2>
-      <div id="map"><svg aria-label="사당로30길 전봇대 위치 · 북쪽은 오른쪽"></svg><div id="pins"></div></div>
+      <div id="map"><svg aria-label="사당로30길 전봇대 위치 · 북쪽은 왼쪽"></svg><div id="pins"></div></div>
       <div class="fields"><div>주소<b>사당로30길</b></div><div>전봇대<b id="pole"></b></div></div>
     </section>
     <section id="stage" class="panel">
       <h2>판정 단계</h2>
       <div class="steps"><i></i><i></i><i></i><span class="lens"></span></div>
+      <div class="path">감지 → 사장님 알림 → 시정 / 확인 필요</div>
       <div class="fields"><div>판정 시각<b id="since"></b></div><div>시정 기한<b id="due"></b></div></div>
     </section>
     <section id="today" class="panel">
@@ -59,25 +43,27 @@
       <div id="bars"></div>
       <div class="fields"><div>운영 중<b id="open"></b></div><div>허가선 안<b id="rate"></b></div></div>
     </section>
-    <div id="metrics"></div>
+    <button id="metric" class="panel"></button>
     <section id="record" class="panel">
-      <h2>판정 기록</h2>
+      <h2>판정 대기열</h2>
       <div class="radar"><i></i><span class="lens"></span></div>
-      <div class="fields">
-        <div>기록 번호<b id="serial"></b></div><div>미처리 건수<b id="pending"></b></div>
-        <div>판정 대상<b>테이블·의자</b></div><div>사람·얼굴<b>처리 안 함</b></div>
-      </div>
+      <div id="recent"></div>
     </section>
     <section id="isaac" class="panel" hidden>
       <h2>고품질 렌더</h2>
       <button id="files" aria-label="고품질 렌더 크게 보기"><span class="folder"></span></button>
     </section>
   </section>
-  <div id="privacy">판정은 테이블·의자만 · 사람·얼굴 미처리 · 영상은 관제망 밖으로 나가지 않음(시연은 3D 시뮬레이션)</div>
 </main>
-<footer></footer>
-<dialog class="panel" aria-labelledby="dialog-title">
-  <h2 id="dialog-title"></h2><button aria-label="닫기" id="close"></button>
+<dialog class="popover" aria-labelledby="queue-title" id="queue">
+  <h2 id="queue-title">판정 대기열 <span class="count"></span></h2>
+  <button aria-label="닫기" class="close"></button>
+  <div id="filters"></div>
+  <div id="feed"></div>
+  <p>사장님 알림 후 10분 미시정 시 구청 확인</p>
+</dialog>
+<dialog class="popover" id="details" aria-labelledby="dialog-title">
+  <h2 id="dialog-title"></h2><button aria-label="닫기" class="close"></button>
   <div id="content"></div>
 </dialog>
 <div id="loading">사당로30길 CCTV 7대를 불러오는 중…</div>
