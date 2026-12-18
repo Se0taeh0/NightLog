@@ -82,18 +82,103 @@ const Geo = (() => {
   async function load(e,legacy) {
     const {v,mode} = e.cam;
     const [g,det] = await Promise.all(['geo','det'].map(ext => read('media/'+v+'.'+ext+'.json')));
-    const tracked = g?.scale?.method === 'virtual-3d' && det?.frames?.length > 1;
+    const tracked = isTracked({g}) && det?.frames?.length > 1;
     const m = det?.frames?.length && (tracked || Array.isArray(det.registered)) && det.fps > 0 ? det : await legacy(v);
     if (det && m === det && ['usable','good'].includes(g?.quality)) {
       // 기존 화면의 프레임 관측 비율을 유지한다. 화면 가로 위치 대신 ground_poly로 대상을 가린다.
       const items = tracked ? m.frames[0].filter(o=>o.c!=='person') :
         m.registered.filter(o => o.c !== 'person' && o.hits.length >= Math.ceil(m.frames.length/4));
-      return {e,m,g,items,...scenario(g,mode)};
+      const c = {e,m,g,items,...scenario(g,mode)};
+      if (isAlley(c)) initZones(c);
+      return c;
     }
     return {e,m};
   }
   const $ = s => document.querySelector(s);
   const virtual = c => c.g.scale?.method === 'virtual-3d';
+  const isTracked = c => ['virtual-3d','alley-pole-cctv'].includes(c.g?.scale?.method);
+  const isAlley = c => Array.isArray(c.g?.zones) && c.g.zones.length > 1;
+  const focused = c => isAlley(c) ? c.zones.find(z=>z.id===c.focusStore) : c;
+  const owner = () => document.body.dataset?.role === 'owner';
+  function initZones(c) {
+    c.zones = c.g.zones.map(z=>({
+      ...z, ...scenario({zone:z},c.e.cam.mode), edited:false, results:[], idOrder:new Map()
+    }));
+  }
+  function assign(c,item) {
+    const p = point(item.foot) ? item.foot : [(item.b[0]+item.b[2])/2,item.b[3]];
+    const q = project(c.g.H_img2ground,p);
+    if (!point(q) || !measure(p,c.g.ground_poly).inside) return null;
+    return c.zones.find(({assign_bounds_m:[l,b,r,t]})=>q[0]>=l && q[0]<=r && q[1]>=b && q[1]<=t);
+  }
+  function judgeAlley(c) {
+    for (const z of c.zones) z.items=[];
+    c.excluded=[];
+    for (const item of c.items) {
+      const z=assign(c,item);
+      if (!z) { c.excluded.push({item,v:'excluded'}); continue; }
+      z.items.push(item);
+    }
+    for (const z of c.zones) {
+      // 같은 추적 ID의 번호는 유지하고 컷이 바뀌어 사라진 번호는 재사용한다.
+      const ids=new Set(z.items.map(o=>o.id));
+      const used=new Set();
+      for (const [id,num] of z.idOrder) {
+        if (!ids.has(id) || num>ids.size) z.idOrder.delete(id);
+        else used.add(num);
+      }
+      let next=1;
+      for (const id of ids) if (!z.idOrder.has(id)) {
+        while (used.has(next)) next++;
+        z.idOrder.set(id,next++);
+      }
+      z.items.sort((a,b)=>z.idOrder.get(a.id)-z.idOrder.get(b.id));
+      const results=judge({...z,g:c.g,e:c.e});
+      z.results=results.map((o,i)=>({...o,item:z.items[i],store:z.id}));
+      z.status=['block','out','late','unknown','ok'].find(v=>results.some(o=>o.v===v)) || 'excluded';
+    }
+    c.results=focused(c)?.results ?? c.zones.flatMap(z=>z.results.map(o=>({...o,label:'['+z.short+'] '+o.label})));
+  }
+  function selectStore(c,id) {
+    if (active!==c || held || (owner() && id!=='B')) return;
+    c.focusStore=id;
+    update(c);
+    paint(c,$('#bev'));
+    paint(c,$('#ov'),c.frame);
+  }
+  function mountTabs(c) {
+    const tabs=$('#geoTabs');
+    tabs.replaceChildren();
+    tabs.hidden=!isAlley(c);
+    if (tabs.hidden) return;
+    if (!c.zones) initZones(c);
+    const has=id=>c.zones.some(z=>z.id===id);
+    c.focusStore=owner()?'B':has(c.e.s)?c.e.s:has(c.g.default_store)?c.g.default_store:'ALL';
+    const ordered=['B','D','F','G'].map(id=>c.zones.find(z=>z.id===id)).filter(Boolean);
+    const choices=owner()?ordered.filter(z=>z.id==='B'):
+      [{id:'ALL',short:'골목 전체 ('+c.zones.length+'곳)'},...ordered];
+    c.tabs=choices.map(z=>{
+      const button=document.createElement('button');
+      button.type='button';
+      button.setAttribute('role','tab');
+      const dot=document.createElement('span');
+      dot.className='gdot';
+      if (z.id!=='ALL') button.append(dot);
+      button.append(z.short);
+      button.onclick=()=>selectStore(c,z.id);
+      tabs.append(button);
+      return {z,button,dot};
+    });
+  }
+  function updateTabs(c) {
+    const states={ok:'정상',out:'이탈',block:'침범',late:'마감 후 잔류',unknown:'경계',excluded:'판정 대상 없음'};
+    for (const {z,button,dot} of c.tabs) {
+      button.setAttribute('aria-selected',String(c.focusStore===z.id));
+      if (z.id==='ALL') continue;
+      dot.style.backgroundColor=colors[z.status];
+      button.setAttribute('aria-label',z.short+' '+states[z.status]);
+    }
+  }
   const colors = {ok:'#3ddc84',out:'#ff6468',late:'#ff6468',block:'#ffb648',unknown:'#c4d0e3',excluded:'#929eb0'};
   let active, held;
   function layout(c,canvas) {
@@ -134,46 +219,106 @@ const Geo = (() => {
       ctx.fillStyle = color; ctx.fill();
       ctx.strokeStyle = '#07101d'; ctx.lineWidth = 1.5; ctx.stroke();
     }
-    const [l,b,r,t] = c.extent;
-    ctx.save();
-    if (!scale) {
-      ctx.beginPath();
-      c.g.ground_poly.forEach(([x,y],i) => i ? ctx.lineTo(x*w,y*h) : ctx.moveTo(x*w,y*h));
-      ctx.clip();
-    }
-    const grid = '#c7dafa35';
-    for (let x=Math.ceil(l*2)/2;x<=r;x+=.5) path([[x,b],[x,t]],grid,1);
-    for (let y=Math.ceil(b*2)/2;y<=t;y+=.5) path([[l,y],[r,y]],grid,1);
-    ctx.restore();
-    if (scale) {
-      const step = Math.max(1,Math.ceil(38/scale));
-      ctx.fillStyle = '#a4b4cb';
-      for (let x=Math.ceil(l/step)*step;x<=r;x+=step) ctx.fillText(x+'m',to([x,b])[0],to([x,b])[1]+14);
-    } else {
-      ctx.strokeStyle = '#ffffff55';
-      for (const o of c.m.frames[frame] || []) if (o.c !== 'person') {
-        const [x,y,a,f] = o.b;
-        ctx.strokeRect(x*w,y*h,(a-x)*w,(f-y)*h);
+    const handles=[];
+    function alleyLayers() {
+      const road=c.g.corridor_m;
+      const {left_line_x:a,right_line_x:b,y_min:y0,y_max:y1}=road;
+      const all=c.focusStore==='ALL';
+      if (scale) {
+        path([[a,y0],[b,y0],[b,y1],[a,y1]],'#273448',1,'#202d41');
+        for (const x of [road.left_wall_x,road.right_wall_x]) path([[x,y0],[x,y1]],'#62758a',5);
+        // 허가 구역의 외곽선과 노란 실선이 같은 자리에 놓여도 두 색을 구분한다.
+        for (const x of [a,b]) path([[x,y0],[x,y1]],'#f4c85e',5);
+        ctx.font='bold 11px sans-serif';
+        ctx.fillStyle='#ffde91';
+        ctx.fillText('중앙 보행로',w/2,12);
       }
+      for (const z of c.zones) {
+        const focus=z.id===c.focusStore, muted=!focus && !all;
+        if (owner() && muted) continue;
+        const alert=all && ['out','late','block'].includes(z.status);
+        const stroke=scale && alert?colors[z.status]:colors.ok;
+        ctx.save();
+        ctx.globalAlpha=muted ? .3 : 1;
+        path(z.zone,stroke,focus?3:2,stroke+(muted?'10':'26'));
+        if (focus) {
+          ctx.setLineDash([7,5]);
+          path(z.walk,colors.out,2);
+          ctx.setLineDash([]);
+          for (const p of z.zone.map(to).filter(point)) {
+            handles.push(p);
+            circle(p,colors.ok,scale?5:7);
+          }
+        }
+        ctx.restore();
+        const left=z.store_side==='left';
+        const wall=left?road.left_wall_x:road.right_wall_x;
+        const [,low,,high]=z.assign_bounds_m;
+        const anchor=to([wall,(low+high)/2]);
+        if (!anchor) continue;
+        const width=scale?62:72;
+        const x=Math.max(width/2+2,Math.min(w-width/2-2,anchor[0]+(left?-1:1)*(width/2+6)));
+        const y=Math.max(14,Math.min(h-14,anchor[1]));
+        ctx.save();
+        ctx.globalAlpha=muted ? .65 : 1;
+        ctx.fillStyle=focus?'#174337':'#0c1728da';
+        ctx.beginPath();ctx.roundRect(x-width/2,y-10,width,20,9);ctx.fill();
+        if (scale) circle([x-width/2+7,y],colors[z.status],4);
+        ctx.fillStyle='#eff7ff';
+        ctx.fillText(z.short,x+(scale?5:0),y+4,width-(scale?17:8));
+        ctx.restore();
+      }
+      ctx.font='bold 12px sans-serif';
     }
-    path(c.zone,colors.ok,3,'#3ddc8426');
-    if (scale && virtual(c)) {
-      path([[-2.8,0],[2.8,0]],'#acc4d9cc',6);
-      const [x,y] = to([0,0]);
-      ctx.fillStyle = '#bfcee1';
-      ctx.fillText('가게 전면',x,y-8);
+    function singleLayers() {
+      const [l,b,r,t] = c.extent;
+      ctx.save();
+      if (!scale) {
+        ctx.beginPath();
+        c.g.ground_poly.forEach(([x,y],i) => i ? ctx.lineTo(x*w,y*h) : ctx.moveTo(x*w,y*h));
+        ctx.clip();
+      }
+      const grid = '#c7dafa35';
+      for (let x=Math.ceil(l*2)/2;x<=r;x+=.5) path([[x,b],[x,t]],grid,1);
+      for (let y=Math.ceil(b*2)/2;y<=t;y+=.5) path([[l,y],[r,y]],grid,1);
+      ctx.restore();
+      if (scale) {
+        const step = Math.max(1,Math.ceil(38/scale));
+        ctx.fillStyle = '#a4b4cb';
+        for (let x=Math.ceil(l/step)*step;x<=r;x+=step) ctx.fillText(x+'m',to([x,b])[0],to([x,b])[1]+14);
+      } else {
+        ctx.strokeStyle = '#ffffff55';
+        for (const o of c.m.frames[frame] || []) if (o.c !== 'person') {
+          const [x,y,a,f] = o.b;
+          ctx.strokeRect(x*w,y*h,(a-x)*w,(f-y)*h);
+        }
+      }
+      path(c.zone,colors.ok,3,'#3ddc8426');
+      if (scale && virtual(c)) {
+        path([[-2.8,0],[2.8,0]],'#acc4d9cc',6);
+        const [x,y] = to([0,0]);
+        ctx.fillStyle = '#bfcee1';
+        ctx.fillText('가게 전면',x,y-8);
+      }
+      ctx.setLineDash([9,6]);
+      if (scale || !c.walkOutside) path(c.walk,colors.out,3);
+      ctx.setLineDash([]);
+      c.zone.map(to).filter(point).forEach(p => circle(p,colors.ok,7));
     }
-    ctx.setLineDash([9,6]);
-    if (scale || !c.walkOutside) path(c.walk,colors.out,3);
-    ctx.setLineDash([]);
-    c.zone.map(to).filter(point).forEach(p => circle(p,colors.ok,7));
+    if (isAlley(c)) alleyLayers();
+    else singleLayers();
     const labels = [];
-    c.results.forEach(({p,q,v},i) => {
+    const badges = [];
+    c.results.forEach(({p,q,v,item,num},i) => {
       const color = colors[v];
       if (scale && !q) return;
       const [x,y] = scale ? to(q) : [p[0]*w,p[1]*h];
+      if (isAlley(c) && c.focusStore==='ALL' && v==='ok') {
+        circle([x,y],color,4);
+        return;
+      }
       if (!scale) {
-        const [a,b,r,t] = c.items[i].b;
+        const [a,b,r,t] = (item || c.items[i]).b;
         ctx.strokeStyle = color; ctx.lineWidth = q ? 2 : 1;
         ctx.strokeRect(a*w,b*h,(r-a)*w,(t-b)*h);
       }
@@ -184,48 +329,69 @@ const Geo = (() => {
         const angle = k*Math.PI/4, radius = Math.ceil(k/8)*21;
         const a = x+Math.sin(angle)*radius, b = y-Math.cos(angle)*radius;
         if (a<10 || b<10 || a>w-10 || b>h-10) continue;
+        if (handles.some(([u,v])=>Math.hypot(a-u,b-v)<(scale?14:16))) continue;
         if (labels.every(([u,v])=>Math.hypot(a-u,b-v)>19)) { target=[a,b]; break; }
       }
       labels.push(target);
+      badges.push({v,num});
       if (target[0]!==x || target[1]!==y) {
         ctx.beginPath(); ctx.moveTo(x,y); ctx.lineTo(...target);
         ctx.strokeStyle=color; ctx.lineWidth=1.5; ctx.stroke();
         circle([x,y],color,3);
       }
     });
-    c.results.filter(o=>o.q).forEach(({v,num},i) => {
+    badges.forEach(({v,num},i) => {
       const pos = labels[i];
       circle(pos,colors[v],9);
       ctx.fillStyle = '#06101e'; ctx.fillText(String(num),pos[0],pos[1]+4);
     });
   }
   function update(c) {
-    c.results = judge(c);
-    const ends = c.walk.map(p => project(c.g.H_ground2img,p));
-    c.walkOutside = !ends.every(point) || [0,1].some(i => ends.every(p=>p[i]<0) || ends.every(p=>p[i]>1));
+    const alley=isAlley(c), z=focused(c);
+    if (alley) {
+      judgeAlley(c);
+      updateTabs(c);
+    } else c.results = judge(c);
+    const ends = (z?.walk || []).map(p => project(c.g.H_ground2img,p));
+    c.walkOutside = !!z && (!ends.every(point) || [0,1].some(i => ends.every(p=>p[i]<0) || ends.every(p=>p[i]>1)));
     $('#walkOutside').textContent = c.walkOutside ? '보행 확보선은 화면 밖(평면도 참고)' : '';
     const reference = c.g.video === 'streetside' ? '성인 키' : '출입구 높이';
-    $('#geoBasis').textContent = virtual(c) ?
+    $('#geoBasis').textContent = alley ?
+      '전봇대 고정 CCTV 골목 시뮬레이션 (합성 이미지 · 양측 노란 경계선 호모그래피) · 기물 인식: YOLOv8l-worldv2 실추론 · 인물 프라이버시 제외' : virtual(c) ?
       '가상 3D 골목 전봇대 카메라 실측 변환(오차 < 0.01cm) · 구역 폭 1.5m와 보행선 2.32m는 시연용 가정 · 기물 인식: YOLOv8l-worldv2 실추론' :
       '길이는 '+reference+' 가정으로 맞춘 추정값 · 구역 폭 '+c.g.zone.assumed_depth_m+
       'm와 보행 폭 '+c.g.zone.assumed_walk_clear_m+'m는 시연용 가정 · 가게 전면 두 점은 설치 때 한 번 지정';
     const [l,b,r,t] = c.g.bev_extent_m;
-    const all = [...c.zone,...c.walk];
-    if (!virtual(c)) all.push(...c.results.map(o=>o.q).filter(point));
+    const all = alley ? c.zones.flatMap(s=>[...s.zone,...s.walk]) : [...c.zone,...c.walk];
+    if (!isTracked(c)) all.push(...c.results.map(o=>o.q).filter(point));
     const xs = all.map(p=>p[0]), ys = all.map(p=>p[1]);
     if (!held) c.extent = [Math.min(l,...xs),Math.min(b,...ys),Math.max(r,...xs),Math.max(t,...ys)];
-    const count = v => c.results.filter(o => o.v === v).length;
+    function summary(results) {
+      const count = v => results.filter(o=>o.v===v).length;
+      const bad = count('out')+count('block')+count('late');
+      return [
+        count('out') && '허가선 밖 '+count('out')+'개',
+        count('late') && '마감 후 '+count('late')+'개 남음',
+        count('block') && '보행로 침범 '+count('block')+'개',
+        !bad && count('ok') && '구역 안 '+count('ok')+'개'+(count('unknown')?'':' · 정상'),
+        count('unknown') && '경계 근처 '+count('unknown')+'개'+(bad?'(판정 불가)':'')
+      ].filter(Boolean).join(' · ') || '판정 대상 없음';
+    }
     const bad = c.results.filter(o => ['out','block','late'].includes(o.v));
     const verdict = $('#verdict');
-    verdict.className = 'verdict' + (bad.length ? ' bad' : count('unknown') || !count('ok') ? ' neutral' : '');
-    verdict.textContent = [
-      count('out') && '허가선 밖 '+count('out')+'개',
-      count('late') && '마감 후 '+count('late')+'개 남음',
-      count('block') && '보행로 침범 '+count('block')+'개',
-      !bad.length && count('ok') && '구역 안 '+count('ok')+'개'+(count('unknown')?'':' · 정상'),
-      count('unknown') && '경계 근처 '+count('unknown')+'개'+(bad.length?'(판정 불가)':'')
-    ].filter(Boolean).join(' · ') || '판정 대상 없음';
-    const listed = c.results.filter(o=>o.q);
+    const neutral=c.results.some(o=>o.v==='unknown') || !c.results.some(o=>o.v==='ok');
+    verdict.className = 'verdict' + (bad.length ? ' bad' : neutral ? ' neutral' : '');
+    const heading=alley && z?'['+z.short+'] ':'';
+    let listed = c.results.filter(o=>o.q);
+    if (!z) {
+      const issues=c.zones.filter(s=>s.status!=='ok');
+      const normal=c.zones.length-issues.length;
+      const lines=issues.map(s=>s.short+' '+summary(s.results));
+      if (normal) lines.push(issues.length?'나머지 '+normal+'곳 정상':normal+'곳 모두 정상');
+      verdict.textContent=lines.join(' · ');
+      listed=listed.filter(o=>o.v!=='ok');
+      if (!listed.length) listed=c.zones.map(s=>({v:s.status,label:'['+s.short+'] '+summary(s.results)}));
+    } else verdict.textContent=heading+summary(c.results);
     const excluded = c.results.find(o=>!o.q);
     if (excluded) listed.push(excluded);
     $('#items').replaceChildren(...listed.map(o => {
@@ -233,20 +399,26 @@ const Geo = (() => {
       li.style.color = colors[o.v]; li.textContent = o.label;
       return li;
     }));
-    $('#phoneMsg').textContent = bad.length ? '🔔 나이트로그\n'+bad.map(o => o.label).join('\n')+'\n기물을 안으로 옮겨 주세요.' : verdict.textContent;
+    $('#phoneMsg').textContent = bad.length ? '🔔 나이트로그'+(heading?' '+heading.trim():'')+'\n'+bad.map(o => o.label).join('\n')+'\n기물을 안으로 옮겨 주세요.' : verdict.textContent;
     const u = c.g.scale?.uncertainty_pct;
-    const pixels = listed.filter(o=>o.q).map(o=>pixelCm(c.g,o.p,o.q,1)).sort((a,b)=>a-b);
+    const pixels = c.results.filter(o=>o.q).map(o=>pixelCm(c.g,o.p,o.q,1)).sort((a,b)=>a-b);
     const mid = Math.floor(pixels.length/2);
     const median = pixels.length%2 ? pixels[mid] : (pixels[mid-1]+pixels[mid])/2;
     $('#geoPrecision').textContent = Number.isFinite(median) ? '이 영상에서는 화면 1픽셀이 바닥 약 '+Math.round(median)+'cm' : '판정 대상이 없어 픽셀당 거리 미산정';
-    const prefix = c.edited ? '꼭짓점 직접 조정 · 기준 깊이 ' :
-      c.edge != null ? '이 가게는 보도가 좁아 협약 깊이 ' : '이 가게 협약 깊이 ';
-    $('#geoNote').textContent = prefix+Number(c.depth.toFixed(2))+'m'+
-      (c.edge != null ? ', 그 밖은 바로 보행로' : '')+' (시연 설정)'+
-      (virtual(c)?' · 가상 3D 실측 축척':Number.isFinite(u)?' · 축척 약 ±'+u+'%':'');
-    $('#geoClearLabel').hidden = c.edge != null;
-    if (document.activeElement !== $('#geoDepth')) $('#geoDepth').value = c.edited ? '' : Number(c.depth.toFixed(2));
-    if (document.activeElement !== $('#geoClear')) $('#geoClear').value = Number(c.clear.toFixed(2));
+    $('#geoHelp').textContent=!z?'개별 가게 탭을 누르면 허가 깊이·꼭짓점을 조정할 수 있어요':
+      alley?'초록 꼭짓점을 끌어 구역을 조정하세요.':'초록 꼭짓점을 끌어 보세요. 한 칸은 0.5m입니다.';
+    $('#geoEdit').hidden=!z;
+    const uncertainty=Number.isFinite(u)?' · 축척 약 ±'+u+'%':'';
+    if (z) {
+      const prefix = z.edited ? '꼭짓점 직접 조정 · 기준 깊이 ' :
+        z.edge != null ? '이 가게는 보도가 좁아 협약 깊이 ' : '이 가게 협약 깊이 ';
+      $('#geoNote').textContent = heading+prefix+Number(z.depth.toFixed(2))+'m'+
+        (z.edge != null ? ', 그 밖은 바로 보행로' : alley?' · 보행 폭 '+Number(z.clear.toFixed(2))+'m':'')+' (시연 설정)'+
+        (virtual(c)?' · 가상 3D 실측 축척':uncertainty);
+      $('#geoClearLabel').hidden = z.edge != null;
+      if (document.activeElement !== $('#geoDepth')) $('#geoDepth').value = z.edited ? '' : Number(z.depth.toFixed(2));
+      if (document.activeElement !== $('#geoClear')) $('#geoClear').value = Number(z.clear.toFixed(2));
+    } else $('#geoNote').textContent='골목 전체'+uncertainty;
     c.dirty = true;
   }
   function setFrame(c,frame) {
@@ -267,7 +439,7 @@ const Geo = (() => {
   }
   function draw(c,video,canvas) {
     const frame = Math.min(c.m.frames.length-1,Math.floor(video.currentTime*c.m.fps));
-    if (virtual(c) && c.frame !== frame) setFrame(c,frame);
+    if (isTracked(c) && c.frame !== frame) setFrame(c,frame);
     const size = [canvas.clientWidth,canvas.clientHeight,devicePixelRatio,$('#bev').clientWidth].join('/');
     if (c.dirty || size !== c.size) paint(c,$('#bev'));
     if (c.dirty || size !== c.size || c.frame !== frame) paint(c,canvas,frame);
@@ -278,23 +450,38 @@ const Geo = (() => {
       const r = canvas.getBoundingClientRect();
       return [ev.clientX-r.left,ev.clientY-r.top];
     };
+    let tap;
     canvas.addEventListener('pointerdown',ev => {
+      tap=null;
       if (!active) return;
       ev.stopImmediatePropagation();
-      const p = pos(ev), {to} = layout(active,canvas);
-      const distances = active.zone.map(to).map(q => q ? distance(p,q,q) : Infinity);
+      const p = pos(ev), {to,from} = layout(active,canvas);
+      const z=focused(active);
+      const distances = (z?.zone || []).map(to).map(q => q ? distance(p,q,q) : Infinity);
       const best = Math.min(...distances);
-      if (best > 22) return;
-      held = {id:ev.pointerId,index:distances.indexOf(best)};
+      if (best > (isAlley(active)?14:22)) {
+        if (isAlley(active) && !owner()) {
+          const q=from(p);
+          const store=q && active.zones.find(s=>measure(q,s.zone).inside);
+          if (store && store!==z) tap={c:active,p,id:ev.pointerId,store};
+        }
+        return;
+      }
+      held = {id:ev.pointerId,index:distances.indexOf(best),z};
       canvas.setPointerCapture(ev.pointerId);
       ev.preventDefault();
     },true);
+    canvas.addEventListener('pointerup',ev=>{
+      if (tap && tap.id===ev.pointerId && distance(pos(ev),tap.p,tap.p)<6) selectStore(tap.c,tap.store.id);
+      tap=null;
+    });
     canvas.addEventListener('pointermove',ev => {
       if (!active || ev.pointerId !== held?.id) return;
       const q = layout(active,canvas).from(pos(ev));
       const [l,b,r,t] = active.extent;
       if (!point(q) || q[0]<l || q[0]>r || q[1]<b || q[1]>t) return;
-      const zone = active.zone.slice();
+      const z=held.z;
+      const zone = z.zone.slice();
       zone[held.index] = q;
       // 꼭짓점이 반대편 변을 넘어 뒤집히는 것을 막는다.
       const turns = zone.map(([x,y],i) => {
@@ -302,15 +489,16 @@ const Geo = (() => {
         return (a-x)*(g-y)-(b-y)*(f-x);
       });
       if (turns.some(v => v*turns[0]<=0)) return;
-      active.zone = zone;
-      if (active.edge != null) active.walk = [zone[active.edge],zone[(active.edge+1)%zone.length]];
-      active.edited = true;
+      z.zone = zone;
+      if (z.edge != null) z.walk = [zone[z.edge],zone[(z.edge+1)%zone.length]];
+      z.edited = true;
       update(active);
     });
     canvas.addEventListener('lostpointercapture',()=> { held = null; });
   }
   function mount(c) {
     if (!$('#geoPanel')) {
+      $('.stage').insertAdjacentHTML('afterbegin','<div id="geoTabs" role="tablist" aria-label="골목 점포 선택" hidden></div>');
       $('.stage').insertAdjacentHTML('beforeend',`
         <div id="geoPlayback" hidden>
           <button type="button" id="geoPlay">재생</button>
@@ -319,16 +507,18 @@ const Geo = (() => {
         </div>
         <section id="geoPanel">
           <canvas id="bev" aria-label="가게 앞 평면도"></canvas>
-          <div><b>가게 앞 · 위에서 본 모습</b>
+          <div><b id="geoTitle">가게 앞 · 위에서 본 모습</b>
             <p><span>초록 실선</span> 허가 구역 · <em>빨간 점선</em> 보행 확보선</p>
-            초록 꼭짓점을 끌어 보세요. 한 칸은 0.5m입니다.
+            <div id="geoHelp"></div>
             <div id="geoPrecision"></div>
             <div>거리의 ± 값은 원본 영상 2픽셀의 바닥 이동량입니다.</div>
             <div id="walkOutside"></div>
             <p id="geoNote"></p>
+            <div id="geoEdit">
             <label>허가 깊이 <input id="geoDepth" type="number" min="0.1" max="10" step="any">m</label>
             <label id="geoClearLabel">보행 폭 <input id="geoClear" type="number" min="0.1" max="10" step="any">m</label>
             <button type="button" id="geoReset">처음 구역으로</button>
+            </div>
           </div>
           <div id="geoBasis"></div>
         </section>`);
@@ -337,13 +527,13 @@ const Geo = (() => {
       const showPlay = () => { $('#geoPlay').textContent = video.paused ? '재생' : '일시정지'; };
       video.addEventListener('play',showPlay);
       video.addEventListener('pause',showPlay);
-      video.addEventListener('seeked',() => { if (active && virtual(active)) draw(active,video,$('#ov')); });
+      video.addEventListener('seeked',() => { if (active && isTracked(active)) draw(active,video,$('#ov')); });
       $('#geoPlay').onclick = () => {
         if (video.paused) video.play().catch(showPlay);
         else video.pause();
       };
       $('#geoSeek').oninput = () => {
-        if (!active || !virtual(active)) return;
+        if (!active || !isTracked(active)) return;
         const target = Number($('#geoSeek').value);
         video.pause();
         video.currentTime = target/active.m.fps;
@@ -356,27 +546,35 @@ const Geo = (() => {
         if (!active) $('#ov').width = 0;
       });
       for (const field of [$('#geoDepth'),$('#geoClear')]) field.onchange = () => {
+        const z=active && focused(active);
+        if (!z) return;
+        const source=isAlley(active)?{zone:z}:active.g;
         const value = field.valueAsNumber;
         if (Number.isFinite(value) && field.validity.valid) {
           if (field.id === 'geoDepth') {
-            Object.assign(active,scenario(active.g,active.e.cam.mode,value,active.clear),{edited:false});
+            Object.assign(z,scenario(source,active.e.cam.mode,value,z.clear),{edited:false});
           } else {
-            const {walk,clear} = scenario(active.g,active.e.cam.mode,active.depth,value);
-            Object.assign(active,{walk,clear});
+            const {walk,clear} = scenario(source,active.e.cam.mode,z.depth,value);
+            Object.assign(z,{walk,clear});
           }
         }
         update(active);
       };
       $('#geoReset').onclick = () => {
-        Object.assign(active,scenario(active.g,active.e.cam.mode),{edited:false});
+        const z=active && focused(active);
+        if (!z) return;
+        Object.assign(z,scenario(isAlley(active)?{zone:z}:active.g,active.e.cam.mode),{edited:false});
         update(active);
       };
     }
     held = null;
     active = c.g ? c : null;
     $('#cam').classList.toggle('metric',!!active);
-    $('#geoPlayback').hidden = !active || !virtual(c);
-    if (active && virtual(c)) {
+    $('#cam').classList.toggle('alley',isAlley(c));
+    $('#geoTitle').textContent=isAlley(c)?'골목 · 위에서 본 모습':'가게 앞 · 위에서 본 모습';
+    mountTabs(c);
+    $('#geoPlayback').hidden = !active || !isTracked(c);
+    if (active && isTracked(c)) {
       $('#geoSeek').max = c.m.frames.length-1;
       $('#geoPlay').textContent = $('#vid').paused ? '재생' : '일시정지';
       c.frame = 0;

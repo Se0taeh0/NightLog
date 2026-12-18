@@ -12,15 +12,19 @@ const STORES = 'A호프 B포차 C치킨 D호프 E포차 F이자카야 G포차 H�
 });
 const S = Object.fromEntries(STORES.map(s => [s.id, s]));
 
-// ---------- 카메라 장면: 줄은 영상의 의자 위치에서 자동으로 잡는다 ----------
+// ---------- 카메라 장면: 골목 점포별 허가 구역은 geo.json에서 읽는다 ----------
 // mode: ok(모두 안쪽) / tight(협약 면적대로 그어 일부가 넘음) / walk(보행 확보선이 의자 위) / zero(마감 후)
+const ALLEY_CREDIT = '전봇대 고정 CCTV 시뮬레이션 · 사당 먹자골목 (합성 이미지 · YOLOv8l-worldv2 실인식)';
 const simCredit = store => `가상 3D 골목 · ${store} (Blender 4.3 · YOLOv8 실시간 추적)`;
 const CREDIT = { pocha1: 'Pexels 40806778 (Pexels License)', pocha2: 'Pexels 40806777 (Pexels License)', izakaya: 'Pexels 30422969 · 일본 (Pexels License)', haeundae: 'YouTube 준준이 「해운대 노포횟집 타임랩스」 youtu.be/qsF85SNN0aM · 부산 (출처 표기 인용)',
   sim_pocha_out: simCredit('사당 실내포차'), sim_pocha_fix: simCredit('사당 실내포차'),
   sim_hof_block: simCredit('을지로 노가리 황금생맥'), sim_hof_fix: simCredit('을지로 노가리 황금생맥'),
   sim_iza_out: simCredit('을지로3가 저녁꼬치'), sim_iza_fix: simCredit('을지로3가 저녁꼬치'),
   sim_tent_out: simCredit('전통 천막 한밤포차'), sim_tent_fix: simCredit('전통 천막 한밤포차'),
-  sim_late: '가상 3D 골목 · 을지 포장마차 마감 후 (Blender 4.3 · YOLOv8 실인식)' };
+  sim_late: '가상 3D 골목 · 을지 포장마차 마감 후 (Blender 4.3 · YOLOv8 실인식)',
+  alley_pocha_out: ALLEY_CREDIT, alley_pocha_fix: ALLEY_CREDIT, alley_hof_block: ALLEY_CREDIT,
+  alley_hof_fix: ALLEY_CREDIT, alley_iza_out: ALLEY_CREDIT, alley_iza_fix: ALLEY_CREDIT,
+  alley_tent_out: ALLEY_CREDIT, alley_tent_fix: ALLEY_CREDIT, alley_late: ALLEY_CREDIT };
 const XR = { pocha1: [0.45, 0.9], pocha2: [0.4, 0.95] };
 const stableItems = (m, v) => { const xr = XR[v] || [0, 1]; return m.registered.filter(r => r.c !== 'person' && r.hits.length >= Math.max(3, m.frames.length * 0.25) && (r.b[0] + r.b[2]) / 2 >= xr[0] && (r.b[0] + r.b[2]) / 2 <= xr[1]); };
 function sceneLines(m, mode, v) {
@@ -37,23 +41,23 @@ function sceneLines(m, mode, v) {
 // ---------- 금요일 밤 시나리오 (분: 18:00 기준) ----------
 const EVENTS = [
   { t: 30,  s: '*', k: 'fix',    m: '8곳 야장 시작 · 설치 기준 화면 확인' },
-  { t: 223, s: 'B', k: 'out',    m: '의자가 허가선 밖 · 알림 기준 시간 넘김', cam: { v: 'sim_pocha_out', mode: 'ok' } },
-  { t: 227, s: 'B', k: 'fix',    m: '자진 시정 — 4분 만에 안으로', cam: { v: 'sim_pocha_fix', mode: 'ok' } },
-  { t: 270, s: 'D', k: 'block',  m: '보도 2m 보행 확보 구역에 의자 · 통행 방해', cam: { v: 'sim_hof_block', mode: 'ok' } },
-  { t: 281, s: 'D', k: 'fix',    m: '보행로 다시 확보 (11분)', cam: { v: 'sim_hof_fix', mode: 'ok' } },
+  { t: 223, s: 'B', k: 'out',    m: '의자가 허가선 밖 · 알림 기준 시간 넘김', cam: { v: 'alley_pocha_out', mode: 'ok' } },
+  { t: 227, s: 'B', k: 'fix',    m: '자진 시정 — 4분 만에 안으로', cam: { v: 'alley_pocha_fix', mode: 'ok' } },
+  { t: 270, s: 'D', k: 'block',  m: '보도 2m 보행 확보 구역에 의자 · 통행 방해', cam: { v: 'alley_hof_block', mode: 'ok' } },
+  { t: 281, s: 'D', k: 'fix',    m: '보행로 다시 확보 (11분)', cam: { v: 'alley_hof_fix', mode: 'ok' } },
   { t: 310, s: 'F', k: 'gap',    m: '카메라 가림 → 기록 공백 시작' },
   { t: 314, s: 'F', k: 'fix',    m: '기록 재개 · 공백 4분은 리포트에 그대로 표시' },
-  { t: 322, s: 'F', k: 'out',    m: '테이블·의자 일부가 허가선 밖 (손님 몰림)', cam: { v: 'sim_iza_out', mode: 'ok' } },
-  { t: 329, s: 'F', k: 'fix',    m: '자진 시정 — 7분 만에 안으로', cam: { v: 'sim_iza_fix', mode: 'ok' } },
+  { t: 322, s: 'F', k: 'out',    m: '테이블·의자 일부가 허가선 밖 (손님 몰림)', cam: { v: 'alley_iza_out', mode: 'ok' } },
+  { t: 329, s: 'F', k: 'fix',    m: '자진 시정 — 7분 만에 안으로', cam: { v: 'alley_iza_fix', mode: 'ok' } },
   { t: 350, s: '*', k: 'warn',   m: '마감 10분 전 알림 → 8곳 사장님 폰' },
   { t: 368, s: 'B', k: 'closed', m: '철수 완료 00:08 · 구역 안 기물 0' },
   { t: 372, s: 'A', k: 'closed', m: '철수 완료 00:12' },
   { t: 376, s: 'C', k: 'closed', m: '철수 완료 00:16' },
-  { t: 380, s: 'E', k: 'out',    m: '마감 후 20분 · 테이블이 아직 밖에 (철수 지연)', cam: { v: 'sim_late', mode: 'zero', closed: true } },
+  { t: 380, s: 'E', k: 'out',    m: '마감 후 20분 · 테이블이 아직 밖에 (철수 지연)', cam: { v: 'alley_late', mode: 'zero', closed: true } },
   { t: 384, s: 'D', k: 'closed', m: '철수 완료 00:24' },
   { t: 390, s: 'H', k: 'closed', m: '철수 완료 00:30' },
   { t: 396, s: 'E', k: 'closed', m: '철수 완료 00:36 (지연 36분 기록)' },
-  { t: 412, s: 'G', k: 'out',    m: '구역 이탈 15분째 미시정 → 상인회 자체 조치 1단계(협의체가 사장님께 연락)', cam: { v: 'sim_tent_out', mode: 'ok' } },
+  { t: 412, s: 'G', k: 'out',    m: '구역 이탈 15분째 미시정 → 상인회 자체 조치 1단계(협의체가 사장님께 연락)', cam: { v: 'alley_tent_out', mode: 'ok' } },
   { t: 431, s: 'G', k: 'closed', m: '철수 완료 01:11' },
   { t: 445, s: 'F', k: 'closed', m: '철수 완료 01:25' },
 ];
@@ -179,8 +183,10 @@ $('#introScene').onclick = async () => {
 };
 
 let role = 'gu';
+document.body.dataset.role = role;
 document.querySelectorAll('.roles button').forEach(b => b.onclick = () => {
-  document.querySelectorAll('.roles button').forEach(x => x.classList.toggle('on', x === b)); role = b.dataset.role; document.body.classList.toggle('anon', role === 'gu'); rebuild();
+  document.querySelectorAll('.roles button').forEach(x => x.classList.toggle('on', x === b)); role = b.dataset.role;
+  document.body.dataset.role = role; document.body.classList.toggle('anon', role === 'gu'); rebuild();
 });
 const visible = e => role === 'gu' || role === 'council' ? true : role === 'owner' ? (e.s === 'B' || e.s === '*') : (e.k === 'closed' || e.k === 'warn');
 
@@ -284,8 +290,9 @@ async function loadMeta(v) { if (!META[v]) META[v] = await (await fetch('media/'
 const inPoly = (p, poly) => { let c = false; for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) { const [xi, yi] = poly[i], [xj, yj] = poly[j];
   if ((yi > p[1]) !== (yj > p[1]) && p[0] < (xj - xi) * (p[1] - yi) / (yj - yi) + xi) c = !c; } return c; };
 async function openCam(e) {
+  if (role === 'owner' && e.s !== 'B') return openStore('B');
   const next = await Geo.load(e, loadMeta), { m } = next;
-  if (dlg.open || !Geo.canOpen()) return;
+  if (dlg.open || !Geo.canOpen() || (role === 'owner' && e.s !== 'B')) return;
   cam = next.g ? next : { e, m, ...sceneLines(m, e.cam.mode || 'ok', e.cam.v), items: stableItems(m, e.cam.v) };
   Geo.mount(cam);
   $('#camTitle').textContent = `${S[e.s].name} · ${hhmm(e.t)} · ${KLABEL[e.k]}`;
@@ -296,10 +303,11 @@ async function openCam(e) {
 function anonNote() { const d = document.createElement('div'); d.className = 'toast warn';
   d.innerHTML = '🔒 구청 화면은 어느 가게인지 보여 주지 않아요. 골목 준수율·이탈 건수만 받습니다. 가게별 기록은 <b>사장님 폰</b>에 있고, 민원이 오면 사장님이 직접 <b>소명 리포트</b>로 냅니다.'; $('#toasts').prepend(d); setTimeout(() => d.remove(), 6000); }
 const STORE_VIDEO = {
-  A: 'sim_pocha_fix', B: 'sim_pocha_fix', C: 'sim_hof_fix', D: 'sim_hof_fix',
-  E: 'sim_tent_fix', F: 'sim_iza_fix', G: 'sim_tent_fix', H: 'sim_iza_fix'
+  A: 'alley_pocha_fix', B: 'alley_pocha_fix', C: 'alley_hof_fix', D: 'alley_hof_fix',
+  E: 'alley_tent_fix', F: 'alley_iza_fix', G: 'alley_tent_fix', H: 'alley_iza_fix'
 };
 function openStore(id) {
+  if (role === 'owner') id = 'B';
   const e = [...EVENTS].reverse().find(x => x.s === id && x.cam && x.t <= T);
   openCam(e || { t: T, s: id, k: 'fix', m: '', cam: { v: STORE_VIDEO[id], mode: 'ok' } });
 }

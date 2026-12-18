@@ -67,3 +67,8 @@
 ## 3D 가상 골목 카메라 장면 (12/18 저녁, `web/media/sim_*`)
 - 가상 골목 3D 애니메이션 CCTV 5개 점포 9개 영상(`sim_pocha_out/fix`, `sim_hof_block/fix`, `sim_iza_out/fix`, `sim_tent_out/fix`, `sim_late` — `scripts/sim/build_stores_12.py`, `build_stores_34.py`): Blender 4.3 Cycles(GPL-3.0)로 코드 생성한 16프레임(마감 8프레임, 4fps) 전봇대·외벽 시점 야간 골목(사당 실내포차 · 을지로 원조 황금생맥 · 을지로3가 저녁꼬치 · 전통 천막 한밤포차 · 을지 포장마차 소등 마감). 한국 사출 플라스틱 의자·스툴 3종, 파나플렉스·목각·주름 현수막 간판, CCTV 광학 후처리 적용. 외부 3D 에셋·유료 텍스처 미사용.
 - 프레임별 기물 인식(`sim_*.det.json`): Ultralytics YOLOv8l-worldv2 (AGPL-3.0) + OpenAI CLIP ViT-B/32 (MIT)로 매 프레임 실제 추론·추적(정답 좌표 미사용). 바닥 변환(`sim_*.geo.json`)은 가상 카메라 실측 호모그래피.
+
+## 전봇대 고정 다중 점포 CCTV 골목 장면 (12/18 밤, `web/media/alley_*`)
+- 전봇대 높이 고정 CCTV 다중 점포 타임랩스 9종(`alley_pocha_out/fix`, `alley_hof_block/fix`, `alley_iza_out/fix`, `alley_tent_out/fix`, `alley_late` — `scripts/alley_cctv/build_alley.py`): 실존 상호를 배제한 가상 서울 먹자골목(사당포차 · 황금생맥 · 저녁꼬치 · 한밤포차 4개 점포 동시 시야) 합성 이미지를 동일 카메라 시계열 6컷으로 정합(배경 흔들림 최대 0.143px)해 1280×720 2fps H.264로 인코딩.
+- 바닥 변환(`alley_*.geo.json`): 양측 노란 경계선 직선 피팅 기반 호모그래피(중앙 통로 2.4m, 협약 깊이 1.5m, 보행 확보 폭 2.0m 시연 가정 · 축척 불확실성 ±10% 표기).
+- 프레임별 기물 인식(`alley_*.det.json`): 최종 인코딩된 MP4 104프레임 전체에 Ultralytics YOLOv8l-worldv2 (AGPL-3.0) + OpenAI CLIP ViT-B/32 (MIT)로 실제 추론·추적 수행(정답 좌표 수동 보정 없음, 인물 프라이버시 제외).

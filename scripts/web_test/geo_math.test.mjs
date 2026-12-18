@@ -56,7 +56,8 @@ const ctx = new Proxy({}, {get:()=> (...args)=>{
   calls++;
 }});
 const element = id => ({id,style:{},classList:{toggle(){}},getContext:()=>ctx,
-  getBoundingClientRect:()=>({width:500,height:270,left:0,top:0}),replaceChildren(){},args:[],append(...args){this.args.push(...args)},after(e){panel=e},before(e){panel=e},
+  getBoundingClientRect:()=>({width:500,height:270,left:0,top:0}),replaceChildren(...args){this.args=args},args:[],append(...args){this.args.push(...args)},after(e){panel=e},before(e){panel=e},
+  setAttribute(k,v){this[k]=v},
   insertAdjacentHTML(){ nodes['#geoPanel']=element('geoPanel'); },setPointerCapture(){},addEventListener(k,fn){this[k]=fn}});
 const nodes = {};
 global.document = {querySelector:key=>key==='#geoPanel'?nodes[key]:nodes[key]??=element(key.slice(1)),createElement:element};
@@ -246,6 +247,128 @@ for (const v of ['sim_pocha_out','sim_pocha_fix','sim_hof_block','sim_hof_fix',
       if (expected.unknown) assert.match(verdict,/경계 근처 1개/);
     }
     console.log(v,frame,verdict);
+  }
+}
+// 전봇대 고정 카메라. 구역 경계 편집과 기물 귀속 범위는 서로 독립이다.
+const zones=['B','D','F','G'].map((id,i)=>{
+  const sign=i===0 || i===3?-1:1, y=i<2?0:5;
+  return {id,name:id,short:['사당포차','황금생맥','저녁꼬치','한밤포차'][i],
+    store_side:sign<0?'left':'right',assign_bounds_m:sign<0?[-3,y,0,y+4]:[0,y,3,y+4],
+    polygon_m:[[2.7*sign,y],[1.2*sign,y],[1.2*sign,y+4],[2.7*sign,y+4]],
+    walk_line_m:[[.8*sign,y],[.8*sign,y+4]],assumed_depth_m:1.5,assumed_walk_clear_m:2};
+});
+const alley={...g,zones,zone:zones[0],default_store:'B',scale:{method:'alley-pole-cctv',uncertainty_pct:10},
+  H_ground2img:[[.125,0,.5],[0,-.1,1],[0,0,1]],H_img2ground:[[8,0,-4],[0,-10,10],[0,0,1]],
+  ground_poly:[[0,0],[1,0],[1,1],[0,1]],bev_extent_m:[-4,0,4,10],
+  corridor_m:{left_wall_x:-2.7,right_wall_x:2.7,left_line_x:-1.2,right_line_x:1.2,y_min:0,y_max:10}};
+const objectAt=(id,x,y)=>({...det.registered[0],id,foot:G.project(alley.H_ground2img,[x,y])});
+const footage={fps:2,frames:Array.from({length:12},(_,i)=>[
+  objectAt('1',i<5?-2:-1,2),objectAt('2',i<5?2:.5,2),objectAt('3',2,7),objectAt('4',-2,7),
+  objectAt('5',3.4,2),objectAt('6',0,4.5),{c:'person'}])};
+routes={'media/alley.geo.json':alley,'media/alley.det.json':footage};
+document.body.dataset={role:'council'};
+const multi=await G.load({cam:{v:'alley',mode:'ok'},s:'B'},()=>assert.fail('legacy'));
+draw(multi);
+assert.equal(multi.focusStore,'B');
+assert.deepEqual(multi.zones.map(z=>z.results.length),[1,1,1,1]);
+assert.equal(multi.excluded.length,2);
+assert(multi.excluded.every(o=>o.v==='excluded'));
+assert.equal(nodes['#geoTabs'].args.length,5);
+assert.equal(nodes['#geoPlayback'].hidden,false);
+const tab=id=>multi.tabs.find(t=>t.z.id===id);
+const select=id=>tab(id).button.onclick();
+select('ALL');
+assert.equal(nodes['#verdict'].textContent,'4곳 모두 정상');
+assert.equal(nodes['#items'].args.length,4);
+assert(nodes['#geoEdit'].hidden);
+const corner={pointerId:1,clientX:250-2.7*23.8,clientY:254,preventDefault(){},stopImmediatePropagation(){}};
+nodes['#bev'].pointerdown(corner);
+nodes['#bev'].pointermove({...corner,clientX:corner.clientX+10});
+nodes['#bev'].pointerup({...corner,clientX:corner.clientX+10});
+assert.equal(multi.focusStore,'ALL');
+assert.deepEqual(multi.zones[0].zone,zones[0].polygon_m);
+const green=tab('B').dot.style.backgroundColor;
+G.draw(multi,{currentTime:2.5},nodes['#ov']);
+assert.notEqual(tab('B').dot.style.backgroundColor,green);
+assert.notEqual(tab('B').dot.style.backgroundColor,tab('D').dot.style.backgroundColor);
+assert.match(nodes['#verdict'].textContent,/사당포차 허가선 밖 1개.*황금생맥 보행로 침범 1개/);
+assert.equal(nodes['#items'].args.length,2);
+assert.match(nodes['#phoneMsg'].textContent,/\[사당포차\] 1번 의자/);
+assert.match(nodes['#phoneMsg'].textContent,/\[황금생맥\]/);
+select('B');
+assert.match(nodes['#verdict'].textContent,/\[사당포차\] 허가선 밖/);
+assert.equal(nodes['#items'].args.length,1);
+assert.doesNotMatch(nodes['#phoneMsg'].textContent,/황금생맥/);
+assert.match(nodes['#geoNote'].textContent,/±10%/);
+const [shopB,shopD]=multi.zones;
+const pointer={...corner,pointerId:2};
+nodes['#bev'].pointerdown(pointer);
+nodes['#bev'].pointermove({...pointer,clientX:pointer.clientX+5});
+nodes['#bev'].lostpointercapture();
+assert.notDeepEqual(shopB.zone,zones[0].polygon_m);
+nodes['#geoReset'].onclick();
+assert.deepEqual(shopB.zone,zones[0].polygon_m);
+nodes['#geoDepth'].valueAsNumber=1.9;
+nodes['#geoDepth'].onchange();
+assert.match(nodes['#verdict'].textContent,/정상/);
+select('D');
+assert.equal(shopD.depth,1.5);
+assert.match(nodes['#verdict'].textContent,/황금생맥.*보행로 침범/);
+assert.match(nodes['#phoneMsg'].textContent,/황금생맥/);
+Object.assign(nodes['#geoClear'],{valueAsNumber:2.1,validity:{valid:true}});
+nodes['#geoClear'].onchange();
+assert.equal(shopD.clear,2.1);
+assert.equal(shopB.clear,2);
+select('B');
+assert.equal(shopB.depth,1.9);
+nodes['#geoReset'].onclick();
+assert.equal(shopB.depth,1.5);
+assert.equal(shopD.clear,2.1);
+document.body.dataset.role='owner';
+multi.e.s='D';
+draw(multi);
+assert.equal(multi.focusStore,'B');
+assert.deepEqual(multi.tabs.map(t=>t.z.id),['B']);
+assert.equal(nodes['#geoTabs'].args.length,1);
+assert.match(nodes['#verdict'].textContent,/사당포차/);
+const otherShop={...corner,clientX:250+2*23.8,clientY:254-2*23.8};
+nodes['#bev'].pointerdown(otherShop);
+nodes['#bev'].pointerup(otherShop);
+assert.equal(multi.focusStore,'B');
+document.body.dataset.role='council';
+draw(multi);
+assert.equal(multi.focusStore,'D');
+select('ALL');
+nodes['#bev'].pointerdown(otherShop);
+nodes['#bev'].pointerup(otherShop);
+assert.equal(multi.focusStore,'D');
+
+const clips={pocha_out:'B',pocha_fix:'B',hof_block:'D',hof_fix:'D',iza_out:'F',iza_fix:'F',tent_out:'G',tent_fix:'G',late:'E'};
+for (const [clip,s] of Object.entries(clips)) {
+  const v='alley_'+clip, geo='media/'+v+'.geo.json', detection='media/'+v+'.det.json';
+  if (!existsSync(file(geo))) { console.log(v,'pending geo'); continue; }
+  const scene=json(geo), closed=clip==='late';
+  assert.equal(scene.scale.method,'alley-pole-cctv');
+  assert.deepEqual(scene.zones.map(z=>z.id).sort(),['B','D','F','G']);
+  for (const z of scene.zones) for (const p of [...z.polygon_m,...z.walk_line_m]) {
+    const q=G.project(scene.H_img2ground,G.project(scene.H_ground2img,p));
+    assert(Math.hypot(q[0]-p[0],q[1]-p[1])<1e-4,v+' projection');
+  }
+  if (!existsSync(file(detection))) { console.log(v,'pending detections'); continue; }
+  routes={[geo]:scene,[detection]:json(detection)};
+  const c=await G.load({s,cam:{v,closed,mode:closed?'zero':'ok'}},()=>assert.fail(v+' legacy'));
+  assert.equal(c.m.frames.length,closed?8:12);
+  assert.equal(c.m.fps,2);
+  draw(c);
+  assert.equal(c.focusStore,closed?scene.default_store:s);
+  for (let frame=0;frame<c.m.frames.length;frame++) {
+    G.draw(c,{currentTime:frame/c.m.fps},nodes['#ov']);
+    const states=c.results.map(o=>o.v);
+    const expected=closed?'late':(frame<5)!==clip.endsWith('_fix')?'ok':s==='D'?'block':'out';
+    if (frame===0 || frame===5) console.log(v,frame,states.join(','));
+    assert(states.includes(expected),v+' frame '+frame+' expected '+expected);
+    if (expected==='ok') assert(!states.some(v=>['out','block','late'].includes(v)),v);
+    else assert.match(nodes['#phoneMsg'].textContent,{out:/허가선 밖/,block:/보행로 침범/,late:/마감 후 남음/}[expected]);
   }
 }
 console.log('geo tests passed');
