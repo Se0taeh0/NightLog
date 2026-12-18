@@ -196,8 +196,15 @@ draw(mock('ok'));
 assert.equal(nodes['#geoPlayback'].hidden,true);
 assert.doesNotMatch(nodes['#geoBasis'].textContent,/가상 3D/);
 
+const transitions = {
+  pocha: [{ok:7},{ok:5,out:1,unknown:1}],
+  hof: [{ok:9},{ok:6,block:3}],
+  iza: [{ok:6},{ok:5,out:1}],
+  tent: [{ok:8},{ok:5,out:2,block:1}],
+  late: [{late:3},{late:3}]
+};
 for (const v of ['sim_pocha_out','sim_pocha_fix','sim_hof_block','sim_hof_fix',
-                 'sim_iza_out','sim_iza_fix','sim_tent_out','sim_tent_fix']) {
+                 'sim_iza_out','sim_iza_fix','sim_tent_out','sim_tent_fix','sim_late']) {
   const geo='media/'+v+'.geo.json', detection='media/'+v+'.det.json';
   assert(existsSync(file('media/'+v+'.mp4')));
   assert(existsSync(file('media/'+v+'.json')));
@@ -211,29 +218,34 @@ for (const v of ['sim_pocha_out','sim_pocha_fix','sim_hof_block','sim_hof_fix',
     assert(Math.hypot(q[0]-p[0],q[1]-p[1])<1e-4);
   }
   routes={[geo]:scene,[detection]:json(detection)};
-  const c=await G.load({cam:{v,mode:'ok'}},()=>assert.fail(v+' legacy fallback'));
+  const closed=v==='sim_late';
+  const cam=closed?{v,mode:'zero',closed:true}:{v,mode:'ok'};
+  const c=await G.load({cam},()=>assert.fail(v+' legacy fallback'));
   assert.equal(c.g,scene);
-  assert.equal(c.m.frames.length,16);
+  assert.equal(c.m.frames.length,closed?8:16);
   assert.equal(c.m.fps,4);
   draw(c);
-  const violation=v.startsWith('sim_hof_')?'block':'out';
-  for (const frame of [0,15]) {
+  const ends=transitions[v.split('_')[1]];
+  for (const frame of [0,c.m.frames.length-1]) {
     G.draw(c,{currentTime:frame/c.m.fps},nodes['#ov']);
-    const normal=(frame===15)===v.endsWith('_fix');
-    const states=c.results.map(o=>o.v);
-    assert.equal(states.length,8,v);
-    assert.equal(states.filter(s=>s==='ok').length,normal?8:6,v);
-    assert.equal(states.filter(s=>s===violation).length,normal?0:2,v);
-    const verdict=normal?/정상/:violation==='block'?/보행로 침범/:/허가선 밖/;
-    assert.match(nodes['#verdict'].textContent,verdict);
-    assert.match(nodes['#phoneMsg'].textContent,verdict);
-    console.log(v,frame,nodes['#verdict'].textContent);
-  }
-  if (v==='sim_tent_out') {
-    c.e.cam={v,mode:'zero',closed:true};
-    Object.assign(c,G.scenario(scene,'zero'));
-    draw(c);
-    assert.match(nodes['#phoneMsg'].textContent,/마감 후 남음/);
+    const expected=ends[(frame===0)===v.endsWith('_fix')?1:0];
+    const counts={};
+    for (const {v:state} of c.results) counts[state]=(counts[state]||0)+1;
+    assert.deepEqual(counts,expected,v+' frame '+frame);
+    const verdict=nodes['#verdict'].textContent, phone=nodes['#phoneMsg'].textContent;
+    if (closed) {
+      assert.equal(verdict,'마감 후 3개 남음');
+      assert.equal(phone.match(/마감 후 남음/g)?.length,3);
+      assert.match(phone,/기물을 안으로 옮겨 주세요/);
+    } else {
+      for (const text of [verdict,phone]) {
+        if (expected.out) assert.match(text,/허가선 밖/);
+        if (expected.block) assert.match(text,/보행로 침범/);
+        if (!expected.out && !expected.block) assert.match(text,/정상/);
+      }
+      if (expected.unknown) assert.match(verdict,/경계 근처 1개/);
+    }
+    console.log(v,frame,verdict);
   }
 }
 console.log('geo tests passed');
