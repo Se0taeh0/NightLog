@@ -17,8 +17,16 @@ def check_box(obj):
     assert obj["c"] in ("chair", "table", "person")
 
 
-def check(old, new):
-    assert new["version"] == 2 and new["fps"] == old["fps"] == 4
+ALLEY = {"alley_" + event for event in (
+    "pocha_out", "pocha_fix", "hof_block", "hof_fix", "iza_out",
+    "iza_fix", "tent_out", "tent_fix", "late")}
+
+
+def check(old, new, video_name=None):
+    fps = 2 if video_name in ALLEY else 4
+    assert new["version"] == 2 and new["fps"] == old["fps"] == fps
+    if video_name in ALLEY:
+        assert len(new["frames"]) == (8 if video_name == "alley_late" else 12)
     assert all(new["model"][k] for k in ("name", "url", "license", "prompt"))
     frames = new["frames"]
     assert len(frames) == len(old["frames"]) > 0
@@ -71,4 +79,4 @@ if __name__ == "__main__":
             continue
         old, new = (read(video.with_suffix(s)) for s in (".json", ".det.json"))
         print(video.stem, len(old["frames"]), stats(old), "->", stats(new), flush=True)
-        check(old, new)
+        check(old, new, video.stem)
