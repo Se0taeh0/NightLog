@@ -8,7 +8,7 @@ import numpy as np
 ROOT = Path(__file__).resolve().parents[2]
 MEDIA = ROOT / "web/media"
 REPORT = ROOT.parent / "orchestration/reports/가"
-NAMES = ("pocha1", "izakaya", "pocha2", "pocha3", "pocha4", "streetside", "terrace")
+NAMES = ("pocha1", "izakaya", "pocha2", "pocha3", "pocha4", "streetside", "terrace", "haeundae")
 
 
 def frame(name):
