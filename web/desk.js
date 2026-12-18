@@ -1,0 +1,127 @@
+// 구청 민원 처리 데스크 — 민원 접수 시각·주소를 업소 기록(동의 업소)과 공공 AI CCTV 상황 태그에 시간으로 조인해
+// '이미 시정됨 / 지금 출동 / 현장 확인' 처리안을 바로 보여 준다. 민원·CCTV 태그는 시뮬레이션 데이터.
+// app.js의 전역(EVENTS, STORES, S, T, hhmm, statusAt, map, openCam, KLABEL)을 읽기만 한다(판정 로직은 건드리지 않음).
+(() => {
+  const $d = s => document.querySelector(s);
+  // 가상 민원 (t = 18:00부터 분). store: 주소로 특정된 업소, null = 나이트로그 미참여 업소
+  const COMPLAINTS = [
+    { id: 'C-01', t: 230, ch: '120다산콜', addr: '사당로30길 B포차 앞', type: 'zone', store: 'B', text: '포차 의자가 인도까지 나와 있어요' },
+    { id: 'C-02', t: 250, ch: '전화', addr: '사당로30길 끝 ○○주점', type: 'zone', store: null, text: '테이블이 골목 반을 막고 있어요' },
+    { id: 'C-03', t: 275, ch: '국민신문고', addr: '사당로30길 D호프 앞', type: 'walk', store: 'D', text: '보도에 테이블 때문에 유모차가 못 지나가요' },
+    { id: 'C-04', t: 312, ch: '전화', addr: '사당로30길 F이자카야 앞', type: 'zone', store: 'F', text: '이자카야 테이블이 도로까지 나와 있어요' },
+    { id: 'C-05', t: 335, ch: '120다산콜', addr: '사당로30길 H전집 근처', type: 'noise', store: 'H', text: '노래 소리가 너무 커요' },
+    { id: 'C-06', t: 402, ch: '120다산콜', addr: '사당로30길 E포차 앞', type: 'late', store: 'E', text: '자정 넘었는데 아직 밖에서 영업해요' },
+    { id: 'C-07', t: 415, ch: '국민신문고', addr: '사당로30길 G포차 앞', type: 'zone', store: 'G', text: '의자가 계속 밖에 나와 있어요' },
+  ];
+  // 공공 지능형 CCTV(생성형 AI 관제) 상황 태그 — 연동 구조 예시(가상)
+  const CCTV = [
+    { t: 224, cam: '사당로 방범 #12', tag: '보도 위 의자 2개 감지' },
+    { t: 248, cam: '사당로 방범 #14', tag: '골목 끝 차량 통행 정체 · 테이블 군집' },
+    { t: 271, cam: '사당로 방범 #12', tag: '보행자 차도 우회 3회 감지' },
+    { t: 333, cam: '사당로 방범 #13', tag: '음향 이벤트 없음(영상 전용 카메라)' },
+    { t: 383, cam: '사당로 방범 #13', tag: '마감 후 보도 위 테이블 잔류' },
+    { t: 409, cam: '사당로 방범 #14', tag: '보도 점유 10분 이상 지속' },
+  ];
+  const TYPE = { zone: '구역(면적 외)', walk: '보행 방해', late: '심야 영업', noise: '소음' };
+  const MANHOUR = 2; // [팀 가정] 현장 확인 1건 = 2인 1시간
+  const done = {}; // id -> 처리 결과
+  let sel = null, lastT = -1;
+
+  // ---------- 조인 ----------
+  function join(c) {
+    const W0 = c.t - 30, now = Math.min(T, 600);
+    const ev = c.store ? EVENTS.filter(e => e.s === c.store && e.t >= W0 && e.t <= Math.min(now, c.t + 30)) : [];
+    const cc = CCTV.filter(x => x.t >= c.t - 15 && x.t <= Math.min(now, c.t + 5));
+    const stAt = x => c.store ? statusAt(x)[c.store] : null;
+    const atC = stAt(c.t), cur = stAt(now);
+    // 접수 시점에 이어지던 위반의 시작 시각
+    let since = null; if (atC === 'out' || atC === 'block') { for (let x = c.t; x >= 0; x--) { if (stAt(x) !== atC) { since = x + 1; break; } } }
+    const fixAfter = c.store ? EVENTS.find(e => e.s === c.store && e.t > c.t && e.t <= now && (e.k === 'fix' || e.k === 'closed')) : null;
+    const lastViol = [...ev].reverse().find(e => e.t <= c.t && (e.k === 'out' || e.k === 'block'));
+    const lastFix = [...ev].reverse().find(e => e.t <= c.t && (e.k === 'fix' || e.k === 'closed'));
+    let v;
+    if (!c.store) v = { cls: 'go', head: '기록 없음 · 현장 확인', why: '나이트로그 미참여 업소입니다. 기존 절차대로 현장 확인이 필요합니다.' };
+    else if (c.type === 'noise') v = { cls: 'check', head: '소음은 현장 측정', why: `나이트로그는 소음을 판정하지 않습니다(공인 측정은 구청). 같은 시각 이 업소 기록: ${KLABEL[atC === 'prep' ? 'fix' : atC] || '정상'} · 구역 이탈 0건.` };
+    else if (atC === 'gap') v = { cls: 'check', head: '기록 공백 · 현장 확인', why: '접수 시각에 카메라 기록이 비어 있습니다. 공백은 리포트에 그대로 표시되므로 업소에 유리하게 쓰이지 않습니다.' };
+    else if (atC === 'out' || atC === 'block' || (c.type === 'late' && atC !== 'closed')) {
+      if (fixAfter) v = { cls: 'ok', head: `${hhmm(fixAfter.t)} ${fixAfter.k === 'closed' ? '철수' : '시정'} 완료 · 계도 처리`, why: `접수 때 ${since != null ? hhmm(since) + '부터 ' : ''}${KLABEL[atC] || '위반'} 중이었고, ${fixAfter.t - c.t}분 뒤 ${fixAfter.k === 'closed' ? '철수' : '시정'}됐습니다. 위반 사실은 기록으로 확인됩니다.` };
+      else v = { cls: 'go', head: `지금 ${KLABEL[atC] || '위반'} ${now - (since ?? c.t)}분째 · 출동 우선`, why: `사장님 알림은 이미 갔지만 시정되지 않았습니다.${EVENTS.some(e => e.s === c.store && e.t <= now && /상인회/.test(e.m)) ? ' 상인회 자체 조치가 진행 중입니다.' : ''}` };
+    }
+    else if (c.type === 'late' && atC === 'closed') {
+      const late = EVENTS.find(e => e.s === c.store && e.k === 'closed' && e.t <= c.t);
+      v = { cls: 'ok', head: `${hhmm(late.t)} 철수 완료 · 출동 불필요`, why: `접수 시각엔 이미 철수했습니다.${lastViol && lastViol.m.includes('마감') ? ` 다만 마감 후 ${late.t - 360}분 늦게 철수한 기록이 있어 행정지도 근거가 됩니다.` : ''}` };
+    }
+    else if (lastViol && lastFix && lastFix.t > lastViol.t) v = { cls: 'ok', head: `${hhmm(lastFix.t)} 이미 자진 시정 · 출동 불필요`, why: `${hhmm(lastViol.t)} 이탈 → ${lastFix.t - lastViol.t}분 만에 시정. 민원 접수(${hhmm(c.t)}) 전에 끝났습니다. 계도 문자로 종결 가능.` };
+    else v = { cls: 'ok', head: '기록상 준수 · 소명 요청', why: '접수 전후 30분 이 업소 기록에 위반이 없습니다. 인근 미참여 업소일 가능성 → 주소 재확인.' };
+    return { ev, cc, atC, cur, v, now };
+  }
+
+  // ---------- 그리기 ----------
+  const COL = { prep: '#3a4256', ok: '#3ddc84', out: '#ff4d4f', block: '#ff9f1c', gap: '#8a94a6', closed: '#4c8dff' };
+  function strip(c) {
+    const a = c.t - 40, b = c.t + 20, now = Math.min(T, 600); let h = '';
+    for (let x = a; x < b; x += 2) { const st = c.store && x <= now ? statusAt(x)[c.store] : null;
+      h += `<i style="background:${st ? COL[st] : '#1c2333'}" title="${hhmm(x)} ${st ? (KLABEL[st] || st) : '—'}"></i>`; }
+    const pos = 100 * (c.t - a) / (b - a);
+    const cct = CCTV.filter(x => x.t >= a && x.t < b && x.t <= now).map(x => `<b class="cc" style="left:${100 * (x.t - a) / (b - a)}%" title="${hhmm(x.t)} ${x.tag}">◆</b>`).join('');
+    return `<div class="dstrip">${h}<b class="mk" style="left:${pos}%"></b>${cct}</div><div class="dscale"><span>${hhmm(a)}</span><span>접수 ${hhmm(c.t)}</span><span>${hhmm(b)}</span></div>`;
+  }
+  function kpi(list) {
+    const res = list.map(c => join(c).v.cls), fast = res.filter(x => x === 'ok').length;
+    return `<div class="dkpi"><div><b>${list.length}</b><span>접수</span></div><div><b>${fast}</b><span>기록으로 바로 종결</span></div><div><b>${res.filter(x => x !== 'ok').length}</b><span>현장 확인·출동</span></div><div><b>${fast * MANHOUR}</b><span>아낀 인시<small>(팀 가정 2인·1시간)</small></span></div></div>`;
+  }
+  function render() {
+    const box = $d('#desk'); if (!box || box.hidden) return;
+    const now = Math.min(T, 600), list = COMPLAINTS.filter(c => c.t <= now);
+    if (sel && !list.find(c => c.id === sel)) sel = null;
+    const c = list.find(x => x.id === sel);
+    let detail = '<p class="dhint">민원을 누르면 접수 시각 전후 업소 기록과 공공 CCTV 상황을 시간으로 맞춰 보여 줘요.</p>';
+    if (c) {
+      const j = join(c), camEv = [...EVENTS].reverse().find(e => e.s === c.store && e.cam && e.t <= now && e.t >= c.t - 30);
+      detail = `<div class="dcase">
+        <div class="dverdict ${j.v.cls}">${j.v.head}</div><p class="dwhy">${j.v.why}</p>
+        ${strip(c)}
+        <div class="dcols">
+          <div><h4>📞 민원</h4><p><b>${hhmm(c.t)}</b> ${c.ch}<br>${c.addr}<br>“${c.text}”<br><small>${TYPE[c.type]}</small></p></div>
+          <div><h4>📒 업소 기록 <small>${c.store ? '(사전 동의 · 자동 첨부)' : ''}</small></h4>${c.store ? `<ul>${j.ev.length ? j.ev.map(e => `<li><b>${hhmm(e.t)}</b> ${KLABEL[e.k]} — ${e.m.split(' → ')[0]}</li>`).join('') : '<li>접수 전후 30분 이벤트 없음 · 정상</li>'}</ul>` : '<p>미참여 업소 — 기록 없음</p>'}</div>
+          <div><h4>🎥 공공 AI CCTV <small>(연동 예시)</small></h4><ul>${j.cc.length ? j.cc.map(x => `<li><b>${hhmm(x.t)}</b> ${x.cam}: ${x.tag}</li>`).join('') : '<li>같은 시간 감지 없음</li>'}</ul></div>
+        </div>
+        <div class="dact">
+          ${camEv ? `<button data-cam="${camEv.t}">그 순간 카메라 판정 보기</button>` : ''}
+          <button data-done="종결(계도 문자)">계도 문자로 종결</button><button data-done="현장 출동">현장 출동</button><button data-done="업소에 소명 요청">소명 요청</button>
+        </div>
+        ${done[c.id] ? `<p class="ddone">✔ 처리: ${done[c.id]}</p>` : ''}
+      </div>`;
+    }
+    box.querySelector('.dbody').innerHTML = `${kpi(list)}
+      <ol class="dlist">${list.slice().reverse().map(x => { const v = join(x).v; return `<li data-id="${x.id}" class="${x.id === sel ? 'on' : ''}"><span class="dtag ${v.cls}"></span><b>${hhmm(x.t)}</b> ${TYPE[x.type]} · ${x.addr.replace('사당로30길 ', '')}<br><small>${v.head}${done[x.id] ? ' · ✔' + done[x.id] : ''}</small></li>`; }).join('') || '<li class="empty">아직 접수된 민원이 없어요. 시계를 21:50 뒤로 옮겨 보세요.</li>'}</ol>
+      ${detail}
+      <details class="dai"><summary>서울시 AI CCTV 전환에 붙이는 방법</summary>
+        <p>서울시는 2026년 지능형 CCTV 고도화에 271억 원을 쓰고 생성형 AI '맥락 인지형' 관제를 시범 도입합니다(서울시 보도). 공공 CCTV는 <b>골목 전체의 상황</b>(보행 방해, 적치)을 보지만 <b>어느 업소가, 이미 고쳤는지</b>는 모릅니다.</p>
+        <ol><li>민원(120·국민신문고) → 접수 시각·주소</li><li>공공 AI CCTV 상황 태그(골목 단위)</li><li>나이트로그 업소 기록(허가선·자진 시정·철수 시각, 동의 업소만)</li><li>→ 시간·주소로 조인 → 처리안(종결 / 출동 / 현장 확인)</li></ol>
+        <p class="tiny">공공 CCTV 원본 영상은 넘겨받지 않고 상황 태그(시각·종류)만 씁니다. 이 화면의 민원·CCTV 태그는 시뮬레이션입니다.</p>
+      </details>`;
+  }
+
+  // ---------- 붙이기 ----------
+  const btn = document.createElement('button'); btn.id = 'deskBtn'; btn.className = 'deskbtn'; btn.textContent = '📋 민원 처리';
+  $d('header .roles').after(btn);
+  const box = document.createElement('aside'); box.id = 'desk'; box.hidden = true; box.setAttribute('aria-label', '구청 민원 처리 데스크');
+  box.innerHTML = `<div class="dhead"><b>민원 처리 데스크</b> <span class="data-badge simulation-badge">구청 담당자 · 시뮬레이션</span><button class="dclose" aria-label="닫기">✕</button></div><div class="dbody"></div>`;
+  document.body.append(box);
+  const toggle = on => { box.style.top = innerWidth > 800 ? $d('header').offsetHeight + 'px' : ''; box.hidden = !on; btn.classList.toggle('on', on); document.body.classList.toggle('deskopen', on); lastT = -1; render(); };
+  btn.onclick = () => toggle(box.hidden);
+  box.querySelector('.dclose').onclick = () => toggle(false);
+  box.addEventListener('click', ev => {
+    const li = ev.target.closest('li[data-id]'); if (li) { sel = li.dataset.id; const c = COMPLAINTS.find(x => x.id === sel); if (c.store) map.panTo([S[c.store].lat, S[c.store].lon], { animate: true }); render(); return; }
+    const cb = ev.target.closest('[data-cam]'); if (cb) { const e = EVENTS.find(x => x.t === +cb.dataset.cam && x.cam); if (e) { // 민원 처리 중 동의 업소 기록만 예외로 열람: 닫으면 익명 화면으로 복귀
+      document.body.classList.remove('anon'); const dlgEl = $d('#cam');
+      dlgEl.addEventListener('close', () => document.body.classList.toggle('anon', $d('[data-role="gu"]').classList.contains('on')), { once: true });
+      openCam(e).then(() => { if (!dlgEl.open) document.body.classList.toggle('anon', $d('[data-role="gu"]').classList.contains('on')); }); } return; }
+    const db = ev.target.closest('[data-done]'); if (db && sel) { done[sel] = db.dataset.done; render(); }
+  });
+  // 구청 화면에서만 버튼 노출, 시계가 움직이면 다시 그림
+  setInterval(() => { btn.hidden = !document.querySelector('[data-role="gu"]').classList.contains('on'); if (btn.hidden && !box.hidden) toggle(false);
+    const t = Math.floor(T); if (t !== lastT) { lastT = t; render(); } }, 400);
+  if (new URLSearchParams(location.search).has('desk')) toggle(true);
+})();
