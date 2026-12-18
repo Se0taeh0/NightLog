@@ -21,6 +21,7 @@
 #demoBar a.done{color:#7d8a9c} #demoBar a.done i{background:#3ddc8455;color:#fff}
 #demoBar a.on{background:#ffd54a;color:#0b0f17;padding:7px 12px 7px 7px} #demoBar a.on i{background:#0b0f17;color:#ffd54a}
 #demoBar a.on small{font-weight:500;opacity:.75;margin-left:2px}
+body.phoneWait #demoBar .nx{background:#ffffff26;color:#fff;pointer-events:none} body.phoneWait #demoBar .nx::after{content:' 알림 대기'}
 #demoBar .nx{background:#3ddc84;color:#0b0f17;margin-left:4px;padding:7px 13px} #demoBar .nx[aria-disabled=true]{opacity:.35;pointer-events:none}
 @media(max-width:760px){#demoBar{right:8px;bottom:8px} #demoBar small{display:none}}`;
   const render = () => {

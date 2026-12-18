@@ -127,7 +127,9 @@ function setStatus(k, text) { const e = hud('vjStatus'); e.className = k; e.text
 // ②→③: 폰을 가운데로 끌어와 확대하고, 알림을 누른 것처럼 사장님 앱(알림·내 가게 영상)을 연다
 export function expandPhone(on = true) {
   const p = hud('vjPhone'); if (!p) return;
-  if (on && !p.classList.contains('on')) showPhone(Number(p.querySelector('.ph-n').textContent) || 0, 0);
+  // ②가 끝나기 전(알림 전)에 '다음'을 누르면 ③으로 섞이지 않게: 알림이 뜬 뒤에 확대한다.
+  if (on && !p.classList.contains('on')) { expandPhone.pending = true; document.body.classList.add('phoneWait'); return; }
+  expandPhone.pending = false; document.body.classList.remove('phoneWait');
   const f = p.querySelector('.ph-app-frame');
   if (on && !f.src) f.src = 'owner.html?store=B&embed=1';
   p.classList.toggle('big', on); hud('vjDim').classList.toggle('on', on);
@@ -141,7 +143,10 @@ function showPhone(n, delay = 600) {
   const p = hud('vjPhone');
   p.querySelector('.ph-time').textContent = clock(vid).slice(0, 5);
   p.querySelector('.ph-n').textContent = n;
-  setTimeout(() => p.classList.add('on'), delay);
+  setTimeout(() => {
+    p.classList.add('on');
+    if (expandPhone.pending) setTimeout(() => expandPhone(true), 1500);
+  }, delay);
 }
 function log(text, tone = '') {
   const li = document.createElement('li');
@@ -254,7 +259,7 @@ export function showVideoJudge(onBack, cam = 2) {
   vid.play().catch(() => {});
   zoneAt = 0; root.classList.remove('live');
   items = []; history = []; badSince = null; alerted = false; loops = 0; lastCT = 0;
-  hud('vjLog').replaceChildren(); hud('vjPhone').classList.remove('on'); expandPhone(false);
+  hud('vjLog').replaceChildren(); hud('vjPhone').classList.remove('on'); expandPhone(false); expandPhone.pending = false; document.body.classList.remove('phoneWait');
   hud('vjPhone').onclick = () => expandPhone(!hud('vjPhone').classList.contains('big'));
   hud('vjPhone').onkeydown = e => (e.key === 'Enter' || e.key === ' ') && hud('vjPhone').onclick();
   hud('vjDim').onclick = () => expandPhone(false);

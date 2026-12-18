@@ -4,7 +4,7 @@ import { STORES, EVENTS, GRACE, eventChip, stateOf, status, storeFor, violation,
 import { $, timeline, card, icon, params, ready, tools, modeLabel } from './3d/ui.js';
 import { aerial, frameStore, drawOverlay, drawTile, incidentLabel, flight } from './3d/monitor.js';
 import { axis } from './3d/street.js';
-import { showVideoJudge, hideVideoJudge, prefetchVideoJudge, VIDEO_CAMS } from './3d/videojudge.js?v=0450';
+import { showVideoJudge, hideVideoJudge, prefetchVideoJudge, VIDEO_CAMS } from './3d/videojudge.js?v=0520';
 
 const tick = timeline(true);
 const board = $('#board'), map = $('#map'), feed = $('#feed'), queuePanel = $('#queue');
