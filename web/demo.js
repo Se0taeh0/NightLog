@@ -5,12 +5,12 @@
   const STEPS = [
     { k: '현장', d: '21:43 사당로30길 3D', u: 'gu.html?t=223&pause=1&demo=1' },
     { k: 'CCTV 판정', d: '허가선 밖 → 사장님 알림', u: 'gu.html?t=223&pause=1&view=video&delay=300&demo=1' },
-    { k: '사장님', d: '21:47 자진 시정 기록', u: 'owner.html?store=B&demo=1' },
+    { k: '사장님', d: '알림 → 21:47 자진 시정', u: 'gu.html?t=223&pause=1&view=video&delay=300&phone=1&demo=1' },
     { k: '기록', d: '고칠 수 없는 기록', u: 'admin.html?t=227&demo=1' },
     { k: '민원', d: '기록이 사장님 방패로', u: 'admin.html?desk=1&t=232&demo=1' },
   ];
   const page = location.pathname.split('/').pop().replace('.html', '') || 'index';
-  const step = () => page === 'gu' ? (document.body.dataset.view === 'video' || q.get('view') === 'video' ? 1 : 0)
+  const step = () => page === 'gu' ? (document.body.classList.contains('phoneBig') ? 2 : document.body.dataset.view === 'video' || q.get('view') === 'video' ? 1 : 0)
     : page === 'owner' ? 2 : q.has('desk') ? 4 : 3;
   const bar = document.createElement('nav');
   bar.id = 'demoBar'; bar.setAttribute('aria-label', '시연 진행');
@@ -29,7 +29,16 @@
       + `<a class="nx" href="${STEPS[s + 1]?.u || '#'}" aria-disabled="${s >= STEPS.length - 1}">다음 →</a>`;
     bar.dataset.step = s;
   };
-  const go = d => { const s = Number(bar.dataset.step) + d; if (STEPS[s]) location.href = STEPS[s].u; };
+  // 같은 페이지 안에서 이어지는 전환: ①→② 렌더 비행, ②→③ 폰 확대
+  const inPage = s => {
+    if (page !== 'gu') return false;
+    if (s === 1 && window.NL_goVideo && document.body.dataset.view !== 'video') { window.NL_expandPhone?.(false); window.NL_goVideo(); return true; }
+    if (s === 2 && window.NL_expandPhone && document.body.dataset.view === 'video') { window.NL_expandPhone(true); return true; }
+    if (s === 1 && document.body.classList.contains('phoneBig')) { window.NL_expandPhone(false); return true; }
+    return false;
+  };
+  const go = d => { const s = Number(bar.dataset.step) + d; if (STEPS[s] && !inPage(s)) location.href = STEPS[s].u; };
+  bar.addEventListener('click', e => { const a = e.target.closest('a'); if (!a) return; const i = a.classList.contains('nx') ? Number(bar.dataset.step) + 1 : [...bar.children].indexOf(a); if (inPage(i)) e.preventDefault(); });
   addEventListener('keydown', e => {
     if (e.target.closest?.('input,textarea,select,[contenteditable]')) return;
     if (e.key === 'ArrowRight' || e.key === 'PageDown') { e.preventDefault(); go(1); }

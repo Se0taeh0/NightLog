@@ -240,3 +240,14 @@ body.monitor #cards { grid-template-columns:repeat(3,minmax(0,330px)) }
 #vjHud .vjFoot { font-size:10px; color:#7d8ba0 } #vjHud #vjState { font-size:10px; color:#7d8ba0 }
 #vjHud .vjNote { font-size:11px }
 @media (max-width:800px) { #vjHud { left:10px; right:10px; top:auto; bottom:10px; width:auto; max-height:calc(100% - 330px) } #vjCount b { font-size:22px } }
+
+/* ②→③ 사장님 폰 확대 */
+#vjDim { position:absolute; inset:0; background:#05080ccc; backdrop-filter:blur(10px); opacity:0; pointer-events:none; transition:opacity .7s; z-index:2 }
+#vjDim.on { opacity:1; pointer-events:auto }
+#vjPhone { cursor:pointer; z-index:3; overflow:hidden; transition:transform .9s cubic-bezier(.2,.8,.2,1), opacity .5s, left .9s cubic-bezier(.2,.8,.2,1), bottom .9s cubic-bezier(.2,.8,.2,1), width .9s cubic-bezier(.2,.8,.2,1), height .9s cubic-bezier(.2,.8,.2,1) }
+#vjPhone:not(.big):hover { transform:translateY(-6px) }
+#vjPhone.big { --ph:min(844px, calc(100dvh - 90px)); left:calc(50% - var(--ph) * .2311); bottom:calc((100dvh - var(--ph)) / 2 + 20px); width:calc(var(--ph) * .4621); height:var(--ph); border-radius:54px; border-width:10px; cursor:default; transform:none }
+#vjPhone .ph-app-frame { position:absolute; inset:0; width:100%; height:100%; border:0; border-radius:44px; opacity:0; pointer-events:none; transition:opacity .6s; background:#171a1b }
+#vjPhone.big.app .ph-app-frame { opacity:1; pointer-events:auto }
+#vjPhone.big .ph-time { font-size:72px; margin-top:20px } #vjPhone.big .ph-card { font-size:14px }
+body.phoneBig #vjHud { opacity:.25; transition:opacity .6s }

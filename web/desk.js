@@ -38,6 +38,7 @@
     let since = null; if (atC === 'out' || atC === 'block') { for (let x = c.t; x >= 0; x--) { if (stAt(x) !== atC) { since = x + 1; break; } } }
     const fixAfter = c.store ? EVENTS.find(e => e.s === c.store && e.t > c.t && e.t <= now && (e.k === 'fix' || e.k === 'closed')) : null;
     const lastViol = [...ev].reverse().find(e => e.t <= c.t && (e.k === 'out' || e.k === 'block'));
+    const startViol = [...ev].reverse().find(e => e.t <= c.t && (e.k === 'out' || e.k === 'block') && !e.cont) || lastViol; // 표시용: 이탈 시작 시각
     const lastFix = [...ev].reverse().find(e => e.t <= c.t && (e.k === 'fix' || e.k === 'closed'));
     let v;
     if (!c.store) v = { cls: 'go', head: '기록 없음 · 현장 확인', why: '나이트로그 미참여 업소입니다. 기존 절차대로 현장 확인이 필요합니다.' };
@@ -52,7 +53,7 @@
       const late = EVENTS.find(e => e.s === c.store && e.k === 'closed' && e.t <= c.t);
       v = { cls: 'ok', head: `${hhmm(late.t)} 철수 완료 · 출동 불필요`, why: `접수 시각엔 이미 철수했습니다.${lastViol && lastViol.m.includes('마감') ? ` 다만 마감 후 ${late.t - 360}분 늦게 철수한 기록이 있어 행정지도 근거가 됩니다.` : ''}` };
     }
-    else if (lastViol && lastFix && lastFix.t > lastViol.t) v = { cls: 'ok', head: `${hhmm(lastFix.t)} 이미 자진 시정 · 출동 불필요`, why: `${hhmm(lastViol.t)} 이탈 → ${lastFix.t - lastViol.t}분 만에 시정. 민원 접수(${hhmm(c.t)}) 전에 끝났습니다. 계도 문자로 종결 가능.` };
+    else if (lastViol && lastFix && lastFix.t > lastViol.t) v = { cls: 'ok', head: `${hhmm(lastFix.t)} 이미 자진 시정 · 출동 불필요`, why: `${hhmm(startViol.t)} 이탈 → ${lastFix.t - startViol.t}분 만에 시정. 민원 접수(${hhmm(c.t)}) 전에 끝났습니다. 계도 문자로 종결 가능.` };
     else v = { cls: 'ok', head: '기록상 준수 · 소명 요청', why: '접수 전후 30분 이 업소 기록에 위반이 없습니다. 인근 미참여 업소일 가능성 → 주소 재확인.' };
     return { ev, cc, atC, cur, v, now };
   }
@@ -87,18 +88,58 @@
   dlgEl.addEventListener('close', () => { shown = null; if (!split()) document.body.classList.toggle('anon', $d('[data-role="gu"]').classList.contains('on')); renderStage(); });
 
   // ---------- 그리기 ----------
-  const COL = { prep: '#3a4256', ok: '#3ddc84', out: '#ff4d4f', block: '#ff9f1c', gap: '#8a94a6', closed: '#4c8dff' };
+  const COL = { prep: '#3a3d3b', ok: '#3ddc84', out: '#ff5746', block: '#ff9b3f', gap: '#6f7371', closed: '#c9e3c2' };
   function strip(c) {
     const a = c.t - 40, b = c.t + 20, now = Math.min(T, 600); let h = '';
     for (let x = a; x < b; x += 2) { const st = c.store && x <= now ? statusAt(x)[c.store] : null;
-      h += `<i style="background:${st ? COL[st] : '#1c2333'}" title="${hhmm(x)} ${st ? (KLABEL[st] || st) : '—'}"></i>`; }
+      h += `<i style="background:${st ? COL[st] : '#ffffff10'}" title="${hhmm(x)} ${st ? (KLABEL[st] || st) : '—'}"></i>`; }
     const pos = 100 * (c.t - a) / (b - a);
     const cct = CCTV.filter(x => x.t >= a && x.t < b && x.t <= now).map(x => `<b class="cc" style="left:${100 * (x.t - a) / (b - a)}%" title="${hhmm(x.t)} ${x.tag}">◆</b>`).join('');
-    return `<div class="dstrip">${h}<b class="mk" style="left:${pos}%"></b>${cct}</div><div class="dscale"><span>${hhmm(a)}</span><span>접수 ${hhmm(c.t)}</span><span>${hhmm(b)}</span></div>`;
+    return `<div class="dsec"><span>업소 상태 60분</span><span class="dlegend"><i class="ok"></i>정상 <i class="out"></i>이탈 <i class="block"></i>보행로 <i class="cc">◆</i>공공 CCTV</span></div>
+      <div class="dstrip">${h}<b class="mk" style="left:${pos}%"><em>민원</em></b>${cct}</div><div class="dscale"><span>${hhmm(a)}</span><span>접수 ${hhmm(c.t)}</span><span>${hhmm(b)}</span></div>`;
   }
+  // 큰 사건 타임라인: 업소 기록(EVENTS) + 민원 접수 + 처리안. 선의 색 = 그 구간 업소 상태
+  function timeline(c, j) {
+    const pts = c.store ? j.ev.filter(e => e.t <= j.now).map(e => {
+      const k = e.k === 'fix' ? 'fix' : e.k === 'closed' ? 'closed' : e.cont ? (e.push ? 'push' : 'cont') : 'det';
+      const lab = k === 'det' ? `${KLABEL[e.k]} 감지` : k === 'push' ? '사장님 알림' : k === 'cont' ? `${KLABEL[e.k]} 지속` : k === 'fix' ? '자진 시정' : '철수';
+      return { t: e.t, k, lab, sub: (m => m.includes(' — ') ? m.split(' — ')[1] : m)(e.m.split(' → ')[0]) };
+    }) : [];
+    pts.push({ t: c.t, k: 'cpl', lab: '민원 접수', sub: c.ch });
+    pts.sort((x, y) => x.t - y.t || (x.k === 'cpl') - (y.k === 'cpl'));
+    const endLab = { ok: '종결', go: '출동', check: '현장 확인' }[j.v.cls];
+    let h = '<ol class="dtl">';
+    pts.forEach((p, i) => {
+      const nx = pts[i + 1];
+      const st = c.store && nx ? statusAt(p.t)[c.store] : null;
+      const seg = nx ? `<span class="seg" style="--sc:${st && st !== 'prep' ? COL[st] : '#ffffff2e'}"><small>+${nx.t - p.t}분</small></span>` : `<span class="seg end"></span>`;
+      h += `<li class="${p.k}"><span class="lab">${p.lab}</span><span class="dot"></span>${seg}<time>${hhmm(p.t)}</time><small class="sub">${p.sub}</small></li>`;
+    });
+    h += `<li class="fin ${j.v.cls}"><span class="lab">처리안</span><span class="dot">${j.v.cls === 'ok' ? '✓' : '!'}</span><time>${endLab}</time><small class="sub">${j.v.cls === 'ok' ? '출동 불필요' : '담당자 판단'}</small></li></ol>`;
+    return h;
+  }
+  // 히어로 수치: 감지→시정 분, 시정이 민원보다 몇 분 먼저였는지 (모두 EVENTS에서 계산)
+  function heroNums(c, j) {
+    if (!c.store) return '';
+    const det = [...j.ev].reverse().find(e => e.t <= c.t && (e.k === 'out' || e.k === 'block') && !e.cont) || j.ev.find(e => (e.k === 'out' || e.k === 'block') && !e.cont && e.t <= j.now);
+    if (!det) return '';
+    const fx = j.ev.find(e => e.t > det.t && e.t <= j.now && (e.k === 'fix' || e.k === 'closed'));
+    const n = [];
+    if (fx) n.push([`${fx.t - det.t}<i>분</i>`, `감지 → ${fx.k === 'closed' ? '철수' : '자진 시정'}`]);
+    else n.push([`${j.now - det.t}<i>분</i>`, `${KLABEL[det.k]} 지속 중`]);
+    if (fx && fx.t <= c.t) n.push([`${c.t - fx.t}<i>분</i>`, '민원보다 먼저 해결']);
+    else if (fx) n.push([`${fx.t - c.t}<i>분</i>`, '민원 접수 뒤 해결']);
+    return `<div class="dhnum">${n.map(([b, s]) => `<div><b>${b}</b><span>${s}</span></div>`).join('')}</div>`;
+  }
+  const ring = (pct, col, big, lab) => { const r = 30, L = 2 * Math.PI * r, f = pct == null ? 0 : Math.max(0, Math.min(1, pct / 100));
+    return `<div class="dring"><svg viewBox="0 0 76 76" aria-hidden="true"><circle cx="38" cy="38" r="${r}" class="bg"/><circle cx="38" cy="38" r="${r}" class="fg" style="stroke:${col}" stroke-dasharray="${(f * L).toFixed(1)} ${L.toFixed(1)}"/></svg><div><b>${big}</b><span>${lab}</span></div></div>`; };
   function kpi(list) {
     const res = list.map(c => join(c).v.cls), fast = res.filter(x => x === 'ok').length;
-    return `<div class="dkpi"><div><b>${list.length}</b><span>접수</span></div><div><b>${fast}</b><span>기록으로 바로 종결</span></div><div><b>${res.filter(x => x !== 'ok').length}</b><span>현장 확인·출동</span></div><div><b>${fast * MANHOUR}</b><span>아낀 인시<small>(팀 가정 2인·1시간)</small></span></div></div>`;
+    const nGo = res.filter(x => x === 'go').length, nCk = res.filter(x => x === 'check').length;
+    const comp = compliance(Math.min(T, 600)), selfPct = comp.viol ? Math.round(100 * comp.self / comp.viol) : null;
+    const bar = list.length ? `<div class="dbar">${[['ok', fast, '기록으로 종결'], ['check', nCk, '현장 확인'], ['go', nGo, '출동']].filter(x => x[1]).map(([k, n, l]) => `<span class="${k}" style="flex:${n}" title="${l} ${n}건">${l} ${n}</span>`).join('')}</div>` : '';
+    return `<div class="dkpi"><div><b>${list.length}</b><span>접수</span></div><div class="ok"><b>${fast}</b><span>기록으로 바로 종결</span></div><div><b>${res.filter(x => x !== 'ok').length}</b><span>현장 확인·출동</span></div><div><b>${fast * MANHOUR}</b><span>아낀 인시<small>(팀 가정 2인·1시간)</small></span></div></div>
+      <div class="dviz">${ring(comp.rate, '#3ddc84', comp.rate == null ? '—' : comp.rate + '<i>%</i>', '오늘 밤 허가선 안 준수율')}${ring(selfPct, '#c9e3c2', comp.viol ? `${comp.self}<i>/${comp.viol}</i>` : '—', '이탈 중 자진 시정')}<div class="dbarw"><span class="dsl">민원 처리안 분포</span>${bar || '<span class="dsl">접수 없음</span>'}</div></div>`;
   }
   function render() {
     const box = $d('#desk'); if (!box || box.hidden) return;
@@ -108,22 +149,25 @@
     let detail = '<p class="dhint">민원을 누르면 접수 시각 전후 업소 기록과 공공 CCTV 상황을 시간으로 맞춰 보여 줘요.</p>';
     if (c) {
       const j = join(c);
-      detail = `<div class="dcase">
-        <div class="dverdict ${j.v.cls}">${j.v.head}</div><p class="dwhy">${j.v.why}</p>
+      detail = `<div class="dcase ${j.v.cls}">
+        <div class="dhero"><div><div class="dverdict ${j.v.cls}"><span class="vd"></span>${j.v.head}</div><p class="dwhy">${j.v.why}</p></div>${heroNums(c, j)}</div>
+        <div class="dsec"><span>사건 타임라인 · ${c.store ? S[c.store].name : c.addr}</span></div>
+        ${timeline(c, j)}
         ${strip(c)}
         <div class="dcols">
-          <div><h4>📞 민원</h4><p><b>${hhmm(c.t)}</b> ${c.ch}<br>${c.addr}<br>“${c.text}”<br><small>${TYPE[c.type]}</small></p></div>
-          <div><h4>📒 업소 기록 <small>${c.store ? '(사전 동의 · 자동 첨부)' : ''}</small></h4>${c.store ? `<ul>${j.ev.length ? j.ev.map(e => `<li><b>${hhmm(e.t)}</b> ${KLABEL[e.k]} — ${e.m.split(' → ')[0]}</li>`).join('') : '<li>접수 전후 30분 이벤트 없음 · 정상</li>'}</ul>` : '<p>미참여 업소 — 기록 없음</p>'}</div>
-          <div><h4>🎥 공공 AI CCTV <small>(연동 예시)</small></h4><ul>${j.cc.length ? j.cc.map(x => `<li><b>${hhmm(x.t)}</b> ${x.cam}: ${x.tag}</li>`).join('') : '<li>같은 시간 감지 없음</li>'}</ul></div>
+          <div><h4>민원</h4><p><b>${hhmm(c.t)}</b> ${c.ch}<br>${c.addr}<br>“${c.text}”<br><small>${TYPE[c.type]}</small></p></div>
+          <div><h4>업소 기록 <small>${c.store ? '사전 동의 · 자동 첨부' : ''}</small></h4>${c.store ? `<ul>${j.ev.length ? j.ev.map(e => `<li><b>${hhmm(e.t)}</b> ${KLABEL[e.k]} — ${e.m.split(' → ')[0]}</li>`).join('') : '<li>접수 전후 30분 이벤트 없음 · 정상</li>'}</ul>` : '<p>미참여 업소 — 기록 없음</p>'}</div>
+          <div><h4>공공 AI CCTV <small>연동 예시</small></h4><ul>${j.cc.length ? j.cc.map(x => `<li><b>${hhmm(x.t)}</b> ${x.cam}: ${x.tag}</li>`).join('') : '<li>같은 시간 감지 없음</li>'}</ul></div>
         </div>
         <div class="dact">
-          ${scenes(c).map(e => `<button data-cam="${e.t}" class="${shown && shown.t === e.t ? 'cur' : ''} ${e.k === 'out' || e.k === 'block' ? 'bad' : ''}">🎥 ${hhmm(e.t)} ${KLABEL[e.k]}${e.t < c.t ? ` (접수 ${c.t - e.t}분 전)` : e.t > c.t ? ` (접수 ${e.t - c.t}분 뒤)` : ''}</button>`).join('')}
-          <button data-done="종결(계도 문자)">계도 문자로 종결</button><button data-done="현장 출동">현장 출동</button><button data-done="업소에 소명 요청">소명 요청</button>
+          ${scenes(c).map(e => `<button data-cam="${e.t}" class="${shown && shown.t === e.t ? 'cur' : ''} ${e.k === 'out' || e.k === 'block' ? 'bad' : ''}">▶ ${hhmm(e.t)} ${KLABEL[e.k]}${e.t < c.t ? ` (접수 ${c.t - e.t}분 전)` : e.t > c.t ? ` (접수 ${e.t - c.t}분 뒤)` : ''}</button>`).join('')}
+          <span class="dsp"></span><button data-done="종결(계도 문자)" class="${j.v.cls === 'ok' ? 'pri' : ''}">계도 문자로 종결</button><button data-done="현장 출동" class="${j.v.cls === 'go' ? 'pri go' : ''}">현장 출동</button><button data-done="업소에 소명 요청">소명 요청</button>
         </div>
         ${done[c.id] ? `<p class="ddone">✔ 처리: ${done[c.id]}</p>` : ''}
       </div>`;
     }
     box.querySelector('.dbody').innerHTML = `${kpi(list)}
+      <div class="dsec"><span>접수 민원 ${list.length}건</span></div>
       <ol class="dlist">${list.slice().reverse().map(x => { const v = join(x).v; return `<li data-id="${x.id}" class="${x.id === sel ? 'on' : ''}"><span class="dtag ${v.cls}"></span><b>${hhmm(x.t)}</b> ${TYPE[x.type]} · ${x.addr.replace('사당로30길 ', '')}<br><small>${v.head}${done[x.id] ? ' · ✔' + done[x.id] : ''}</small></li>`; }).join('') || '<li class="empty">아직 접수된 민원이 없어요. 시계를 21:50 뒤로 옮겨 보세요.</li>'}</ol>
       ${detail}
       <details class="dai"><summary>서울시 AI CCTV 전환에 붙이는 방법</summary>
@@ -134,7 +178,7 @@
   }
 
   // ---------- 붙이기 ----------
-  const btn = document.createElement('button'); btn.id = 'deskBtn'; btn.className = 'deskbtn'; btn.textContent = '📋 민원 처리';
+  const btn = document.createElement('button'); btn.id = 'deskBtn'; btn.className = 'deskbtn'; btn.textContent = '민원 처리';
   $d('header .roles').after(btn);
   const box = document.createElement('aside'); box.id = 'desk'; box.hidden = true; box.setAttribute('aria-label', '구청 민원 처리 데스크');
   box.innerHTML = `<div class="dhead"><b>민원 처리 데스크</b> <span class="data-badge simulation-badge">구청 담당자 · 시뮬레이션</span><button class="dclose" aria-label="닫기">✕</button></div><div class="dbody"></div>`;
