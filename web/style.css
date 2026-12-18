@@ -63,3 +63,9 @@ dialog::backdrop{background:#000a}
 .city .bars i{flex:1;border-radius:2px 2px 0 0;opacity:.55}.city .bars i.now{opacity:1;outline:2px solid #fff}
 .city .hrs{display:flex;gap:2px;font-size:9px;color:#8b96ab}.city .hrs span{flex:1;text-align:center}
 .live{display:inline-block;background:#ff4d4f;color:#fff;font-size:10px;padding:1px 6px;border-radius:8px;margin-left:4px;vertical-align:2px}
+.livebtn{color:#ff6b6e!important;font-weight:700}
+.livebtn.on{background:#ff4d4f!important;color:#fff!important;border-color:#ff4d4f!important;animation:pulse 1.5s infinite}
+.exitd{background:transparent;border:2px solid #4c8dff}
+.ln{display:inline-block;width:16px;height:4px;background:linear-gradient(90deg,#3ddc84,#ffd166,#ff4d4f);margin-right:4px;vertical-align:2px}
+.live-grid{display:grid;grid-template-columns:1fr 1fr;gap:4px;margin:8px 0 4px}
+.live-grid div{background:#0f1420;border-radius:6px;padding:4px 6px}.live-grid small{display:block;font-size:10px}.live-grid b{font-size:13px}.live-grid i{font-style:normal;font-size:10px;color:#ffd166}
