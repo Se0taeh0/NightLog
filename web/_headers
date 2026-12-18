@@ -4,3 +4,7 @@
   Cache-Control: no-cache
 /app.js
   Cache-Control: public, max-age=300
+/live.html
+  Cache-Control: no-cache
+/models/*
+  Cache-Control: public, max-age=604800, immutable
