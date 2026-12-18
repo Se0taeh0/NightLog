@@ -106,26 +106,49 @@ function anonNote() { note('구청에는 골목 집계만 공개합니다. 동�
 const map=L.map('map',{zoomControl:false,zoomSnap:.1,zoomDelta:.5,maxZoom:19});
 const coords=s=>[s.lat,s.lon];
 function fit() {
-  map.fitBounds(STORES.map(coords),{paddingTopLeft:[36,75],paddingBottomRight:[36,82],maxZoom:18,animate:false});
+  const pad=map.getSize().y<450?30:68;
+  map.fitBounds(STORES.map(coords),{padding:[32,pad],maxZoom:18,animate:false});
 }
 fit();
-const tiles=L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{
-  maxZoom:19,className:'darktiles',attribution:'© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
-});
-// 래스터 타일에 포함된 실제 상호도 구청에는 노출하지 않는다.
+const osmCredit='© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>';
 const streetsOnly=L.layerGroup();
-streetsOnly.getAttribution=tiles.getAttribution.bind(tiles);
+streetsOnly.getAttribution=()=>osmCredit;
 map.createPane('roads').style.zIndex=250;
-function chooseBase() {
-  const anon=role==='gu';
-  (anon?tiles:streetsOnly).remove();
-  (anon?streetsOnly:tiles).addTo(map);
+const tileUrl='https://{s}.basemaps.cartocdn.com/dark_nolabels/{z}/{x}/{y}{r}.png';
+const tiles=L.tileLayer(tileUrl,{
+  maxZoom:19,subdomains:'abcd',attribution:osmCredit+' © <a href="https://carto.com/attributions">CARTO</a>'
+});
+// 타일 한 장만 유실되어도 동일한 무상호 도로 배경으로 전환한다.
+tiles.once('tileerror',()=>{
+  tiles.remove();
+  streetsOnly.addTo(map);
+});
+// CARTO가 오류 대신 모든 좌표에 같은 키 안내 PNG를 보낼 수 있다.
+// 사당역 인근의 서로 다른 두 타일을 확인할 때까지 로컬 도로를 유지한다.
+async function loadBasemap() {
+  const z=Math.round(map.getZoom());
+  const center=map.project(map.getCenter(),z).divideBy(256).floor();
+  const probe=async x=>{
+    const url=L.Util.template(tileUrl,{s:'a',z,x,y:center.y,r:L.Browser.retina?'@2x':''});
+    const response=await fetch(url,{signal:AbortSignal.timeout(4000)});
+    if(!response.ok||!response.headers.get('content-type')?.startsWith('image/')) return null;
+    return new Uint8Array(await response.arrayBuffer());
+  };
+  try {
+    const [a,b]=await Promise.all([probe(center.x),probe(center.x+1)]);
+    if(!a?.length||!b?.length||(a.length===b.length && a.every((byte,i)=>byte===b[i]))) return;
+    streetsOnly.remove();
+    tiles.addTo(map);
+  } catch { /* 연결 실패 시 로컬 배경 유지 */ }
 }
+streetsOnly.addTo(map);
+loadBasemap();
+map.attributionControl.setPrefix(false);
 function drawRoads() {
   const style={pane:'roads',interactive:false,opacity:1};
   for(const r of ROADS) {
     const main=r.n==='사당로30길';
-    const width=main?26:({primary:35,tertiary:17,residential:11,service:7})[r.h]||3;
+    const width=main?21:({primary:28,tertiary:14,residential:9,service:6})[r.h]||3;
     L.polyline(r.g,{...style,weight:width,color:main?'#2d4156':'#25303e'}).addTo(streetsOnly);
     if(width>8) L.polyline(r.g,{...style,weight:1,color:'#526174',dashArray:'6 6'}).addTo(streetsOnly);
   }
@@ -136,9 +159,7 @@ $('#minus').onclick=()=>map.zoomOut(.5);
 const layers={};
 for (const id of ['restaurants','noise','fov','traffic']) {
   const check=$('#'+id), layer=layers[id]=L.layerGroup();
-  check.onchange=()=>{ if(check.checked) layer.addTo(map); else layer.remove();
-    if(id==='noise') $('.slip').hidden=!check.checked;
-  };
+  check.onchange=()=>check.checked ? layer.addTo(map) : layer.remove();
   check.onchange();
 }
 const pole=[37.47824,lonAt(37.47824)];
@@ -157,15 +178,16 @@ function makePins() {
   for(const s of STORES) {
     const named=visible(s.id), inView=!!NAMES[s.id], label=NAMES[s.id]||s.name;
     const icon=L.divIcon({className:'shop',iconSize:[28,28],html:
-      `<div class="pin${named&&inView?'':' outside'}">${named?s.id:''}</div>`+
+      `<div class="pin${named&&inView?'':' outside'}">${named&&inView?s.id:''}</div>`+
       (named&&inView?`<span class="pinlabel ${s.side<0?'left':''}">${label}</span>`:'')});
-    const marker=L.marker(coords(s),{icon,title:named?label:''}).addTo(map);
+    const marker=L.marker(coords(s),{icon,title:named&&inView?label:''}).addTo(map);
     marker.getElement().setAttribute('aria-label',named?label:'익명 점포');
     marker.on('click',()=>{
       if(role==='gu') return anonNote();
       if(!visible(s.id)) return note('다른 점포의 정보는 비공개입니다.');
       if(!inView) return note(label+' · 전봇대 01 시야 밖');
-      selectStore(s.id);
+      showTab($('#storesTab'));
+      selectStore(focusId===s.id?null:s.id);
     });
     markers.set(s.id,marker);
   }
@@ -206,7 +228,6 @@ function stepWalker(w, dt) {
 
 
 new ResizeObserver(()=>{map.invalidateSize();resize();}).observe($('#mapwrap'));
-$('#pedestrians').onchange=()=>cv.hidden=!$('#pedestrians').checked;
 let spawnAcc=0;
 function walk(dt) {
   if(!ROADS.length || cv.hidden) return;
@@ -242,19 +263,12 @@ const source=d=>d?.live?'실시간':'저장본';
 const node=(tag,value)=>{const el=document.createElement(tag);el.textContent=value;return el;};
 function noiseMap() {
   layers.noise.clearLayers();
-  $('#sensors').replaceChildren();
   for(const s of sensors()) {
-    const btn=node('button',street(s));
-    btn.append(node('b',s.noise_avg+' dB'));
-    $('#sensors').append(btn);
-    if(!Number.isFinite(s.lat)||!Number.isFinite(s.lon)) {btn.disabled=true;continue;}
+    if(!Number.isFinite(s.lat)||!Number.isFinite(s.lon)) continue;
     const pos=[s.lat,s.lon];
     L.marker(pos,{icon:L.divIcon({className:'meter',iconSize:[72,28],html:'▥　'+s.noise_avg+' dB'})})
       .bindTooltip(node('span',street(s))).addTo(layers.noise);
-    btn.onclick=()=>map.setView(pos,18);
   }
-  const values=Object.values(SDOT?.baseline?.by_hour||{});
-  $('#baseline').textContent=values.length?'기준선 '+range(values)+' dB':'기준선 자료 없음';
 }
 function trafficMap() {
   layers.traffic.clearLayers();
@@ -290,19 +304,17 @@ function renderData() {
   const c=cityNow(), p=popAt(T), count=p?Math.round(p.fs).toLocaleString('ko-KR')+'명':'—';
   $('#cityLv').textContent=c?.level||'—';
   $('#cityLv').style.color=alertMin()===1?colors.block:colors.ok;
-  $('#cityRange').textContent=c?`${(c.min/10000).toFixed(1)}~${(c.max/10000).toFixed(1)}만 명`:'';
-  $('#pop').textContent=LIVE && CITY ? `${source(CITY)} · 사당역 10분 하차 ${(CITY.sub?.off10||0)+(CITY.bus?.off10||0)}명 · 보행 점은 연출` :
-    `사당제1동 생활인구 ${count} · 금·토 시간대 평균 보간 · 보행 점은 연출`;
-  if(role==='gu') return;
+  const cityRange=c?`${(c.min/10000).toFixed(1)}~${(c.max/10000).toFixed(1)}만 명`:'';
+  $('.station').title=[cityRange,c?source(CITY):'',c!==CITY?'시간대 예측':''].filter(Boolean).join(' · ');
   const train=(line,dir)=>TRAINS?.trains?.find(t=>t.line===line+'호선'&&t.dir===dir&&t.dow==='평일')?.last||'—';
   const rows=sensors(), values=rows.map(s=>s.noise_avg);
   const data=[
-    ['혼잡도',c?.level,`${source(CITY)}${c!==CITY?' 예측':''} · 이탈 알림 ${alertMin()===1?'3분 → 1분 자동 단축':'기본 3분'}`,'서울시 실시간 도시데이터 · OA-21285',stamp(CITY)],
-    ['생활인구',count,'금·토 00~03시 단속 공백 보강','서울 생활인구 행정동 · OA-23016','저장본 · 2026년 11월 금·토 평균'],
-    ['평일 막차',`2호선 ${train(2,'내선')} · ${train(2,'외선')}`,`4호선 ${train(4,'상행')} · ${train(4,'하행')} 이후 철수 확인`,TRAINS?.source,stamp(TRAINS)],
-    ['거리 소음',values.length?range(values)+' dB':'—',rows.map(s=>street(s)+' '+s.noise_avg).join(' · ')+' · 개별 업소 측정 아님',SDOT?.source,stamp(SDOT)],
-    ['추정매출',SALES?`야간 ${(SALES.night_share_pub*100).toFixed(1)}%`:'—','호프·간이주점 21~06시 · 분기 상권 추정',SALES?.source,stamp(SALES)],
-    ['일반음식점 인허가',RESTN?.pts?RESTN.pts.length+'곳':'—','사당1동 주변 실위치와 관제 대상 대조',RESTN?.source,stamp(RESTN)]
+    ['혼잡도',c?.level,`이탈 알림 ${alertMin()===1?'3분 → 1분':'기본 3분'}`,'서울시 실시간 도시데이터 · OA-21285',stamp(CITY)],
+    ['생활인구',count,'사당1동 · 금·토 평균','서울 생활인구 행정동 · OA-23016','저장본 · 2026년 11월 기준'],
+    ['평일 막차',`2호선 ${train(2,'내선')} · ${train(2,'외선')}`,`4호선 ${train(4,'상행')} · ${train(4,'하행')}`,'서울교통공사 첫차·막차 · OA-15492',stamp(TRAINS)],
+    ['S-DoT',values.length?range(values)+' dB':'—',rows.map(s=>street(s)+' '+s.noise_avg).join(' · '),'S-DoT 환경정보 · OA-22833',stamp(SDOT)],
+    ['야간매출',SALES?`${(SALES.night_share_pub*100).toFixed(1)}%`:'—','호프·간이주점 · 21~06시','추정매출 상권 · OA-15572',stamp(SALES)],
+    ['인허가',RESTN?.pts?RESTN.pts.length+'곳':'—','사당1동 주변 일반음식점','동작구 일반음식점 인허가 · OA-18671',stamp(RESTN)]
   ];
   const grid=$('.sources'), sheet=$('#citations');
   grid.replaceChildren();sheet.replaceChildren();
@@ -310,7 +322,8 @@ function renderData() {
     const cell=node('div',''),row=node('p','');
     cell.append(node('b',label),node('strong',value||'—'),node('small',explain));
     row.append(node('b',label),node('span',origin||'—'),node('small',date));
-    grid.append(cell);sheet.append(row);
+    if(role!=='gu') grid.append(cell);
+    sheet.append(row);
   }
 }
 function renderDistrict() {
@@ -358,17 +371,12 @@ function selectStore(id) {
   if(role==='gu') return;
   focusId=role==='owner'?'B':id;
   held=null;
-  $('#all').disabled=role==='owner';
-  $('#all').classList.toggle('on',!focusId);
-  $('#focus').classList.toggle('on',!!focusId);
   canvas.classList.toggle('editing',!!focusId);
   for(const card of $('.tags').children) card.setAttribute('aria-pressed',String(card.dataset.store===focusId));
   syncInputs();
   drawStage(true);
   paintPins();
 }
-$('#all').onclick=()=>selectStore(null);
-$('#focus').onclick=()=>selectStore(focusId||scene?.g.default_store||'B');
 sceneSelect.onchange=()=>{
   const e=clips().find(e=>e.cam.v===sceneSelect.value);
   if(e) jump(e);
@@ -455,12 +463,12 @@ function judgeFrame(index) {
       const item=z.results.filter(o=>o.v===z.status).sort((a,b)=>b.cm-a.cm)[0];
       const action=['late','block','out'].includes(z.status)?' · 안으로 옮겨 주세요.':'';
       const summary=item?.label.replace(/ \(±\d+cm\)/,'')||'판정 대상 없음';
-      $('#preview').textContent=`🔔 나이트로그 [${z.short}] ${summary}${action}`;
+      $('#preview').textContent=`${summary}${action}`;
     }
   }
   pixels.sort((a,b)=>a-b);
   const i=Math.floor(pixels.length/2), median=pixels.length%2?pixels[i]:(pixels[i-1]+pixels[i])/2;
-  $('#precision').textContent=(Number.isFinite(median)?'1px ≈ '+median.toFixed(1)+'cm':'거리 미산정')+' · 축척 ±'+g.scale.uncertainty_pct+'%';
+  $('#precision').textContent=(Number.isFinite(median)?'1px ≈ '+median.toFixed(1)+'cm':'거리 미산정')+' · 축척 ±'+g.scale.uncertainty_pct+'% · ';
   paintPins();
 }
 const signed=n=>(n>0?'+':'')+n;
@@ -498,12 +506,18 @@ function drawStage(force=false) {
     if(focusId&&!active) continue;
     for(const o of z.results) {
       const color=colors[o.v];
-      dot(xy(o.p),color,3);
-      if(o.v==='ok'&&!active) continue;
       const [x,y,r,b]=o.item.b;
+      if(o.v==='unknown') {
+        c.save();
+        c.setLineDash([3,4]);c.strokeStyle='#d1dbe49c';c.lineWidth=1;
+        c.strokeRect(x*w,y*h,(r-x)*w,(b-y)*h);
+        c.restore();
+        continue;
+      }
+      if(o.v==='ok'&&!active) { dot(xy(o.p),color,2.2);continue; }
       c.strokeStyle=color;c.lineWidth=1.6;
       c.strokeRect(x*w,y*h,(r-x)*w,(b-y)*h);
-      if(o.v!=='ok'||active) badges.push({x:(z.store_side==='left'?r:x)*w,y:(y+b)*h/2,
+      badges.push({x:(z.store_side==='left'?r:x)*w,y:(y+b)*h/2,
         dir:z.store_side==='left'?1:-1,color,text:`${active?o.num:z.id} ${signed(o.cm)}cm`,priority:o.v!=='ok'});
     }
   }
@@ -651,13 +665,6 @@ $('#verify').onclick=async()=>{
   drawChain();renderDistrict();
   if(role!=='gu') note(!chain.length?'검증할 기록이 없습니다.':lastVerifyOk?'검증 통과 · 사장님 폰 사본과 일치':broken>=0?'변조 적발 · 해시 연결이 끊겼습니다.':'변조 적발 · 사장님 폰 사본과 다릅니다.');
 };
-$('#records').onclick=()=>{
-  if(role==='gu') return;
-  const panel=$('#chainPanel');
-  panel.hidden=!panel.hidden;
-  $('#records').setAttribute('aria-expanded',String(!panel.hidden));
-  if(!panel.hidden) panel.scrollIntoView({block:'nearest'});
-};
 $('#report').onclick=()=>{
   if(role==='gu') return;
   if(tampered || !lastVerifyOk) return note('무결성을 확인할 수 없어 소명 리포트를 열 수 없습니다.');
@@ -720,23 +727,33 @@ function watchDesk() {
 }
 addEventListener('DOMContentLoaded',watchDesk);
 
-function toggleFeed(open) {
-  const drawer=$('#feedDrawer');
-  drawer.inert=!open;
-  $('#feedBtn').setAttribute('aria-expanded',String(open));
+const tabs=[...document.querySelectorAll('#tabs button')];
+function showTab(active) {
+  for(const tab of tabs) {
+    const selected=tab===active;
+    tab.setAttribute('aria-selected',String(selected));
+    tab.tabIndex=selected?0:-1;
+    document.getElementById(tab.getAttribute('aria-controls')).hidden=!selected;
+  }
 }
-$('#feedBtn').onclick=()=>toggleFeed($('#feedDrawer').inert && role!=='gu');
-$('#feedDrawer button').onclick=()=>toggleFeed(false);
+tabs.forEach((tab,i)=>{
+  tab.onclick=()=>showTab(tab);
+  tab.onkeydown=ev=>{
+    const next={ArrowLeft:(i+tabs.length-1)%tabs.length,ArrowRight:(i+1)%tabs.length,Home:0,End:tabs.length-1}[ev.key];
+    if(next==null) return;
+    ev.preventDefault();tabs[next].focus();showTab(tabs[next]);
+  };
+});
 $('#sourceMenu button').onclick=()=>$('#sourceMenu').open=false;
 document.addEventListener('click',ev=>{
   for(const root of [$('#layerMenu'),$('#sourceMenu')]) if(!root.contains(ev.target)) root.open=false;
 });
 document.addEventListener('keydown',ev=>{
-  if(ev.key==='Escape') { toggleFeed(false);$('#sourceMenu').open=$('#layerMenu').open=false; }
+  if(ev.key==='Escape') { $('#sourceMenu').open=$('#layerMenu').open=false; }
 });
 function jump(e) {
   if(role==='gu'||(e.s!=='*'&&!visible(e.s))) return;
-  toggleFeed(false);playing=LIVE=false;
+  showTab($('#storesTab'));playing=LIVE=false;
   T=e.t;
   if(focusId&&e.s!=='*') focusId=NAMES[e.s]?e.s:null;
   sceneKey='';refresh();
@@ -750,7 +767,7 @@ function feed() {
     if(e.t>T || (e.s!=='*'&&!visible(e.s))) continue;
     const li=node('li',''),b=node('button','');
     b.append(node('time',hhmm(e.t)),node('b',NAMES[e.s]||S[e.s]?.name||'골목'),node('span',e.m));
-    b.onclick=()=>jump(e);li.append(b);list.prepend(li);
+    b.onclick=()=>{jump(e);$('.heading').scrollIntoView({block:'nearest'});};li.append(b);list.prepend(li);
     if(role==='owner' && (e.push||e.pm)) inbox.prepend(node('li',hhmm(e.t)+'　'+(e.pm||e.m)));
   }
   if(!list.children.length) list.append(node('li','아직 이벤트가 없습니다.'));
@@ -758,9 +775,9 @@ function feed() {
 }
 function setRole(next) {
   if(deskOpen()) $('#deskBtn').click();
-  clearCam();stopStage();toggleFeed(false);
+  clearCam();stopStage();showTab($('#storesTab'));
   $('#toasts').textContent='';
-  $('#sourceMenu').open=false;$('#chainPanel').hidden=true;$('#records').setAttribute('aria-expanded','false');
+  $('#sourceMenu').open=$('#layerMenu').open=false;
   role=next;focusId=role==='owner'?'B':null;
   const anon=role==='gu';
   // desk.js는 첫 [data-role=gu]의 .on을 읽고 Geo는 body의 owner 값을 읽는다.
@@ -778,7 +795,7 @@ function setRole(next) {
   $('#report').disabled=anon;
   $('.camlink').hidden=anon;
   $('#rightCol').scrollTop=0;
-  chooseBase();buildCards();makePins();drawChain();refresh();
+  buildCards();makePins();drawChain();refresh();
 }
 for(const b of document.querySelectorAll('.roles button')) b.onclick=()=>{if(role!==b.dataset.role) setRole(b.dataset.role);};
 
@@ -789,13 +806,11 @@ $('#play').onclick=()=>{LIVE=false;if(T>=600) T=0;playing=!playing;refresh();};
 slider.oninput=()=>{playing=LIVE=false;T=+slider.value;refresh();};
 function clock() {
   const time=timeLabel();
-  const date=LIVE?kst().slice(0,10).replaceAll('-','.'):T>=360?'2026.12.19':'2026.12.18';
-  $('#hdrClock').textContent=date+'　'+time;
   $('#clock').textContent=time;
   $('#liveBtn').classList.toggle('on',LIVE);
-  $('#mode').textContent=LIVE?'현재 시각':'시뮬레이션';
   $('#play').textContent=playing?'Ⅱ':'▶';
-  slider.value=T;slider.style.setProperty('--t',T/6+'%');
+  slider.value=T;slider.setAttribute('aria-valuetext',time);
+  $('#liveBtn').setAttribute('aria-pressed',String(LIVE));
 }
 function refresh() {
   if(LIVE) {
@@ -808,7 +823,7 @@ let last=performance.now(),elapsed=0;
 function frame(now) {
   const dt=Math.min(100,now-last);last=now;
   if(playing) {
-    elapsed+=dt*Number($('#speed').value);
+    elapsed+=dt*3; // 초당 3분
     if(elapsed>=1000) {
       T=Math.min(600,T+Math.floor(elapsed/1000));elapsed%=1000;
       if(T===600) playing=false;

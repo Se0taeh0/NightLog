@@ -5,77 +5,76 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>나이트로그 · 사당1동 공간 관제</title>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
-<link rel="stylesheet" href="district-report.css?v=12182340">
-<link rel="stylesheet" href="console.css?v=12182340">
-<link rel="stylesheet" href="geo.css?v=12182340">
-<link rel="stylesheet" href="desk.css?v=12182340">
+<link rel="stylesheet" href="district-report.css?v=12190005">
+<link rel="stylesheet" href="console.css?v=12190005">
+<link rel="stylesheet" href="geo.css?v=12190005">
+<link rel="stylesheet" href="desk.css?v=12190005">
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
   <symbol id="layers" viewBox="0 0 24 24"><path d="M2 8L12 3L22 8L12 13ZM2 12L12 17L22 12M2 16L12 21L22 16"/></symbol>
   <symbol id="camera" viewBox="0 0 24 24"><path d="M2 5H16V19H2ZM16 10L22 6V18L16 14Z"/></symbol>
-  <symbol id="locate" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 1V6M12 18V23M1 12H6M18 12H23"/></symbol>
 </svg>
 <header class="row">
   <strong class="brand row"><svg width="23" height="22" viewBox="0 0 23 22"><path fill="currentColor" d="M0 0H5L18 15V2H23V22H18L5 7V22H0Z"/><path fill="#66c397" d="M0 0H5V5H0Z"/></svg>나이트로그</strong>
-  <strong class="sectionTitle row"><svg class="icon" viewBox="0 0 24 24"><path d="M2 5L9 2L16 5L22 2V19L16 22L9 19L2 22ZM9 2V19M16 5V22"/></svg>공간 관제</strong>
-  <span class="crumb">서울특별시　/　동작구　/　<b>사당1동</b></span>
-  <details id="layerMenu">
-    <summary class="row"><svg class="icon"><use href="#layers"/></svg>지도 레이어</summary>
-    <div class="panel">
-      <label><input type="checkbox" id="restaurants"> 실제 인허가 음식점</label>
-      <label><input type="checkbox" id="noise" checked> S-DoT 소음 센서</label>
-      <label><input type="checkbox" id="pedestrians" checked> 생활인구 보행 점</label>
-      <label><input type="checkbox" id="fov" checked> 전봇대 시야각</label>
-      <label><input type="checkbox" id="traffic"> 도로 소통</label>
-    </div>
-  </details>
-  <time id="hdrClock"></time>
+  <span class="place">사당1동</span>
   <div class="roles row" role="tablist" aria-label="역할 전환">
     <button data-role="council" class="on" role="tab">운영 관제</button>
     <button data-role="gu" role="tab">구청 익명</button>
     <button data-role="owner" role="tab">B포차 사장님</button>
   </div>
-  <a class="camlink" href="live.html">📷 내 카메라</a>
+  <a class="camlink" href="live.html"><svg class="icon"><use href="#camera"/></svg>내 카메라</a>
+  <details id="sourceMenu">
+    <summary aria-label="정보와 출처" title="정보와 출처"><svg class="icon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v6m0-10v1"/></svg></summary>
+    <section class="sheet panel">
+      <div class="row"><h2>관제 정보와 출처</h2><button aria-label="닫기">✕</button></div>
+      <p>합성 CCTV 시뮬레이션 · YOLOv8l-worldv2 실인식<br>원본 영상 저장 0건 · 인물(person) 자동 제외</p>
+      <p><span id="precision"></span>경계 근처(5cm/2px) 판정 불가</p>
+      <p>점포 위치와 시야각, 사건은 시연용입니다. 보행 점의 수는 인구 규모에 맞추고 움직임은 연출했습니다. 알림과 휴대폰 사본 대조는 이 브라우저에서만 시뮬레이션합니다.</p>
+      <h3>서울 열린데이터 6종</h3>
+      <div id="citations"></div>
+      <p>소음은 거리 센서의 측정값이며 매출은 분기별 상권 추정치입니다. 개별 업소의 수치로 해석할 수 없습니다.</p>
+    </section>
+  </details>
 </header>
 <main id="console">
   <section id="mapCol" aria-label="사당1동 지도와 시각">
     <div id="mapwrap">
       <div id="map" aria-label="사당1동 먹자골목 지도"></div>
       <canvas id="walkers" aria-hidden="true"></canvas>
-      <div class="maptop row"><svg class="icon"><use href="#locate"/></svg><strong>사당로30길</strong><span>점포 8곳　·　시야 내 4곳</span><button id="liveBtn">● 지금</button></div>
       <div class="zoom">
         <button id="plus" aria-label="확대">＋</button><button id="minus" aria-label="축소">−</button>
-        <button id="home" aria-label="지도 초기화"><svg class="icon"><use href="#locate"/></svg></button>
-      </div>
-      <section class="slip" tabindex="0"><b>S-DoT　거리 소음</b><div id="sensors"></div><small id="baseline"></small><small>개별 업소 측정 아님</small></section>
-      <div class="keymap row">
-        <span class="ok">정상</span><span class="out">이탈</span><span class="block">침범</span><span class="gap">공백</span><span class="closed">철수</span><span class="outside">시야 밖</span>
-        <small>••• 생활인구 흐름</small><small>위치·시야 모식도</small>
+        <button id="home" aria-label="지도 초기화" title="홈"><svg class="icon" viewBox="0 0 24 24"><path d="M3 11 12 3l9 8v10h-7v-7h-4v7H3Z"/></svg></button>
+        <details id="layerMenu">
+          <summary aria-label="지도 레이어" title="레이어"><svg class="icon"><use href="#layers"/></svg></summary>
+          <div class="panel">
+            <label><input type="checkbox" id="restaurants"> 인허가 음식점</label>
+            <label><input type="checkbox" id="noise"> S-DoT 소음 핀</label>
+            <label><input type="checkbox" id="traffic"> 도로 소통</label>
+            <label><input type="checkbox" id="fov" checked> 전봇대 시야각</label>
+          </div>
+        </details>
       </div>
     </div>
-    <div class="slider">
-      <div class="row"><button id="play" aria-label="시간 재생 또는 일시정지">▶</button>
-        <select id="speed" aria-label="초당 경과 시간"><option value="1">1분/초</option><option value="3" selected>3분/초</option><option value="6">6분/초</option><option value="15">15분/초</option></select>
-        <b id="clock">21:43</b><small id="mode">시뮬레이션</small>
-        <span class="station">사당역</span><b id="cityLv">—</b><small id="cityRange"></small>
-      </div>
-      <div class="rail"><svg id="ticks" viewBox="0 0 600 14" preserveAspectRatio="none" aria-hidden="true"></svg>
+    <div class="slider row">
+      <button id="play" aria-label="시간 재생 또는 일시정지">▶</button>
+      <b id="clock">21:43</b>
+      <div class="rail">
+        <svg id="ticks" viewBox="0 0 600 14" preserveAspectRatio="none" aria-hidden="true"></svg>
         <input id="slider" type="range" min="0" max="600" value="223" aria-label="시각 18시부터 04시">
+        <div class="labels"><span>18:00</span><span>04:00</span></div>
       </div>
-      <div class="labels"><span>18:00</span><span>21:00</span><span>00:00</span><span>03:00</span><span>04:00</span></div>
-      <small id="pop"></small>
+      <button id="liveBtn">● 지금</button>
+      <span class="station">사당역 <b id="cityLv">—</b></span>
     </div>
   </section>
   <section id="rightCol" aria-label="관제 패널">
     <div id="guView" hidden><div id="districtReport"></div></div>
     <div id="opsView" hidden>
       <div class="heading row">
-        <svg class="icon"><use href="#camera"/></svg><h1>전봇대 01</h1><small>CAM-SD30-01</small>
+        <h1>전봇대 01</h1>
         <select id="sceneSelect" aria-label="장면 선택"></select>
         <span id="stageTime"></span>
-        <div class="row switches"><button id="all">전체</button><button id="focus">포커스</button></div>
-        <button id="feedBtn" aria-controls="feedDrawer" aria-expanded="false">이벤트 피드</button>
       </div>
       <div class="camera">
         <video id="stageVid" muted loop playsinline autoplay></video><canvas id="stageOv" aria-label="허가 구역과 기물별 판정"></canvas>
@@ -83,41 +82,40 @@
       </div>
       <div class="caption row">
         <button id="stagePlay" aria-label="영상 재생 또는 일시정지">Ⅱ</button><input type="range" id="stageSeek" min="0" value="0" aria-label="인식 프레임 이동">
-        <span>허가선</span><span>보행 확보선</span><small>합성 CCTV 시뮬레이션 · YOLOv8l-worldv2 실인식</small>
+        <span>허가선</span><span>보행선</span>
       </div>
-      <div class="tags" aria-label="점포 포커스"></div>
-      <div id="storeDetailBar" hidden>
-        <div class="row">
-          <label>허가 깊이(m) <input id="depth" type="number" min="0.1" max="10" step="any"></label>
-          <label>보행 폭(m) <input id="clearance" type="number" min="0.1" max="10" step="any"></label>
-          <button id="resetZone">초기화</button><small>시연 설정 · 초록 꼭짓점을 끌어 편집</small>
+      <div id="tabs" role="tablist" aria-label="관제 상세">
+        <button role="tab" id="storesTab" aria-controls="storesPane" aria-selected="true">점포 현황</button>
+        <button role="tab" id="dataTab" aria-controls="dataPane" aria-selected="false">열린데이터</button>
+        <button role="tab" id="auditTab" aria-controls="auditPane" aria-selected="false">기록 검증</button>
+      </div>
+      <section id="storesPane" role="tabpanel" aria-labelledby="storesTab">
+        <div class="tags" aria-label="점포 포커스"></div>
+        <div id="storeDetailBar" class="row" hidden>
+          <label>허가 깊이 <input id="depth" type="number" min="0.1" max="10" step="any"> m</label>
+          <label>보행 폭 <input id="clearance" type="number" min="0.1" max="10" step="any"> m</label>
+          <button id="resetZone">초기화</button>
+          <div id="preview" aria-label="사장님 알림 미리보기"></div>
         </div>
-        <div id="preview"></div>
-      </div>
-      <section id="ownerInbox" hidden><b>사장님 휴대폰 알림함</b><ol></ol></section>
-      <div class="sourcehead row">
-        <details id="sourceMenu">
-          <summary class="row"><svg class="icon"><use href="#layers"/></svg>서울 열린데이터 6종</summary>
-          <section class="sheet panel"><div class="row"><h2>서울 열린데이터와 운영 기준</h2><button aria-label="출처 닫기">✕</button></div>
-            <div id="citations"></div>
-            <small>가상 점포와 사건을 실제 도로 위에 배치했습니다. 보행 점은 인구 규모를 반영한 연출입니다. 알림과 폰 사본 대조는 이 브라우저에서 시뮬레이션합니다.</small>
-          </section>
-        </details><small>운영 기준　 /　 사당1동 달빛야장</small>
-      </div>
-      <div class="sources"></div>
-      <div class="chain row">
-        <svg class="icon" viewBox="0 0 24 24"><path d="M12 2L21 6V12Q20 19 12 22Q4 19 3 12V6ZM8 12L11 15L16 9"/></svg>
-        <b>SHA-256 해시 체인</b><strong id="chainState"></strong>
-        <div class="row actions">
-          <button id="tamper">1줄 수정</button><button id="tamperAll">해시 재계산</button>
-          <button id="verify">검증</button><button id="report">소명 리포트</button><button id="records" aria-expanded="false">기록 보기</button>
+        <section id="ownerInbox" hidden><b>사장님 알림함</b><ol></ol></section>
+      </section>
+      <section id="dataPane" role="tabpanel" aria-labelledby="dataTab" hidden>
+        <div class="sources"></div>
+      </section>
+      <section id="auditPane" role="tabpanel" aria-labelledby="auditTab" hidden>
+        <div class="chain row">
+          <svg class="icon" viewBox="0 0 24 24"><path d="M12 2L21 6V12Q20 19 12 22Q4 19 3 12V6ZM8 12L11 15L16 9"/></svg>
+          <b>SHA-256 해시 체인</b><strong id="chainState"></strong>
+          <div class="row actions">
+            <button id="tamper">1줄 수정</button><button id="tamperAll">해시 재계산</button>
+            <button id="verify">검증</button><button id="report">소명 리포트</button>
+          </div>
         </div>
-      </div>
-      <div id="chainPanel" hidden><ol id="chain"></ol></div>
-      <div class="meta">원본 영상 저장 0건 · 인물(person) 자동 제외　 /　 <span id="precision"></span>　 /　 경계 근처(5cm/2px) 판정 불가</div>
-      <aside id="feedDrawer" inert>
-        <div class="row"><h2>이벤트 피드</h2><button aria-label="피드 닫기">✕</button></div><ol id="feed"></ol>
-      </aside>
+        <div class="logs">
+          <section><h2>해시 기록</h2><ol id="chain"></ol></section>
+          <section><h2>이벤트 로그</h2><ol id="feed"></ol></section>
+        </div>
+      </section>
     </div>
   </section>
 </main>
@@ -135,9 +133,9 @@
   </div>
 </dialog>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-<script src="geo.js?v=12182340"></script>
-<script src="district-report.js?v=12182340"></script>
-<script src="app.js?v=12182340"></script>
-<script src="desk.js?v=12182340"></script>
+<script src="geo.js?v=12190005"></script>
+<script src="district-report.js?v=12190005"></script>
+<script src="app.js?v=12190005"></script>
+<script src="desk.js?v=12190005"></script>
 </body>
 </html>
