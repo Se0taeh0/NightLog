@@ -86,5 +86,5 @@
 - 카카오 로드뷰 캡처는 외관 참고로만 사용했고 저장소·시연에 포함하지 않음.
 
 ## 실영상 판정 (gu.html?view=video, web/3d/videojudge.js)
-- `web/media/cctv02.mp4`: Google Gemini 앱으로 팀이 생성한 AI 영상(시뮬레이션). 실제 장소·인물·상호가 아님. 화면 시각 표시는 팀이 다시 씀.
+- `web/media/cctv01.mp4`, `cctv02.mp4`, `cctv04.mp4`: Google Gemini 앱으로 팀이 생성한 AI 영상(시뮬레이션). 실제 장소·인물·상호가 아님. 화면 시각 표시는 팀이 다시 씀.
 - 판정 모델: 위 YOLOv8s ONNX(AGPL-3.0)를 브라우저 Web Worker(onnxruntime-web, MIT)에서 실행. 사람 클래스는 버림.

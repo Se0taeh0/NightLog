@@ -4,24 +4,37 @@
 
 달빛야장 옥외영업의 구역 준수·보행로 확보·철수 시각을 카메라로 판정하고(영상은 저장하지 않음), 고칠 수 없는 기록(해시 체인)으로 남기는 상생협약 이행 기록 서비스입니다.
 
+## 시연 순서 (관리자 페이지 → 3D 시연, 한 방향)
+1. **관리자 페이지** https://nightlog.donghee.org — 사당1동 공간 관제 콘솔(지도·전봇대 CCTV·점포 현황), 21:43 구역 이탈 알림
+2. 헤더의 노란 **현장 보기 · 3D 시연** → 3D 관제(시연), 시계 21:43
+3. **CCTV-02** 노드(또는 말풍선 '▶ CCTV 영상 판정 보기') → AI 생성 CCTV 영상 위에서 브라우저 YOLOv8 판정(테이블·의자, 박스 중심이 허가 구역 안/밖)
+4. 3초 지속 → 같은 화면에 사장님 폰 알림이 올라오며 끝 (사장님이 보는 화면 전체는 아래 '사장님 앱')
+
 ## 시연 링크 (로그인 없이 접속)
 | 화면 | 링크 |
 |---|---|
-| 메인 (지도·타임라인 시뮬레이션) | https://nightlog.donghee.org |
-| 구청 관제실 (CCTV 7대·판정 대기열, 3D) | https://nightlog.donghee.org/gu?t=224&pause=1 |
-| 실영상 판정 (3D → CCTV 영상 전환, YOLOv8 허가 구역 판정) | https://nightlog.donghee.org/gu?t=224&pause=1&view=video |
-| 관제실 7분할 보기 | https://nightlog.donghee.org/gu?t=224&pause=1&mode=grid |
-| 거리 3D (사당로30길) | https://nightlog.donghee.org/3d?t=224&pause=1 |
-| 폰 실시간 판정 데모 (YOLOv8, 브라우저 추론) | https://nightlog.donghee.org/live?demo=1 |
-| 협의체 화면 (CCTV 1 장면) | https://nightlog.donghee.org/?role=council&t=223&cam=1 |
-| 사장님 화면 (푸시 알림) | https://nightlog.donghee.org/?role=owner&t=240 |
+| 관리자 페이지 (운영 관제 콘솔) | https://nightlog.donghee.org |
+| 관리자 페이지 · 구청 익명 리포트 (업소명 없이 집계) | https://nightlog.donghee.org/?role=gu |
 | 구청 민원 처리 데스크 | https://nightlog.donghee.org/?desk=1&t=232 |
+| 사장님 앱 (알림·내 가게 클립·기록 검증, 휴대폰 화면) | https://nightlog.donghee.org/owner?store=B |
+| 3D 관제 (시연, CCTV 7대·판정 대기열) | https://nightlog.donghee.org/gu?t=223&pause=1 |
+| 실영상 판정 — CCTV-02 (B포차) | https://nightlog.donghee.org/gu?t=223&pause=1&view=video |
+| 실영상 판정 — CCTV-01 (A호프) / CCTV-04 (D호프) | https://nightlog.donghee.org/gu?t=223&pause=1&cam=1 · https://nightlog.donghee.org/gu?t=223&pause=1&cam=4 |
+| 3D 관제 7분할 | https://nightlog.donghee.org/gu?t=223&pause=1&mode=grid |
+| 거리 3D (사당로30길) | https://nightlog.donghee.org/3d?t=223&pause=1 |
+| 내 카메라 실시간 판정 (YOLOv8, 브라우저 추론) | https://nightlog.donghee.org/live?demo=1 |
 
 - 같은 사이트: https://nightlog.pages.dev
-- 시각 고정: `t`=18:00부터 지난 분(예: 224 = 21:44), `pause=1`이면 멈춘 상태로 열림. 관제실·3D는 `cam=1~7`로 CCTV를 바로 선택.
-- 등장 업소·민원·판정 이벤트는 모두 **시뮬레이션**(가상 업소 A호프~H전집)입니다.
+- 시각 고정: `t`=18:00부터 지난 분(223 = 21:43), `pause=1`이면 멈춘 상태로 열림. 3D 관제는 `cam=1~7`로 CCTV 바로 선택 — 영상이 있는 CCTV-01·02·04는 바로 실영상 판정.
+- 사장님 앱은 `store=B|D|F|G`로 가게 선택(사당포차·황금생맥·저녁꼬치·한밤포차).
+- 등장 업소·민원·판정 이벤트와 CCTV 영상은 모두 **시뮬레이션**(가상 업소, AI 생성·합성 영상)입니다. 실제 장소·인물이 아닙니다.
 
-## 1차 체험 페이지 (`web/`)
+## 실영상 판정 (`web/3d/videojudge.js`)
+- 3D 관제에서 CCTV 노드를 누르면 해당 CCTV 영상으로 전환하고, `yolo-worker.js`(YOLOv8s ONNX, WebGPU/WASM)로 매 프레임 테이블·의자를 인식합니다.
+- 판정 기준점 = 박스 중심. 허가 구역(초록 점선)은 CCTV 설치 때 한 번 지정하는 값으로, CCTV별로 `CONF`에 둡니다.
+- 허가 구역 밖 기물이 3초(영상 시간) 이어지면 사장님 알림 → 10분 시정 기한. 사람 검출은 즉시 버리고 영상은 기기 밖으로 보내지 않습니다(업로드 0바이트).
+
+## 1차 체험 페이지 (`web/`, 초기 버전 설명)
 - 사당로30길 실제 지도 위 가상 업소 8곳(A호프~H전집)의 금요일 밤 18:00~04:00 시뮬레이션
 - 보행자 점: 사당제1동 금·토 시간대별 생활인구에 비례
 - 이벤트(구역 이탈·자진 시정·보행로 막힘·기록 공백·마감 알림·철수/지연) → 누르면 포차 밤 영상에서 의자 판정, 허가선 꼭짓점을 끌면 판정과 사장님 알림이 즉시 바뀜
@@ -43,7 +56,9 @@
 ```
 web/                 정적 사이트 (Leaflet, 빌드 없음)
   functions/api/     Cloudflare Pages Function (열린데이터 프록시, 키는 환경변수 SEOUL_KEY)
-  media/             샘플 영상(Pexels) + 사전 계산한 의자 박스 JSON
+  media/             샘플 영상(Pexels), 합성 CCTV(alley_*, sim_*), AI 생성 CCTV(cctv01·02·04) + 사전 계산 박스 JSON
+  3d/                3D 관제(three.js)·실영상 판정(videojudge.js)
+  owner.html         사장님 앱
 scripts/             박스 사전 계산(YOLOv8m)
 ```
 
