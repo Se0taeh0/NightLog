@@ -259,6 +259,42 @@ function drawSign(g, w, h, { name, pal, style, blade, second, featured, menu }) 
     g.fillRect(0, h * 0.84, w, h * 0.16);
     ink(second ? '2F' : '1F', w / 2, h * 0.93, w * 0.33, 'white');
     [...name].forEach((v, i) => ink(v, w / 2, h * 0.44 + (i - (name.length - 1) / 2) * size, size * 0.95, fg));
+  } else if (!second) {
+    // 실제 골목 상가 간판처럼: 플렉스 면 + 물결/띠 그래픽 + 붓글씨 원형 포인트 + 홍보 문구 + 전화번호 + 알루미늄 테두리
+    const seed = [...name].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7);
+    const r = k => ((seed >>> (k * 3)) % 97) / 97;
+    const light = r(1) < 0.62;
+    const base = light ? ['#f7f8f6', '#fffdf3', '#f4f1e6'][seed % 3] : bg;
+    const ink2 = light ? ['#1d2a5b', '#2a1a14', '#0f3d2a', '#7a1010'][seed % 4] : fg;
+    const grad = g.createLinearGradient(0, 0, 0, h);
+    grad.addColorStop(0, base); grad.addColorStop(0.5, base); grad.addColorStop(1, light ? '#dcdcd6' : '#000000');
+    g.fillStyle = grad; g.fillRect(0, 0, w, h);
+    // 아래쪽 물결 띠
+    g.fillStyle = accent; g.globalAlpha = 0.9;
+    g.beginPath(); g.moveTo(0, h);
+    for (let x = 0; x <= w; x += 8) g.lineTo(x, h * (0.8 + 0.06 * Math.sin(x / w * 7 + r(2) * 6)));
+    g.lineTo(w, h); g.closePath(); g.fill();
+    g.globalAlpha = 0.55; g.fillStyle = light ? '#4d8fd6' : '#ffffff';
+    g.beginPath(); g.moveTo(0, h);
+    for (let x = 0; x <= w; x += 8) g.lineTo(x, h * (0.88 + 0.04 * Math.sin(x / w * 11 + r(3) * 6)));
+    g.lineTo(w, h); g.closePath(); g.fill(); g.globalAlpha = 1;
+    // 이름 + 가운데 붓글씨 원
+    const chars = [...name]; const mid = chars.length >= 3 ? Math.floor(chars.length / 2) : -1;
+    const size = Math.min(h * 0.5, (w * 0.62) / Math.max(chars.length, 2));
+    const x0 = w * 0.47 - (chars.length - 1) * size * 0.55;
+    chars.forEach((c, i) => {
+      const x = x0 + i * size * 1.1;
+      if (i === mid) { g.beginPath(); g.arc(x, h * 0.49, size * 0.62, 0, Math.PI * 2); g.fillStyle = '#b8231a'; g.fill(); ink(c, x, h * 0.51, size * 0.82, '#ffffff', size, 'serif'); }
+      else ink(c, x, h * 0.5, size, ink2, size * 1.05);
+    });
+    const tags = ['정성을 다하는 집', '국내산 재료만 씁니다', '24시간 영업', '포장·배달 환영', '원조의 맛 그대로', '단체석 완비', '저녁 5시 OPEN'];
+    g.font = '700 ' + h * 0.11 + 'px ' + font; g.textAlign = 'left'; g.fillStyle = ink2; g.fillText(tags[seed % tags.length], w * 0.04, h * 0.17);
+    g.textAlign = 'right'; g.font = '800 ' + h * 0.15 + 'px ' + font; g.fillStyle = light ? '#1f4fa8' : accent;
+    g.fillText('02·555·' + String(1000 + (seed % 8999)), w * 0.965, h * 0.18);
+    g.fillStyle = light ? '#333' : fg; g.font = '600 ' + h * 0.08 + 'px ' + font; g.fillText(['생고기 전문', '계절 메뉴', '사당동', '매일 손질'][seed % 4], w * 0.965, h * 0.74);
+    // 알루미늄 테두리
+    g.lineWidth = Math.max(4, h * 0.04); g.strokeStyle = '#b9bcc0'; g.strokeRect(g.lineWidth / 2, g.lineWidth / 2, w - g.lineWidth, h - g.lineWidth);
+    g.lineWidth = 1.5; g.strokeStyle = '#6b6e72'; g.strokeRect(h * 0.045, h * 0.045, w - h * 0.09, h - h * 0.09);
   } else {
     const crest = style % 2 === 0;
     const traditional = style === 1 || style === 2;
