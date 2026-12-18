@@ -4,7 +4,7 @@ import { axis } from './3d/street.js';
 import { renderer, sky, cameras, street, MAXW, highQuality, aimCamera, walkPose,
   updateLight, layoutStore, popAt, stepWalkers } from './3d/scene.js';
 import { EVENTS, STORES, pad, stateOf, status, eventChip, storeFor, hhmm } from './3d/scenario.js';
-import { $, icon, card, params, ready, timeline } from './3d/ui.js';
+import { $, icon, tools, params, ready, timeline } from './3d/ui.js';
 
 const tick = timeline();
 const camera = new THREE.PerspectiveCamera(50, 1, .24, 1600);
@@ -14,8 +14,11 @@ controls.maxPolarAngle = Math.PI * .495;
 controls.minDistance = 3;
 controls.maxDistance = 420;
 const composer = highQuality(camera);
-const views = $('#views'), buttons = new Map();
-let current, selected, walkF, elapsed = 0, lastEvent = -1, lastMinute = -1;
+const views = {overview:'전경',eye:'눈높이',walk:'걷기'};
+const updateList = tools(views,cameras,STORES,s => selectView('cctv'+s.cam.id,s));
+const buttons = [...document.querySelectorAll('#layers [data-key]')];
+for (const button of buttons) button.onclick = () => selectView(button.dataset.key);
+let current, selected, walkF, transition, elapsed = 0, lastEvent = -1, lastMinute = -1;
 
 function pose(pos, target, fov) {
   camera.position.copy(pos);
@@ -24,17 +27,21 @@ function pose(pos, target, fov) {
   camera.lookAt(target);
 }
 function selectView(key, store) {
-  current = buttons.has(key) ? key : 'overview';
+  selected = store ?? cameras.find(cam => 'cctv'+cam.id === key)?.primary;
+  transition = null;
+  if (selected && current && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    transition = { start:performance.now(), from:camera.clone() };
+  }
+  current = (selected || Object.hasOwn(views,key)) ? key : 'overview';
   lastMinute = -1;
-  selected = store ?? cameras.find(cam => 'cctv'+cam.id === current)?.primary;
-  for (const [id, button] of buttons) button.setAttribute('aria-pressed', id === current);
-  buttons.get(current).scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  for (const button of buttons) button.setAttribute('aria-pressed', button.dataset.key === current);
   controls.enabled = !selected && current !== 'walk';
-  $('#cctv').hidden = !selected;
-  $('#help').hidden = !controls.enabled;
+  $('#offline').hidden = true;
+  if (!selected) $('#heading').innerHTML = '사당로<span>30길</span><small>'+views[current]+'</small>';
   for (const s of STORES) s.canopy.visible = s !== selected;
   if (selected) {
     controls.target.copy(aimCamera(camera, selected));
+    if (transition) transition.to = camera.clone();
   } else if (current === 'eye') {
     const n = STORES[1].n - 10.6;
     pose(new THREE.Vector3(axis(n)-.62, street.level(n)+1.65, -n),
@@ -47,57 +54,32 @@ function selectView(key, store) {
   }
   camera.updateProjectionMatrix();
 }
-function addView(key, label, cam) {
-  const button = document.createElement('button');
-  button.title = label;
-  button.innerHTML = icon(cam ? 'camera' : key) + '<span>' + label + '</span>' +
-    (cam ? '<small>' + pad(cam.id) + '</small>' : '');
-  button.onclick = () => selectView(key);
-  views.append(button);
-  buttons.set(key, button);
-}
-addView('overview','골목 전경');
-addView('eye','눈높이');
-addView('walk','골목 걷기');
-for (const cam of cameras) addView('cctv'+cam.id, 'CCTV '+pad(cam.id), cam);
-$('#collapse').innerHTML += icon('panel');
-$('#collapse').onclick = () => {
-  const collapsed = views.classList.toggle('collapsed');
-  $('#collapse').setAttribute('aria-expanded', !collapsed);
-};
-$('#collapse').setAttribute('aria-label', '시점 목록 접기 또는 펼치기');
-$('#sheet').innerHTML += icon('down');
-$('#sheet').onclick = () => {
-  const closed = $('#events').classList.toggle('closed');
-  $('#sheet').setAttribute('aria-expanded', !closed);
-};
 function renderFeed(t) {
   const events = EVENTS.filter(e => e.t <= t);
   if (lastEvent === events.length) return;
   lastEvent = events.length;
-  $('.count').textContent = lastEvent;
-  $('#feed').replaceChildren(...events.reverse().map(e => {
-    const row = card(e, eventChip(e)), store = storeFor(e);
-    if (store) {
-      const button = document.createElement('button');
-      button.setAttribute('aria-label', store.name + ' CCTV 보기');
-      button.onclick = () => selectView('cctv'+store.cam.id,store);
-      row.append(button);
-    }
+  const deck = $('#cards');
+  deck.replaceChildren(...events.reverse().map(e => {
+    const [tone,label] = eventChip(e), store = storeFor(e);
+    const row = document.createElement('button');
+    row.className = 'panel '+tone;
+    row.innerHTML = `<h2>${store?.name ?? '전체'}<span>${label}</span>${icon('expand')}</h2>
+      <time>${hhmm(e.t)}</time><p>${e.m}</p>`;
+    row.onclick = () => store ? selectView('cctv'+store.cam.id,store) : selectView('overview');
     return row;
   }));
-  $('#feed').scrollTop = 0;
+  deck.scrollLeft = 0;
 }
 function resize() {
   const { clientWidth: w, clientHeight: h } = $('#c');
   renderer.setSize(w,h,false);
   composer.setSize(w,h);
   camera.aspect = w/h;
-  if (selected) aimCamera(camera,selected);
+  if (selected) { transition = null; aimCamera(camera,selected); }
   camera.updateProjectionMatrix();
 }
 resize();
-selectView(params.get('view'));
+selectView(params.get('view') ?? 'cctv'+params.get('cam'));
 new ResizeObserver(resize).observe($('#c'));
 
 function frame(now) {
@@ -114,16 +96,26 @@ function frame(now) {
     controls.target.copy(w.p.addScaledVector(w.dir,8));
     controls.target.y -= .3;
   }
-  if (selected && lastMinute !== Math.floor(t)) {
+  if (lastMinute !== Math.floor(t)) {
     lastMinute = Math.floor(t);
-    const [tone,label] = status(selected.id,t);
-    $('#recTxt').textContent = (tone === 'gap' ? 'OFF' : 'REC') + ' · CCTV-' +
-      pad(selected.cam.id) + ' · ' + selected.name + ' · ' + hhmm(t);
-    $('#judge').textContent = ({out:'허가선 밖 기물 · ',block:'보행 구역 침범 · ',ok:'허가선 안 · '}[stateOf(selected.id,t)] ?? '') + label;
-    $('#cctv').className = tone;
+    updateList(t);
+    if (selected) {
+      const [tone,label] = status(selected.id,t);
+      $('#heading').innerHTML = `CCTV-<span>${pad(selected.cam.id)}</span><small>${selected.name} · ${label}</small>`;
+      $('#offline').hidden = tone !== 'gap';
+    }
   }
   if (controls.enabled) controls.update();
-  else camera.lookAt(controls.target);
+  else if (transition) {
+    const {from,to,start} = transition;
+    const f = THREE.MathUtils.smootherstep(now-start,0,1100);
+    camera.position.lerpVectors(from.position,to.position,f);
+    camera.position.y += Math.sin(f*Math.PI)*Math.min(25,from.position.distanceTo(to.position)*.18);
+    camera.quaternion.slerpQuaternions(from.quaternion,to.quaternion,f);
+    camera.fov = THREE.MathUtils.lerp(from.fov,to.fov,f);
+    camera.updateProjectionMatrix();
+    if (f === 1) transition = null;
+  } else camera.lookAt(controls.target);
   const closest = selected || STORES.reduce((a,b) => Math.abs(a.n+camera.position.z) < Math.abs(b.n+camera.position.z) ? a : b);
   updateLight(closest,occ,t);
   for (const cam of cameras) cam.dot.visible = stateOf(cam.primary.id,t) !== 'gap';

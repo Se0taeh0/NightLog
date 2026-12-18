@@ -11,6 +11,7 @@ import { RGBELoader } from 'three/addons/loaders/RGBELoader.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 import { axis, angle, sideDist, prepareStreet, roadSurface, makeStreet } from './street.js';
+import { rooftopDetails } from './roofs.js';
 import { installCameras } from './cameras.js';
 
 import { STORES, ROAD30, loc, lonAt, stateOf } from './scenario.js';
@@ -19,7 +20,7 @@ const MOBILE = matchMedia('(max-width: 720px)').matches || /Mobi|Android/i.test(
 
 // ---------- 렌더러·장면 ----------
 const canvas = document.querySelector('#c');
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: !MOBILE && document.body.classList.contains('monitor'), powerPreference: 'high-performance' });
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: document.body.classList.contains('monitor'), powerPreference: 'high-performance' });
 renderer.setPixelRatio(Math.min(devicePixelRatio, MOBILE ? 1.25 : 1.75));
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.0;
@@ -183,7 +184,7 @@ function facadeMat(k, color) {
 const FAC = [['brick', 0xffffff], ['tile', 0xf2ece4], ['plaster', 0xe6dfd4], ['ctile', 0xffffff]];
 const MATS = FAC.map(([k, c]) => facadeMat(k, c));
 const WB = MATS.map(() => ({ p: [], n: [], uv: [], fac: [], seed: [], shop: [], det: [] }));
-const RB = { p: [], c: [] };
+const RB = { p: [], c: [], uv: [] };
 const v3 = (x, y, z) => new THREE.Vector3(x, y, z);
 const DET = { win: [], grille: [], ac: [], shop: [] };
 for (const b of street.buildings) {
@@ -246,12 +247,13 @@ for (const b of street.buildings) {
       }
     }
   }
-  const rc = b.cls === 2 && b.id % 2 === 0 ? [0.16, 0.3, 0.22] : [0.17, 0.17, 0.18];
+  const rc = b.cls === 2 && b.id % 2 === 0 ? [.22,.52,.37] : [.34,.37,.38];
+  const shade = .55 + hash(b.id,52)*.7;
   for (let k = 0; k < b.roof.length; k += 3) {
     let [i1, i2, i3] = [b.roof[k], b.roof[k + 1], b.roof[k + 2]]; if (!pts[i1] || !pts[i2] || !pts[i3]) continue;
     let P = v3(pts[i1][0], top, -pts[i1][1]), Q = v3(pts[i2][0], top, -pts[i2][1]), R = v3(pts[i3][0], top, -pts[i3][1]);
     if (new THREE.Vector3().subVectors(Q, P).cross(new THREE.Vector3().subVectors(R, P)).y < 0) [Q, R] = [R, Q];
-    for (const V of [P, Q, R]) { RB.p.push(V.x, V.y, V.z); RB.c.push(...rc); }
+    for (const V of [P, Q, R]) { RB.p.push(V.x, V.y, V.z); RB.c.push(...rc.map(c => c*shade)); RB.uv.push(V.x/6,V.z/6); }
   }
 }
 WB.forEach((W, i) => { if (!W.p.length) return; const g = new THREE.BufferGeometry();
@@ -259,7 +261,19 @@ WB.forEach((W, i) => { if (!W.p.length) return; const g = new THREE.BufferGeomet
   g.setAttribute('aFac', new THREE.Float32BufferAttribute(W.fac, 2)); g.setAttribute('aSeed', new THREE.Float32BufferAttribute(W.seed, 1)); g.setAttribute('aShop', new THREE.Float32BufferAttribute(W.shop, 1)); g.setAttribute('aDet', new THREE.Float32BufferAttribute(W.det, 1));
   const m = new THREE.Mesh(g, MATS[i]); m.receiveShadow = true; m.castShadow = true; scene.add(m); });
 { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(RB.p, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(RB.c, 3)); g.computeVertexNormals();
-  scene.add(new THREE.Mesh(g, std({ vertexColors: true, roughness: 0.9 }))); }
+  g.setAttribute('uv',new THREE.Float32BufferAttribute(RB.uv,2));
+  scene.add(new THREE.Mesh(g, std({ vertexColors:true, map:T.plaster, normalMap:T.plasterN, roughness:.9 }))); }
+const roofs = rooftopDetails(street.buildings,Y0,hash);
+scene.add(roofs);
+function aerialLight(enabled) {
+  roofs.visible = enabled;
+  moon.intensity = enabled ? 1.45 : .25;
+  moon.color.set(enabled ? 0x9cc9cb : 0x8fa6ff);
+  scene.fog.density = enabled ? .0019 : .011;
+  scene.fog.color.set(enabled ? 0x153837 : 0x27334a);
+  renderer.toneMappingExposure = enabled ? 1.25 : 1;
+}
+aerialLight(false);
 
 // --- 외벽 디테일 인스턴스 ---
 const dm = new THREE.Object3D();
@@ -575,5 +589,5 @@ function aimCamera(camera, store) {
   return target;
 }
 
-export { renderer, scene, sky, cameras, street, R30, RL, MOBILE, MAXW,
+export { renderer, aerialLight, scene, sky, cameras, street, R30, RL, MOBILE, MAXW,
   highQuality, aimCamera, walkPose, updateLight, layoutStore, popAt, stepWalkers };
