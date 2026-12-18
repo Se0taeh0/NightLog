@@ -6,7 +6,7 @@
     { k: '현장', d: '21:43 사당로30길 3D', u: 'gu.html?t=223&pause=1&demo=1' },
     { k: 'CCTV 판정', d: '허가선 밖 → 사장님 알림', u: 'gu.html?t=223&pause=1&view=video&delay=300&demo=1' },
     { k: '사장님', d: '알림 → 21:47 자진 시정', u: 'gu.html?t=223&pause=1&view=video&delay=300&phone=1&demo=1' },
-    { k: '기록', d: '고칠 수 없는 기록', u: 'admin.html?t=227&demo=1' },
+    { k: '기록', d: '실시간 판정 → 고칠 수 없는 기록', u: 'admin.html?t=223&demo=1' },
     { k: '민원', d: '기록이 사장님 방패로', u: 'admin.html?desk=1&t=232&demo=1' },
   ];
   const page = location.pathname.split('/').pop().replace('.html', '') || 'index';
