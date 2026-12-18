@@ -172,6 +172,8 @@
     video.preload='auto';
     document.body.append(video);
     const still=document.createElement('canvas');
+    // Range 요청을 안 받는 호스트(pages.dev)에서도 탐색되도록 blob으로 받아 재생한다.
+    const src=await fetch('media/'+v+'.mp4').then(r=>r.ok?r.blob():Promise.reject(Error('media'))).then(b=>URL.createObjectURL(b)).catch(()=>'media/'+v+'.mp4');
     await new Promise((resolve,reject)=>{
       const timeout=setTimeout(()=>reject(Error('timeout')),15000);
       video.onerror=()=>{clearTimeout(timeout);reject(Error('media'));};
@@ -184,9 +186,17 @@
         still.getContext('2d').drawImage(video,0,0);
         resolve();
       };
-      video.src='media/'+v+'.mp4';
+      video.src=src;
     });
     const asset={view,video,still,at:video.currentTime};
+    // 2fps 합성 클립은 앞 절반이 '변화 전' 사진이라 재생하면 장면이 튄다 → 사건 장면(뒤 절반)만 반복한다.
+    if(view.fps<=2) {
+      video.loop=false;
+      const from=Math.min(video.duration-.1,Math.floor(view.frames.length/2)/view.fps);
+      video.addEventListener('ended',()=>{video.currentTime=from;video.play().catch(()=>{});});
+      const hold=()=>{if(!video.seeking&&video.readyState>=2&&video.currentTime<from-.05) video.currentTime=from;};
+      video.addEventListener('timeupdate',hold);video.addEventListener('play',hold);
+    }
     for(const event of ['play','pause','seeked','loadeddata','timeupdate']) {
       video.addEventListener(event,()=>{if(active?.asset===asset) draw();});
     }
