@@ -177,3 +177,7 @@ dialog:has(#large) { width:min(1060px,96vw) }
 #vjBack { align-self:flex-start }
 body.vj #cards, body.vj #tools, body.vj #heading, body.vj #privacy { opacity:0; pointer-events:none; transition:opacity .6s }
 @media (max-width:800px) { #vjHud { left:10px; right:10px; top:auto; bottom:10px; width:auto; max-height:calc(100% - 330px) } }
+
+/* 고품질 렌더 카드 제거 → 카드 5장 */
+body.monitor #cards { grid-template-columns:repeat(5,minmax(0,1fr)) }
+@media(max-width:1130px) { body.monitor #cards { grid-template-columns:repeat(5,minmax(180px,1fr)) } }
