@@ -304,7 +304,7 @@ async function openCam(e) {
   Geo.mount(cam);
   $('#camTitle').textContent = `${S[e.s].name} · ${hhmm(e.t)} · ${KLABEL[e.k]}`;
   const cr = CREDIT[e.cam.v]; let ce = $('#camCredit'); if (!ce) { ce = document.createElement('div'); ce.id = 'camCredit'; ce.className = 'camcredit'; $('#camTitle').after(ce); } ce.textContent = cr ? '영상 출처: ' + cr : '';
-  vid.src = 'media/' + e.cam.v + '.mp4'; wasPlaying = playing; playing = false; dlg.showModal(); vid.play().catch(() => {});
+  vid.src = 'media/' + e.cam.v + '.mp4?v=fb1'; wasPlaying = playing; playing = false; dlg.showModal(); vid.play().catch(() => {});
   requestAnimationFrame(drawCam);
 }
 function anonNote() { const d = document.createElement('div'); d.className = 'toast warn';
