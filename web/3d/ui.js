@@ -10,6 +10,11 @@ const credit = `
 export const $ = selector => document.querySelector(selector);
 export const params = new URLSearchParams(location.search);
 const paths = {
+  download: 'M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4',
+  search: 'M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0m-2 5 6 6',
+  info: 'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M12 11v6m0-10v.3',
+  expand: 'M5 19 19 5M8 5h11v11',
+  close: 'M5 5l14 14M19 5 5 19',
   moon: 'M20 15A9 9 0 0 1 9 3a9.3 9.3 0 1 0 11 12Z M17 2v8M13 6h8',
   play: 'M7 4 20 12 7 20Z', pause: 'M8 5v14m8-14v14',
   panel: 'M3 5h18v14H3zM10 5v14m6-10-3 3 3 3',
@@ -31,10 +36,15 @@ export function icon(name) {
 }
 export function timeline(monitor = false) {
   $('header').innerHTML = `
-    <b class="brand">${icon('moon')}나이트로그</b>
-    <nav><a href="3d.html">거리 3D</a><a href="gu.html">구청 관제실</a></nav>
-    <span class="badge">재생(시뮬레이션)</span>
-    <a class="back" href="index.html">← 2D 지도</a>`;
+    <a class="brand" title="2D 지도" href="index.html">${icon('moon')}나이트로그</a>
+    <span class="badge">시뮬레이션</span>
+    <nav><a href="3d.html">거리 3D</a><a href="gu.html" title="구청 관제실">관제</a></nav>
+    <div class="actions">${monitor ? `
+      <button id="grid">${icon('grid')}<span>7분할 보기</span></button>
+      <button id="export" aria-label="기록 내보내기">${icon('download')}<span>기록 내보내기</span></button>`
+      : '<a class="back" href="index.html">← 2D 지도</a>'}
+      <details><summary aria-label="출처">${icon('info')}<span>출처</span></summary><div class="panel">${credit}</div></details>
+    </div>`;
   const links = $('header nav').children;
   links[+monitor].setAttribute('aria-current','page');
   const other = links[+!monitor];
@@ -45,17 +55,19 @@ export function timeline(monitor = false) {
       <div id="ticks"></div>
       <input id="slider" type="range" min="0" max="480" step="1" aria-label="밤 시간">
       <div id="hours"></div>
-    </div>
-    <details><summary>ⓘ 출처</summary><div class="panel">${credit}</div></details>`;
+    </div>`;
   $('#ticks').innerHTML = EVENTS.map(e => `<i class="${eventChip(e)[0]}" style="left:${100 * e.t / 480}%"></i>`).join('');
   $('#hours').innerHTML = Array.from({length:9},(_,i) => `<span>${hhmm(i*60)}</span>`).join('');
   const details = $('details');
   document.addEventListener('pointerdown', e => { if (!details.contains(e.target)) details.open = false; });
   document.addEventListener('keydown', e => { if (e.key === 'Escape') details.open = false; });
 
-  const start = Number(params.get('t') ?? 200);
-  let t = Number.isFinite(start) ? Math.min(480,Math.max(0,start)) : 200;
-  let playing = params.get('pause') !== '1', speed = 3, last = -1;
+  const initial = monitor ? 224 : 200;
+  const start = Number(params.get('t') ?? initial);
+  let t = Number.isFinite(start) ? Math.min(480,Math.max(0,start)) : initial;
+  // 관제실을 바로 열면 첫 알림을 살펴볼 수 있도록 해당 시각에서 대기한다.
+  const paused = params.has('pause') ? params.get('pause') === '1' : monitor && !params.has('t');
+  let playing = !paused, speed = 3, last = -1;
   const speeds = [1,3,8], slider = $('#slider');
   function update() {
     const minute = Math.floor(t);

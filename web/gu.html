@@ -14,33 +14,72 @@
 <body class="monitor">
 <header></header>
 <main>
-  <section class="summary panel" aria-label="현재 시각 시뮬레이션 통계">
-    <h1>사당로30길<small>공공 CCTV 7대</small></h1>
-    <div id="metrics"></div>
-  </section>
-  <section id="board" aria-label="CCTV 멀티뷰">
+  <section id="board" aria-label="선택한 CCTV 영상">
     <canvas id="c"></canvas>
-    <section id="map" class="panel">
-      <h2>사당로30길 <span>전봇대 CCTV 위치</span></h2>
-      <span class="north">N →</span>
-      <svg aria-label="도로와 전봇대 위치"></svg>
-      <div id="pins"></div>
-    </section>
-    <div id="legend" hidden>
-      <span>허가선</span><span>보행 확보 구역</span><span>기물 판정</span>
-      <strong>사람은 판정·표시하지 않음</strong>
-    </div>
-    <div id="isaac" hidden></div>
+    <div id="shade"></div>
+    <svg id="overlay" aria-hidden="true"></svg>
+    <span id="marker" class="lens"></span>
+    <button id="callout" hidden><span></span><small></small></button>
+    <div id="offline" hidden>기록 공백</div>
   </section>
+  <div id="heading">
+    <h1>CCTV-<b id="number"></b><span id="name"></span></h1>
+    <div><span id="status"></span><button id="pan" class="lens" hidden></button></div>
+  </div>
+  <section id="tools" aria-label="가게 검색 및 판정 표시">
+    <div id="lookup">
+      <input id="search" type="search" placeholder="주소·가게 검색" aria-label="주소·가게 검색" autocomplete="off" aria-controls="results">
+      <div id="results" class="panel" hidden></div>
+    </div>
+    <div id="layers" class="panel">
+      <button data-layer="permit">허가선</button><button data-layer="walk">보행 구역</button>
+      <button data-layer="boxes">판정 박스</button><button id="all">전체 보기</button>
+    </div>
+  </section>
+  <nav id="rail" aria-label="CCTV 선택"></nav>
   <aside id="queue" class="panel">
-    <h2>판정 대기열 <span class="count"></span></h2>
+    <h2><button id="fold" aria-expanded="true" aria-controls="feed filters">판정 대기열 <span class="count"></span></button></h2>
     <div id="filters"></div>
     <div id="feed"></div>
-    <div class="policy">허가선 이탈 시 사장님에게 먼저 알림<br>10분 안에 시정하지 않으면 구청 확인</div>
+    <div class="policy">사장님 알림 후 10분 미시정 시 구청 확인</div>
   </aside>
+  <section id="cards" aria-label="관제 요약">
+    <section id="location" class="panel">
+      <h2>Location</h2>
+      <div id="map"><svg aria-label="사당로30길 전봇대 위치 · 북쪽은 오른쪽"></svg><div id="pins"></div></div>
+      <div class="fields"><div>주소<b>사당로30길</b></div><div>전봇대<b id="pole"></b></div></div>
+    </section>
+    <section id="stage" class="panel">
+      <h2>Task status</h2>
+      <div class="steps"><i></i><i></i><i></i><span class="lens"></span></div>
+      <div class="fields"><div>판정 시각<b id="since"></b></div><div>시정 기한<b id="due"></b></div></div>
+    </section>
+    <section id="today" class="panel">
+      <h2>Today</h2>
+      <div id="bars"></div>
+      <div class="fields"><div>운영 중<b id="open"></b></div><div>허가선 안<b id="rate"></b></div></div>
+    </section>
+    <div id="metrics"></div>
+    <section id="record" class="panel">
+      <h2>Task details</h2>
+      <div class="radar"><i></i><span class="lens"></span></div>
+      <div class="fields">
+        <div>기록 번호<b id="serial"></b></div><div>미처리 건수<b id="pending"></b></div>
+        <div>설치일<b>—</b></div><div>교체일<b>—</b></div>
+      </div>
+    </section>
+    <section id="isaac" class="panel" hidden>
+      <h2>Isaac Sim</h2>
+      <button id="files" aria-label="고품질 렌더 크게 보기"><span class="folder"></span></button>
+    </section>
+  </section>
   <div id="privacy">판정은 테이블·의자만 · 사람·얼굴 미처리 · 영상은 관제망 밖으로 나가지 않음(시연은 3D 시뮬레이션)</div>
 </main>
 <footer></footer>
+<dialog class="panel" aria-labelledby="dialog-title">
+  <h2 id="dialog-title"></h2><button aria-label="닫기" id="close"></button>
+  <div id="content"></div>
+</dialog>
 <div id="loading">사당로30길 CCTV 7대를 불러오는 중…</div>
 <script type="module" src="gu.js"></script>
 </body>
