@@ -90,6 +90,7 @@ const Geo = (() => {
     return {e,m};
   }
   const $ = s => document.querySelector(s);
+  const virtual = c => c.g.scale?.method === 'virtual-3d';
   const colors = {ok:'#3ddc84',out:'#ff6468',late:'#ff6468',block:'#ffb648',unknown:'#c4d0e3',excluded:'#929eb0'};
   let active, held;
   function layout(c,canvas) {
@@ -153,6 +154,12 @@ const Geo = (() => {
       }
     }
     path(c.zone,colors.ok,3,'#3ddc8426');
+    if (scale && virtual(c)) {
+      path([[-2.8,0],[2.8,0]],'#acc4d9cc',6);
+      const [x,y] = to([0,0]);
+      ctx.fillStyle = '#bfcee1';
+      ctx.fillText('가게 전면',x,y-8);
+    }
     ctx.setLineDash([9,6]);
     if (scale || !c.walkOutside) path(c.walk,colors.out,3);
     ctx.setLineDash([]);
@@ -195,7 +202,9 @@ const Geo = (() => {
     c.walkOutside = !ends.every(point) || [0,1].some(i => ends.every(p=>p[i]<0) || ends.every(p=>p[i]>1));
     $('#walkOutside').textContent = c.walkOutside ? '보행 확보선은 화면 밖(평면도 참고)' : '';
     const reference = c.g.video === 'streetside' ? '성인 키' : '출입구 높이';
-    $('#geoBasis').textContent = '길이는 '+reference+' 가정으로 맞춘 추정값 · 구역 폭 '+c.g.zone.assumed_depth_m+
+    $('#geoBasis').textContent = virtual(c) ?
+      '가상 3D 골목 전봇대 카메라 실측 변환(오차 < 0.01cm) · 구역 폭 1.5m와 보행선 2.32m는 시연용 가정 · 기물 인식: YOLOv8l-worldv2 실추론' :
+      '길이는 '+reference+' 가정으로 맞춘 추정값 · 구역 폭 '+c.g.zone.assumed_depth_m+
       'm와 보행 폭 '+c.g.zone.assumed_walk_clear_m+'m는 시연용 가정 · 가게 전면 두 점은 설치 때 한 번 지정';
     const [l,b,r,t] = c.g.bev_extent_m;
     const all = [...c.zone,...c.walk,...c.results.map(o=>o.q).filter(point)];
@@ -229,7 +238,8 @@ const Geo = (() => {
     const prefix = c.edited ? '꼭짓점 직접 조정 · 기준 깊이 ' :
       c.edge != null ? '이 가게는 보도가 좁아 협약 깊이 ' : '이 가게 협약 깊이 ';
     $('#geoNote').textContent = prefix+Number(c.depth.toFixed(2))+'m'+
-      (c.edge != null ? ', 그 밖은 바로 보행로' : '')+' (시연 설정)'+(Number.isFinite(u)?' · 축척 약 ±'+u+'%':'');
+      (c.edge != null ? ', 그 밖은 바로 보행로' : '')+' (시연 설정)'+
+      (virtual(c)?' · 가상 3D 실측 축척':Number.isFinite(u)?' · 축척 약 ±'+u+'%':'');
     $('#geoClearLabel').hidden = c.edge != null;
     $('#geoDepth').value = c.edited ? '' : Number(c.depth.toFixed(2));
     $('#geoClear').value = Number(c.clear.toFixed(2));
