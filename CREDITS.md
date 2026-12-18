@@ -67,7 +67,7 @@
 - 휴대폰 실시간 판정(live.html): Ultralytics YOLOv8n/s (AGPL-3.0) 가중치를 ONNX fp16으로 변환해 `web/models/`에 포함, onnxruntime-web (MIT, jsDelivr CDN)으로 브라우저 안에서 실행. `?model=coco`로 예전 TensorFlow.js COCO-SSD(Apache-2.0)도 선택 가능.
 
 ## 거리 3D·구청 관제실 (web/3d, 3d.html, gu.html)
-- three.js r16x (MIT, © three.js authors) — `web/3d/vendor/` (build, OrbitControls, GLTFLoader, EffectComposer·UnrealBloomPass·GTAO 등 examples/jsm)
+- three.js r170 (MIT, © three.js authors) — `web/3d/vendor/` (build, OrbitControls, GLTFLoader, EffectComposer·UnrealBloomPass·GTAO 등 examples/jsm)
 - 건물 형상: Hugging Face 데이터셋 dusk-sky-seoul-map(ddangkong) 사당 조각 4개를 사당로30길 주변만 잘라 `web/3d/sadang.json`으로 변환. 원천은 © OpenStreetMap contributors (ODbL 1.0). 건물 높이 일부는 추정값.
 - 3D 소품 모델(`web/3d/models/`: 모노블럭 의자·야외 테이블 세트·원목 테이블·메탈 스툴·맥주 상자·실외기·분전함), PBR 텍스처(`web/3d/tex/`), 밤 HDRI(`web/3d/hdr/night.hdr`): Poly Haven (CC0) https://polyhaven.com
 - 가게·야장·손님·CCTV 전신주는 three.js 코드로 직접 생성. 상호는 모두 가상(시뮬레이션).
