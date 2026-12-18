@@ -38,10 +38,11 @@
 ## 검사 (반드시 직접 실행)
 1. `node --check web/3d.js`
 2. 로컬 서버: `cd web && python3 -m http.server 8790` (백그라운드)
-3. 헤드리스 크롬 스크린샷(WebGL):
+3. 스크린샷(GPU 크롬을 화면 밖 창으로 띄워 CDP로 캡처, `window.__ready`를 기다림. 콘솔 오류·fps도 출력):
    ```
-   "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" --headless=new --use-angle=swiftshader --enable-unsafe-swiftshader --hide-scrollbars --window-size=1400,850 --virtual-time-budget=25000 --screenshot=/tmp/nl3d_cctv3.png "http://127.0.0.1:8790/3d.html?view=cctv3&t=224&pause=1"
+   node scripts/shot3d.mjs "http://127.0.0.1:8790/3d.html?view=cctv3&t=224&pause=1" shots/cctv3.png
    ```
+   (헤드리스 swiftshader는 너무 느려서 멈춘다 — 쓰지 말 것.) 출력 JSON의 logs에 오류가 없어야 한다.
    overview, eye, cctv1~7 각각 찍어서 **참고 사진(ref/rv_*.png)과 직접 비교**하고, 다르거나 어색한 곳(떠 있는 물체, 벽 뚫림, 과노출, 반복 패턴, 의자 방향)을 고친 뒤 다시 찍는다. 최소 3회 반복.
 4. 최종 스크린샷은 `shots/` 폴더(저장소 루트, 커밋하지 말 것)에 저장.
 
