@@ -1,0 +1,63 @@
+﻿"""Validate v2 detections and print old/new counts. Run from NightLog."""
+import json
+from pathlib import Path
+from statistics import median
+
+
+def read(path):
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+def check_box(obj):
+    x, y, r, b = obj["b"]
+    assert 0 <= x < r <= 1 and 0 <= y < b <= 1, obj
+    u, v = obj["foot"]
+    assert 0 <= u <= 1 and 0 <= v <= 1, obj
+    assert isinstance(obj["id"], str) and obj["id"]
+    assert obj["c"] in ("chair", "table", "person")
+
+
+def check(old, new):
+    assert new["version"] == 2 and new["fps"] == old["fps"] == 4
+    assert all(new["model"][k] for k in ("name", "url", "license", "prompt"))
+    frames = new["frames"]
+    assert len(frames) == len(old["frames"]) > 0
+    tracks = {}
+    for i, frame in enumerate(frames):
+        for obj in frame:
+            check_box(obj)
+            assert 0 <= obj["s"] <= 1
+            track = tracks.setdefault(obj["id"], {})
+            assert i not in track
+            track[i] = obj
+    seen = set()
+    for reg in new["registered"]:
+        check_box(reg)
+        assert reg["id"] not in seen and reg["c"] != "person"
+        seen.add(reg["id"])
+        track = tracks[reg["id"]]
+        assert isinstance(reg["static"], bool)
+        assert all(type(i) is int and 0 <= i < len(frames) for i in reg["hits"])
+        assert list(track) == reg["hits"] and len(track) >= 2
+        assert all(o["c"] == reg["c"] for o in track.values())
+        for key in ("b", "foot"):
+            for j, value in enumerate(reg[key]):
+                assert abs(value - median(o[key][j] for o in track.values())) <= .000051
+
+
+def stats(data):
+    n = len(data["frames"])
+    reg = data["registered"]
+    avg = [sum(o["c"] == c for f in data["frames"] for o in f) / n for c in ("chair", "table")]
+    return f"{avg[0]:.2f}/{avg[1]:.2f} {len(reg)} {sum(len(set(o['hits']))*2 >= n for o in reg)}"
+
+
+if __name__ == "__main__":
+    media = Path(__file__).resolve().parents[2] / "web/media"
+    videos = sorted(media.glob("*.mp4"))
+    assert videos and {v.with_suffix(".det.json") for v in videos} == {p for p in media.glob("*.det.json") if not p.name.startswith("_mock")}
+    for video in videos:
+        old, new = (read(video.with_suffix(s)) for s in (".json", ".det.json"))
+        print(video.stem, len(old["frames"]), stats(old), "->", stats(new), flush=True)
+        check(old, new)
+
