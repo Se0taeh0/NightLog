@@ -62,3 +62,4 @@
 - S-DoT 환경정보 OA-22833 (서울 열린데이터광장) — 사당1동 센서 2대 소음, 공개 표 2026-12-18 16:33 수집, 기준선 2026-12-11~17 → web/data/sdot_snapshot.json, /api/sdot
 - 서울시 상권분석서비스(추정매출-상권) OA-15572 — 사당1동먹자골목상점가(3130274) 2026년 2분기 외식업 야간 매출, 2026-12-18 16:32 수집 → web/data/night_sales_snapshot.json
 - 서울교통공사 지하철 호선별 첫차와 막차 정보 OA-15492 — 사당역 2·4호선 막차, 2026-12-18 16:35 수집 → web/data/last_train_snapshot.json, /api/lasttrain
+- haeundae.mp4 = YouTube 준준이 「해운대 노포횟집 타임랩스」 https://youtu.be/qsF85SNN0aM (부산, YouTube 표준 라이선스 — 출처 표기 인용, 9초 구간·무음·1280px 재인코딩). G포차 00:52 장면

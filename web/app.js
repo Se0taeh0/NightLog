@@ -14,6 +14,7 @@ const S = Object.fromEntries(STORES.map(s => [s.id, s]));
 
 // ---------- 카메라 장면: 줄은 영상의 의자 위치에서 자동으로 잡는다 ----------
 // mode: ok(모두 안쪽) / tight(협약 면적대로 그어 일부가 넘음) / walk(보행 확보선이 의자 위) / zero(마감 후)
+const CREDIT = { pocha1: 'Pexels 40806778 (Pexels License)', pocha2: 'Pexels 40806777 (Pexels License)', izakaya: 'Pexels 30422969 · 일본 (Pexels License)', haeundae: 'YouTube 준준이 「해운대 노포횟집 타임랩스」 youtu.be/qsF85SNN0aM · 부산 (출처 표기 인용)' };
 const XR = { pocha1: [0.45, 0.9], pocha2: [0.4, 0.95] };
 const stableItems = (m, v) => { const xr = XR[v] || [0, 1]; return m.registered.filter(r => r.c !== 'person' && r.hits.length >= Math.max(3, m.frames.length * 0.25) && (r.b[0] + r.b[2]) / 2 >= xr[0] && (r.b[0] + r.b[2]) / 2 <= xr[1]); };
 function sceneLines(m, mode, v) {
@@ -46,7 +47,7 @@ const EVENTS = [
   { t: 384, s: 'D', k: 'closed', m: '철수 완료 00:24' },
   { t: 390, s: 'H', k: 'closed', m: '철수 완료 00:30' },
   { t: 396, s: 'E', k: 'closed', m: '철수 완료 00:36 (지연 36분 기록)' },
-  { t: 412, s: 'G', k: 'out',    m: '구역 이탈 15분째 미시정 → 상인회 자체 조치 1단계(협의체가 사장님께 연락)', cam: { v: 'pocha1', mode: 'tight' } },
+  { t: 412, s: 'G', k: 'out',    m: '구역 이탈 15분째 미시정 → 상인회 자체 조치 1단계(협의체가 사장님께 연락)', cam: { v: 'haeundae', mode: 'tight' } },
   { t: 431, s: 'G', k: 'closed', m: '철수 완료 01:11' },
   { t: 445, s: 'F', k: 'closed', m: '철수 완료 01:25' },
 ];
@@ -282,6 +283,7 @@ async function openCam(e) {
   cam = next.g ? next : { e, m, ...sceneLines(m, e.cam.mode || 'ok', e.cam.v), items: stableItems(m, e.cam.v) };
   Geo.mount(cam);
   $('#camTitle').textContent = `${S[e.s].name} · ${hhmm(e.t)} · ${KLABEL[e.k]}`;
+  const cr = CREDIT[e.cam.v]; let ce = $('#camCredit'); if (!ce) { ce = document.createElement('div'); ce.id = 'camCredit'; ce.className = 'camcredit'; $('#camTitle').after(ce); } ce.textContent = cr ? '영상 출처: ' + cr : '';
   vid.src = 'media/' + e.cam.v + '.mp4'; wasPlaying = playing; playing = false; dlg.showModal(); vid.play().catch(() => {});
   requestAnimationFrame(drawCam);
 }
