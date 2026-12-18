@@ -22,3 +22,4 @@
 @media (max-width:800px){.roles button{font-size:13px;padding:6px 10px}.livemain .stage{padding:8px}}
 /* 폰: 알림을 화면 아래에 띄워 위쪽 버튼을 가리지 않고, 영상 줄을 만지면서도 결과가 보이게 */
 @media (max-width:800px){#toasts{top:auto;bottom:12px}}
+@media (max-width:800px){header .roles{display:flex;flex-wrap:wrap;gap:6px;width:100%}header .roles button{flex:0 0 auto;min-width:0;white-space:nowrap;min-height:36px}}
