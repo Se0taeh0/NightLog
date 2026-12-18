@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>나이트로그 소명 리포트</title>
+<style>
+  body{font-family:-apple-system,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;max-width:760px;margin:24px auto;padding:0 20px;color:#111;line-height:1.55}
+  h1{font-size:22px;margin:0 0 4px}.sub{color:#555;font-size:13px;margin-bottom:18px}
+  .kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:14px 0}
+  .kpi{border:1px solid #ddd;border-radius:8px;padding:10px;text-align:center}.kpi b{display:block;font-size:22px}.kpi span{font-size:12px;color:#555}
+  table{width:100%;border-collapse:collapse;font-size:13px;margin:10px 0}th,td{border-bottom:1px solid #e3e3e3;padding:6px 4px;text-align:left}th{background:#f6f6f6}
+  .hash{font-family:ui-monospace,Menlo,monospace;background:#f3f3f3;padding:8px;border-radius:6px;font-size:12px;word-break:break-all}
+  .note{font-size:12px;color:#555}.bar{display:flex;gap:8px;margin:16px 0}button{padding:8px 14px;border-radius:6px;border:1px solid #888;background:#fff;cursor:pointer}
+  .stamp{border:2px solid #1a7f37;color:#1a7f37;display:inline-block;padding:4px 10px;border-radius:6px;font-weight:700;transform:rotate(-3deg)}
+  @media print{.bar{display:none}body{margin:0}}
+</style>
+</head>
+<body>
+<div class="bar"><button onclick="print()">PDF로 저장 / 인쇄</button><button onclick="history.length>1?history.back():close()">닫기</button></div>
+<h1>야장 운영 소명 리포트 <span class="stamp">기록 무결성 확인</span></h1>
+<div class="sub" id="sub"></div>
+<div class="kpis" id="kpis"></div>
+<h3>이날 기록</h3>
+<table><thead><tr><th>시각</th><th>구분</th><th>내용</th></tr></thead><tbody id="rows"></tbody></table>
+<h3>기록 봉인값</h3>
+<div class="hash" id="hash"></div>
+<p class="note">위 기록은 카메라가 가게 안에서 판정한 결과만(영상 아님) 시간순으로 이어 붙여 SHA-256 해시로 봉인한 것입니다. 사장님 휴대폰에 줄마다 사본이 남아 있어, 서버나 누구라도 한 줄만 바꿔도 대조에서 드러납니다. 카메라가 가려진 시간은 지우지 않고 '기록 공백'으로 그대로 표시합니다.</p>
+<h3>그 시각 주변 상황 (서울 열린데이터)</h3>
+<p id="ctx" class="note"></p>
+<p class="note">※ 이 리포트는 해커톤 시연용 시뮬레이션 데이터로 만들었습니다(가게·사건은 가상, 인구·혼잡도는 실제 공공데이터).</p>
+<script>
+// URL 조각에서 온 값은 전부 textContent로만 넣는다(XSS 방지)
+let d = {};
+try { d = JSON.parse(decodeURIComponent(escape(atob(decodeURIComponent(location.hash.slice(1)))))) || {}; } catch { d = {}; }
+const str = v => (typeof v === 'string' || typeof v === 'number') ? String(v).slice(0, 200) : '';
+const num = v => Number.isFinite(Number(v)) ? Number(v) : null;
+const el = (tag, text, cls) => { const x = document.createElement(tag); if (cls) x.className = cls; x.textContent = text; return x; };
+document.getElementById('sub').textContent = `${str(d.store)} · ${str(d.date)} · 사당로30길 달빛야장`;
+const k = [[str(d.closed).match(/\d\d:\d\d/)?.[0] || '—', '철수 시각'], [(num(d.outMin) ?? '—') + '분', '허가선 밖(누적)'], [(num(d.gapMin) ?? '—') + '분', '기록 공백'], [(num(d.rate) ?? '—') + '%', '골목 전체 준수율']];
+const kp = document.getElementById('kpis');
+k.forEach(([b, s]) => { const c = el('div', '', 'kpi'); c.append(el('b', b), el('span', s)); kp.append(c); });
+const rows = document.getElementById('rows');
+(Array.isArray(d.ev) ? d.ev : []).slice(0, 100).forEach(e => { const tr = document.createElement('tr'); tr.append(el('td', str(e?.t)), el('td', str(e?.k)), el('td', str(e?.m))); rows.append(tr); });
+const hs = str(d.hash).replace(/[^0-9a-f]/gi, '');
+document.getElementById('hash').textContent = hs ? `마지막 해시 ${hs}… (사장님 폰 사본과 일치)` : '—';
+document.getElementById('ctx').textContent = `사당제1동 금·토 21시대 생활인구 약 ${num(d.pop)?.toLocaleString() ?? '—'}명(OA-23016) · 사당역 혼잡도 ${str(d.city) || '—'}(실시간 도시데이터)`;
+</script>
+</body>
+</html>

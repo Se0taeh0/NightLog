@@ -49,3 +49,8 @@
 ## 추가 샘플 (12/18 저녁)
 - Pexels 30422969 「Traditional Japanese Izakaya at Dusk」 → web/media/izakaya.mp4 (Pexels License)
 - 실시간: 서울시 실시간 도시데이터 citydata(사당역) — 인구·지하철/버스 하차·상권 결제·날씨·도로 소통·재난문자
+
+## 파일별 출처 (web/media)
+- pocha1.mp4 = Pexels 40806778, pocha2.mp4 = Pexels 40806777, pocha3.mp4 = Pexels 40806776, pocha4.mp4 = Pexels 40806775 (같은 촬영자 서울 포차 거리 시리즈, Pexels License)
+- izakaya.mp4 = Pexels 30422969, streetside.mp4 = Pexels 28780676, terrace.mp4 = Pexels 7670864 (Pexels License)
+- 중구청·뉴스 영상은 저장소·시연에 포함하지 않음(발표 참고 자료로만 출처 표기)
