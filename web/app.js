@@ -14,9 +14,10 @@ const S = Object.fromEntries(STORES.map(s => [s.id, s]));
 
 // ---------- 카메라 장면: 줄은 영상의 의자 위치에서 자동으로 잡는다 ----------
 // mode: ok(모두 안쪽) / tight(협약 면적대로 그어 일부가 넘음) / walk(보행 확보선이 의자 위) / zero(마감 후)
-const stableItems = m => m.registered.filter(r => r.c !== 'person' && r.hits.length >= Math.max(3, m.frames.length * 0.25));
-function sceneLines(m, mode) {
-  const it = stableItems(m), feet = it.map(r => r.b[3]).sort((x, y) => x - y), tops = it.map(r => r.b[1]);
+const XR = { pocha1: [0.45, 0.9], pocha2: [0.4, 0.95] };
+const stableItems = (m, v) => { const xr = XR[v] || [0, 1]; return m.registered.filter(r => r.c !== 'person' && r.hits.length >= Math.max(3, m.frames.length * 0.25) && (r.b[0] + r.b[2]) / 2 >= xr[0] && (r.b[0] + r.b[2]) / 2 <= xr[1]); };
+function sceneLines(m, mode, v) {
+  const it = stableItems(m, v), feet = it.map(r => r.b[3]).sort((x, y) => x - y), tops = it.map(r => r.b[1]);
   const x0 = Math.max(0, Math.min(...it.map(r => r.b[0])) - 0.08), x1 = Math.min(1, Math.max(...it.map(r => r.b[2])) + 0.08);
   const H = y => [[x0, y], [x1, y]], ymax = feet.at(-1), k = Math.max(1, Math.ceil(feet.length * 2 / 3));
   let gi = -1; for (let i = 1; i < feet.length; i++) if (feet[i] - feet[i - 1] > 0.004 && (gi < 0 || Math.abs(i - k) < Math.abs(gi - k))) gi = i;
@@ -238,8 +239,8 @@ const inPoly = (p, poly) => { let c = false; for (let i = 0, j = poly.length - 1
   if ((yi > p[1]) !== (yj > p[1]) && p[0] < (xj - xi) * (p[1] - yi) / (yj - yi) + xi) c = !c; } return c; };
 async function openCam(e) {
   const m = await loadMeta(e.cam.v);
-  const ln = sceneLines(m, e.cam.mode || 'ok');
-  cam = { e, m, zone: ln.zone, walk: ln.walk, items: stableItems(m) };
+  const ln = sceneLines(m, e.cam.mode || 'ok', e.cam.v);
+  cam = { e, m, zone: ln.zone, walk: ln.walk, items: stableItems(m, e.cam.v) };
   $('#camTitle').textContent = `${S[e.s].name} · ${hhmm(e.t)} · ${KLABEL[e.k]}`;
   vid.src = 'media/' + e.cam.v + '.mp4'; wasPlaying = playing; playing = false; dlg.showModal(); vid.play().catch(() => {});
   requestAnimationFrame(drawCam);
