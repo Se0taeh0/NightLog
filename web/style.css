@@ -75,3 +75,36 @@ body.anon .pinlabel{display:none}
 .alertmin{margin:6px 0 2px;font-size:12px}.alertmin b{color:#ffd166;font-size:14px}
 
 details.src{margin-top:8px;font-size:11px;color:#9aa3b2}details.src summary{cursor:pointer}details.src ul{margin:4px 0 0;padding-left:16px}
+
+/* 시나리오와 실제 관측 시각을 구분한다. */
+.data-badge{display:inline-block;border:1px solid #8a94a6;border-radius:6px;padding:3px 6px;font-size:11px;color:#c9d2e3;white-space:nowrap}
+.realtime-badge{border-color:#3ddc84;background:#15301f;color:#3ddc84}
+.city-heading{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:4px}
+.clock{top:82px;bottom:auto;flex-wrap:wrap}
+.clock .time{min-width:0;flex:1}
+.clock input{min-width:60px;width:100px}
+.intro{position:absolute;left:50%;bottom:90px;transform:translateX(-50%);z-index:600;width:min(480px,calc(100% - 24px));padding:16px;background:#111724f5;border:1px solid #59657a;border-radius:12px;box-shadow:0 4px 18px #0008;font-size:14px;line-height:1.6}
+.intro[hidden]{display:none}
+.intro p{margin:0 0 12px}
+.intro-actions{display:flex;gap:8px;flex-wrap:wrap}
+.intro button{min-height:32px;padding:6px 10px;border:1px solid #59657a;border-radius:6px;background:#1b2333;color:#e8ecf3;cursor:pointer}
+#introScene{background:#ffd166;border-color:#ffd166;color:#111}
+@media (max-width:800px){
+  header{padding:10px;gap:8px}
+  .brand{width:100%}.brand span{font-size:12px}
+  .roles{display:flex;flex-wrap:wrap;gap:4px;width:100%}
+  .roles button{flex:1;padding:6px;font-size:12px;white-space:nowrap}
+  button,select,.camlink{min-height:32px;min-width:32px}
+  .camlink{display:inline-flex;align-items:center}
+  main{min-width:0}#mapwrap,#side{min-width:0}
+  #side{border-left:0;border-top:1px solid #222b3d;overflow-wrap:anywhere}
+  .legend{max-width:calc(100% - 58px)}
+  .clock{top:88px;gap:6px;padding:8px}
+  .clock .time{flex:1}.clock .time small{font-size:10px}
+  .clock .simulation-badge{order:1}
+  .clock input{order:2;flex:1 1 45%;width:0}
+  .clock select{order:3}
+  .note{right:10px;line-height:1.4}
+  .intro{bottom:94px;padding:12px;font-size:13px}
+  #toasts{width:calc(100% - 24px)}
+}
