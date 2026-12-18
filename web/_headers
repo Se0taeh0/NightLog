@@ -24,3 +24,11 @@
   Cache-Control: no-cache
 /3d/*.css
   Cache-Control: no-cache
+/admin
+  Cache-Control: no-cache
+/admin.html
+  Cache-Control: no-cache
+/owner
+  Cache-Control: no-cache
+/owner.html
+  Cache-Control: no-cache
