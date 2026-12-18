@@ -64,6 +64,6 @@
 - 서울교통공사 지하철 호선별 첫차와 막차 정보 OA-15492 — 사당역 2·4호선 막차, 2026-12-18 16:35 수집 → web/data/last_train_snapshot.json, /api/lasttrain
 - haeundae.mp4 = YouTube 준준이 「해운대 노포횟집 타임랩스」 https://youtu.be/qsF85SNN0aM (부산, YouTube 표준 라이선스 — 출처 표기 인용, 9초 구간·무음·1280px 재인코딩). G포차 00:52 장면
 
-## 3D 가상 골목 경계 침범 시뮬레이션 (12/18 저녁, `web/sim/`)
-- 가상 골목 3D 렌더(`web/sim/assets/*.jpg`, `scripts/sim/render_sim.py`): Blender 4.3 Cycles(GPL-3.0)로 코드 생성한 가상 골목 장면 8종(시점 5종 + 정상/보행로 막힘/가림 시나리오 3종). 외부 3D 에셋·유료 텍스처 미사용.
-- 브라우저 실시간 감지 시험: TensorFlow.js 4.22.0 + COCO-SSD 2.2.3 (Apache-2.0, CDN 로드). 표시선 없는 원본 가상 영상만 입력하며 정답 좌표는 채점에만 사용.
+## 3D 가상 골목 카메라 장면 (12/18 저녁, `web/media/sim_*`)
+- 가상 골목 3D 영상(`sim_out`, `sim_ok`, `sim_block`, `sim_night` — `scripts/sim/build_media.py`): Blender 4.3 Cycles(GPL-3.0)로 코드 생성한 전봇대 시점 가상 골목 4종(정상·허가선 이탈·보행로 막힘·야간 다른 시점). 외부 3D 에셋·유료 텍스처 미사용.
+- 기물 인식(`sim_*.det.json`): Ultralytics YOLOv8l-worldv2 (AGPL-3.0) + OpenAI CLIP ViT-B/32 (MIT)로 각 가상 영상을 실제 추론(정답 좌표 미사용). 바닥 변환(`sim_*.geo.json`)은 가상 카메라 실측 호모그래피.

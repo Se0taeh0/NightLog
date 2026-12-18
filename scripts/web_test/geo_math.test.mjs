@@ -151,4 +151,48 @@ for (const v of ['pocha1','pocha2','pocha3','pocha4','izakaya','streetside','ter
     console.log(v,mode,c.results.map(o=>o.v).join(','));
   }
 }
+const virtualMock=mock('ok');
+virtualMock.g={...g,scale:{method:'virtual-3d',uncertainty_pct:0}};
+draw(virtualMock);
+assert.match(nodes['#geoBasis'].textContent,/YOLOv8l-worldv2/);
+assert.match(nodes['#geoNote'].textContent,/가상 3D 실측 축척/);
+assert.doesNotMatch(nodes['#geoNote'].textContent,/±0%/);
+draw(mock('ok'));
+assert.doesNotMatch(nodes['#geoBasis'].textContent,/가상 3D/);
+
+for (const v of ['sim_ok','sim_out','sim_block','sim_night']) {
+  const geo='media/'+v+'.geo.json', detection='media/'+v+'.det.json';
+  if (!existsSync(file(geo))) {
+    console.log(v,'pending geo');
+    continue;
+  }
+  const scene=json(geo);
+  assert.equal(scene.scale.method,'virtual-3d');
+  const base=G.scenario(scene,'ok');
+  assert.equal(base.depth,1.5);
+  for (const p of base.walk) assert(Math.abs(Math.abs(p[1])-2.32)<1e-6);
+  for (const p of [...base.zone,...base.walk]) {
+    const q=G.project(scene.H_img2ground,G.project(scene.H_ground2img,p));
+    assert(Math.hypot(q[0]-p[0],q[1]-p[1])<1e-4);
+  }
+  if (!existsSync(file(detection))) {
+    console.log(v,'geometry passed, pending detections');
+    continue;
+  }
+  routes={[geo]:scene,[detection]:json(detection)};
+  const c=await G.load({cam:{v,mode:'ok'}},()=>assert.fail(v+' legacy fallback'));
+  assert.equal(c.g,scene);
+  draw(c);
+  const states=c.results.map(o=>o.v);
+  console.log(v,states.join(','));
+  const expected={sim_ok:'ok',sim_out:'out',sim_block:'block',sim_night:'out'};
+  assert(states.includes(expected[v]),v+' expected '+expected[v]);
+  if (v==='sim_ok') assert(!states.some(s=>['out','block'].includes(s)));
+  if (v==='sim_out') {
+    c.e.cam={v,mode:'zero',closed:true};
+    Object.assign(c,G.scenario(scene,'zero'));
+    draw(c);
+    assert.match(nodes['#phoneMsg'].textContent,/마감 후 남음/);
+  }
+}
 console.log('geo tests passed');
