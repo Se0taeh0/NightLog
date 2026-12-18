@@ -114,9 +114,12 @@ async function loadRenders() {
     return [...html.links].map(a => a.getAttribute('href'));
   }
   try {
-    if (!(await listing('3d/')).includes('isaac/')) return;
+    // 정적 호스팅(Cloudflare Pages)은 폴더 목록이 없으므로 list.json을 먼저 본다.
+    const fixed = await fetch('3d/isaac/list.json').then(r => r.ok ? r.json() : null).catch(() => null);
+    const files = fixed || ((await listing('3d/')).includes('isaac/') ? await listing('3d/isaac/') : []);
+    if (!files.length) return;
     const strip = $('#isaac');
-    for (const file of await listing('3d/isaac/')) {
+    for (const file of files) {
       if (!/^[^/:?#\\]+\.(png|jpe?g|webp)$/i.test(file)) continue;
       const link = document.createElement('a'), image = new Image();
       link.href = '3d/isaac/' + file;
