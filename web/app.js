@@ -831,12 +831,12 @@ function judgeFrame(index) {
       return {...o,item:z.items[i],cm:inside?-cm:cm};
     });
     z.status=['late','block','out','unknown','ok'].find(v=>z.results.some(o=>o.v===v))||'empty';
-    const peak=z.results.length?Math.max(...z.results.map(o=>o.cm)):null;
+    const bad=z.results.filter(o=>problem(o.v)).length;
     const b=$('.tags [data-store="'+z.id+'"]');
     b.style.setProperty('--status',colors[z.status]);
     b.classList.toggle('alert',problem(z.status));
     b.querySelector('span').textContent=labels[z.status];
-    b.querySelector('strong').textContent=peak===null?'—':signed(peak)+' cm';
+    b.querySelector('strong').textContent=bad?(z.status==='late'?bad+'개':bad+'개 밖'):z.status==='ok'?'구역 안':'—';
   }
   pixels.sort((a,b)=>a-b);
   const i=Math.floor(pixels.length/2), median=pixels.length%2?pixels[i]:(pixels[i-1]+pixels[i])/2;
@@ -901,8 +901,9 @@ function drawStage(force=false) {
       if(o.v==='ok') { dot(xy(o.p),color,2.2);continue; }
       c.strokeStyle=color;c.lineWidth=1.6;
       c.strokeRect(x*w,y*h,(r-x)*w,(b-y)*h);
+      const tagText=o.v==='block'?'보행로':o.v==='late'?'잔류':'선 밖';
       badges.push({x:(z.store_side==='left'?r:x)*w,y:(y+b)*h/2,
-        dir:z.store_side==='left'?1:-1,color,text:`${z.id} ${signed(o.cm)}cm`});
+        dir:z.store_side==='left'?1:-1,color,text:`${z.id} ${tagText}`});
     }
   }
   c.globalAlpha=1;
