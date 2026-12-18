@@ -11,9 +11,9 @@ function lonAt(lat){ for(let i=0;i<ROAD30.length-1;i++){const [a,b]=[ROAD30[i],R
 const NAMES = { B:'사당포차', D:'황금생맥', F:'저녁꼬치', G:'한밤포차' };
 const IDS = Object.keys(NAMES);
 const STORES = 'A호프 B포차 C치킨 D호프 E포차 F이자카야 G포차 H전집'.split(' ').map((name,i) => {
-  const lat = [37.4777,37.47891,37.48085,37.4788,37.48046,37.47973,37.47986,37.47784][i];
+  const lat = [37.47808,37.47904,37.48018,37.47900,37.47995,37.47942,37.47946,37.47816][i];
   const side = 'ABCG'.includes(name[0]) ? -1 : 1;
-  return { id:name[0], name, lat, lon:lonAt(lat)+side*(NAMES[name[0]] ? .00022 : .00052), side };
+  return { id:name[0], name, lat, lon:lonAt(lat)+side*(NAMES[name[0]] ? .00014 : .00034), side };
 });
 const S = Object.fromEntries(STORES.map(s => [s.id,s]));
 const q = new URLSearchParams(location.search);
@@ -32,7 +32,7 @@ const alertMin = () => delayFor(cityNow()?.level);
 // ---------- 금요일 밤 시나리오 (분: 18:00 기준) ----------
 const EVENTS = [
   { t: 30,  s: '*', k: 'fix',    m: '8곳 야장 시작 · 방범 CCTV 허가선 기준 확인' },
-  { t: 223, s: 'B', k: 'out',    m: '의자가 허가선 밖 · 기록 시작', cam: { v: 'alley_live_v5', mode: 'ok' } },
+  { t: 223, s: 'B', k: 'out',    m: '의자가 허가선 밖 · 기록 시작', cam: { v: 'alley_live_30s', mode: 'ok', start: 4 } },
   { t: 227, s: 'B', k: 'fix',    m: '자진 시정 — 4분 만에 안으로', pm: '안으로 들인 것 확인했어요. 자진 시정으로 기록됐어요.', push: true, cam: { v: 'alley_pocha_fix', mode: 'ok' } },
   { t: 270, s: 'D', k: 'block',  m: '보도 2m 보행 확보 구역에 의자 · 통행 방해', cam: { v: 'alley_hof_block', mode: 'ok' } },
   { t: 283, s: 'D', k: 'fix',    m: '13분 만에 보행로 다시 확보', cam: { v: 'alley_live_v5', mode: 'ok' } },
@@ -106,8 +106,8 @@ function anonNote() { note('구청에는 골목 집계만 공개합니다. 동�
 const map=L.map('map',{zoomControl:false,zoomSnap:.1,zoomDelta:.5,maxZoom:19});
 const coords=s=>[s.lat,s.lon];
 function fit() {
-  const pad=map.getSize().y<450?30:68;
-  map.fitBounds(STORES.map(coords),{padding:[32,pad],maxZoom:18,animate:false});
+  const pad=map.getSize().y<450?28:56;
+  map.fitBounds(STORES.map(coords),{padding:[32,pad],maxZoom:18.2,animate:false});
 }
 fit();
 const osmCredit='© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>';
@@ -177,9 +177,9 @@ function drawRoads() {
 }
 // 무상호 지도에서도 위치 맥락이 잡히도록 핵심 도로·역 출구 지명 3곳만 조용히 표시한다.
 for(const [pos,cls,html] of [
-  [[37.48108,126.98082],'landmark road','사당로30길'],
-  [[37.47965,126.98182],'landmark road','동작대로'],
-  [[37.47792,126.98152],'landmark station','<i>2</i><i class="l4">4</i>사당역 10번출구']
+  [[37.48038,126.98079],'landmark road','사당로30길'],
+  [[37.47962,126.98156],'landmark road','동작대로'],
+  [[37.47818,126.98125],'landmark station','<i>2</i><i class="l4">4</i>사당역 10번출구']
 ]) {
   L.marker(pos,{interactive:false,keyboard:false,pane:'overlayPane',icon:L.divIcon({className:'',iconSize:null,html:`<span class="${cls}">${html}</span>`})}).addTo(map);
 }
@@ -192,14 +192,14 @@ for (const id of ['restaurants','noise','fov','traffic']) {
   check.onchange=()=>check.checked ? layer.addTo(map) : layer.remove();
   check.onchange();
 }
-const pole=[37.47824,lonAt(37.47824)];
+const pole=[37.47862,lonAt(37.47862)];
 const arc=Array.from({length:41},(_,i)=>{
-  const a=(i-20)*.024;
-  return [pole[0]+.00194*Math.cos(a),pole[1]+.00244*Math.sin(a)];
+  const a=(i-20)*.0175;
+  return [pole[0]+.00108*Math.cos(a),pole[1]+.00112*Math.sin(a)];
 });
 const innerArc=Array.from({length:41},(_,i)=>{
-  const a=(i-20)*.024;
-  return [pole[0]+.00118*Math.cos(a),pole[1]+.00148*Math.sin(a)];
+  const a=(i-20)*.0175;
+  return [pole[0]+.00064*Math.cos(a),pole[1]+.00066*Math.sin(a)];
 });
 L.polygon([pole,...arc],{className:'fov-beam',color:'#7fd4aa',opacity:.48,weight:1.2,dashArray:'5 5',fillColor:'#71c99c',fillOpacity:.09,interactive:false}).addTo(layers.fov);
 L.polygon([pole,...innerArc],{stroke:false,fillColor:'#71c99c',fillOpacity:.08,interactive:false}).addTo(layers.fov);
@@ -746,8 +746,8 @@ async function loadScene(rows) {
     seek.max=scene.m.frames.length-1;
     video.onloadedmetadata=()=>{
       if(gen!==sceneGen) return;
-      // 첫 컷은 변화 전, 중간 컷부터 선택한 사건의 실제 장면이다.
-      video.currentTime=Math.floor(scene.m.frames.length/2)/scene.m.fps;
+      // 첫 컷은 변화 전, 지정 시점이나 중간 컷부터 선택한 사건의 실제 장면이다.
+      video.currentTime=e.cam.start ?? Math.floor(scene.m.frames.length/2)/scene.m.fps;
       $('#stageNote').hidden=!!current;
       $('#stageNote').textContent=current?'':'첫 사건 전 · 정상 예시';
       if(current) video.play().catch(()=>{});
@@ -831,12 +831,12 @@ function judgeFrame(index) {
       return {...o,item:z.items[i],cm:inside?-cm:cm};
     });
     z.status=['late','block','out','unknown','ok'].find(v=>z.results.some(o=>o.v===v))||'empty';
-    const peak=z.results.length?Math.max(...z.results.map(o=>o.cm)):null;
+    const bad=z.results.filter(o=>problem(o.v)).length;
     const b=$('.tags [data-store="'+z.id+'"]');
     b.style.setProperty('--status',colors[z.status]);
     b.classList.toggle('alert',problem(z.status));
     b.querySelector('span').textContent=labels[z.status];
-    b.querySelector('strong').textContent=peak===null?'—':signed(peak)+' cm';
+    b.querySelector('strong').textContent=bad?(z.status==='late'?bad+'개':bad+'개 밖'):z.status==='ok'?'구역 안':'—';
   }
   pixels.sort((a,b)=>a-b);
   const i=Math.floor(pixels.length/2), median=pixels.length%2?pixels[i]:(pixels[i-1]+pixels[i])/2;
@@ -901,8 +901,9 @@ function drawStage(force=false) {
       if(o.v==='ok') { dot(xy(o.p),color,2.2);continue; }
       c.strokeStyle=color;c.lineWidth=1.6;
       c.strokeRect(x*w,y*h,(r-x)*w,(b-y)*h);
+      const tagText=o.v==='block'?'보행로':o.v==='late'?'잔류':'선 밖';
       badges.push({x:(z.store_side==='left'?r:x)*w,y:(y+b)*h/2,
-        dir:z.store_side==='left'?1:-1,color,text:`${z.id} ${signed(o.cm)}cm`});
+        dir:z.store_side==='left'?1:-1,color,text:`${z.id} ${tagText}`});
     }
   }
   c.globalAlpha=1;
@@ -1109,7 +1110,7 @@ async function openCam(e) {
   $('#camTitle').textContent=`전봇대 01 · ${S[e.s].name} · ${hhmm(e.t)} · ${KLABEL[e.k]}　 /　 합성 CCTV · YOLOv8l-worldv2`;
   $('#toasts').textContent='';
   vid.onloadedmetadata=()=>{
-    if(cam===next) vid.currentTime=Math.floor(next.m.frames.length/2)/next.m.fps;
+    if(cam===next) vid.currentTime=e.cam.start ?? Math.floor(next.m.frames.length/2)/next.m.fps;
   };
   vid.src='media/'+e.cam.v+'.mp4';
   wasPlaying=playing;playing=false;

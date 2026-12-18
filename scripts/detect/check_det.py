@@ -20,7 +20,7 @@ def check_box(obj):
 ALLEY = {"alley_" + event for event in (
     "pocha_out", "pocha_fix", "hof_block", "hof_fix", "iza_out",
     "iza_fix", "tent_out", "tent_fix", "late")}
-ALLEY_LIVE = {"alley_live_v5": (8, 83)}
+ALLEY_LIVE = {"alley_live_v5": (8, 83), "alley_live_30s": (8, 247)}
 
 
 def check(old, new, video_name=None):
