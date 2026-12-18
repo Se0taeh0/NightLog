@@ -200,13 +200,16 @@ function makePins() {
     markers.set(s.id,marker);
   }
 }
+const problem=v=>['out','block','late'].includes(v);
 function paintPins() {
   const st=statusAt(T);
   for(const [id,m] of markers) {
-    if(!visible(id) || !NAMES[id]) continue;
-    const v=['closed','gap','prep'].includes(st[id]) ? st[id] : scene?.zones.find(z=>z.id===id)?.status || st[id];
-    m.getElement().style.setProperty('--status',colors[v]);
-    m.getElement().classList.toggle('selected',focusId===id);
+    if(!visible(id)) continue;
+    const v=['closed','gap','prep'].includes(st[id]) ? st[id] : (NAMES[id] && scene?.zones.find(z=>z.id===id)?.status) || st[id];
+    const el=m.getElement();
+    el.style.setProperty('--status',colors[v]);
+    el.classList.toggle('selected',focusId===id);
+    el.classList.toggle('alert',problem(v));
   }
 }
 // ---------- 생활인구 → 보행자 수 ----------
@@ -582,6 +585,7 @@ async function loadScene(rows) {
       card.querySelector('span').textContent=gap?'기록 공백':'영상 없음';
       card.querySelector('strong').textContent='—';
       card.style.setProperty('--status',colors.empty);
+      card.classList.remove('alert');
     }
     return;
   }
@@ -599,6 +603,7 @@ async function loadScene(rows) {
   $('#stageNote').hidden=false;
   $('#stageNote').textContent='영상 불러오는 중';
   for(const b of document.querySelectorAll('.tags [data-store]')) {
+    b.classList.remove('alert');
     b.querySelector('span').textContent='분석 중';
     b.querySelector('strong').textContent='';
   }
@@ -653,6 +658,7 @@ function judgeFrame(index) {
     const peak=z.results.length?Math.max(...z.results.map(o=>o.cm)):null;
     const b=$('.tags [data-store="'+z.id+'"]');
     b.style.setProperty('--status',colors[z.status]);
+    b.classList.toggle('alert',problem(z.status));
     b.querySelector('span').textContent=labels[z.status];
     b.querySelector('strong').textContent=peak===null?'—':signed(peak)+' cm';
   }

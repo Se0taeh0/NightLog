@@ -77,8 +77,15 @@ header #deskBtn {background:transparent;border-color:var(--rim)}
 #map .leaflet-control-attribution {background:#11161dcc;color:var(--mut);font:10px/15px sans-serif}
 #map .leaflet-control-attribution a {color:var(--mut)}
 .pin,.pole,.meter {display:grid;place-items:center;font:bold 15px var(--mono)}
-.pin,.pole {width:100%;height:100%;background:var(--status);border:2px solid #0a1017;border-radius:50%;color:#10151d}
+.pin,.pole {position:relative;width:100%;height:100%;background:var(--status);border:2px solid #0a1017;border-radius:50%;color:#10151d}
 .pin.outside {width:11px;height:11px;margin:8.5px;background:#778697;border:2px solid #1b2532}
+.shop.alert .pin.outside {background:var(--status)}
+.shop.alert .pin {animation:pinBlink 1.4s ease-in-out infinite}
+.shop.alert .pin:after {content:'';position:absolute;inset:-4px;border-radius:50%;border:2px solid var(--status);pointer-events:none;animation:pinRing 1.4s ease-out infinite}
+.shop.alert .pinlabel {border:1px solid color-mix(in srgb,var(--status) 55%,transparent)}
+@keyframes pinRing {0%{transform:scale(.95);opacity:.95} 100%{transform:scale(1.95);opacity:0}}
+@keyframes pinBlink {0%,100%{filter:brightness(1)} 50%{filter:brightness(1.28)}}
+@keyframes dotBlink {0%,100%{opacity:1;transform:scale(1)} 50%{opacity:.32;transform:scale(.82)}}
 .shop.selected .pin {outline:2px solid #fff;outline-offset:2px}
 .pole {background:#f5f7fa}
 .pole svg {fill:currentColor}
@@ -144,6 +151,10 @@ input[type=range]::-webkit-slider-thumb {appearance:none;width:11px;height:11px;
 .tags button {display:grid;grid-template-columns:1fr auto;align-items:center;gap:20px 4px;text-align:left;padding:18px 16px;background:#151d27;border:1px solid #283341;border-radius:6px}
 .tags button:hover:not(:disabled) {background:#1a2531;border-color:#465566}
 .tags button[aria-pressed=true] {border-color:var(--status);background:#1c2632}
+.tags button.alert {border-color:color-mix(in srgb,var(--status) 52%,#283341)}
+.tags button.alert i {background:color-mix(in srgb,var(--status) 24%,#273241);color:var(--status);animation:pinBlink 1.4s ease-in-out infinite}
+.tags button.alert span:before {animation:dotBlink 1.1s ease-in-out infinite;box-shadow:0 0 0 3px color-mix(in srgb,var(--status) 28%,transparent)}
+@media (prefers-reduced-motion:reduce) {.shop.alert .pin,.shop.alert .pin:after,.tags button.alert i,.tags button.alert span:before{animation:none}}
 .tags b {grid-column:1/-1;display:flex;gap:10px;align-items:center;font-size:15px}
 .tags i {display:grid;place-items:center;background:#273241;font:bold 14px var(--mono);width:24px;height:24px;border-radius:3px}
 .tags span,.tags strong {color:var(--status)}
