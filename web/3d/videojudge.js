@@ -133,8 +133,8 @@ export function expandPhone(on = true) {
   p.classList.toggle('big', on); hud('vjDim').classList.toggle('on', on);
   document.body.classList.toggle('phoneBig', on);
   clearTimeout(expandPhone.t);
-  p.classList.remove('app');
-  if (on) expandPhone.t = setTimeout(() => p.classList.add('app'), 1300);
+  p.classList.remove('app', 'tuck');
+  if (on) expandPhone.t = setTimeout(() => { p.classList.add('app'); expandPhone.t = setTimeout(() => p.classList.add('tuck'), 5500); }, 1300);
 }
 window.NL_expandPhone = expandPhone;
 function showPhone(n, delay = 600) {
