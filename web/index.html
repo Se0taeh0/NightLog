@@ -6,7 +6,7 @@
 <title>나이트로그 · 사당1동 공간 관제</title>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <link rel="stylesheet" href="district-report.css?v=12190005">
-<link rel="stylesheet" href="console.css?v=12190218">
+<link rel="stylesheet" href="console.css?v=12190240">
 <link rel="icon" href="data:,">
 <link rel="stylesheet" href="geo.css?v=12190005">
 <link rel="stylesheet" href="desk.css?v=12190005">
@@ -35,6 +35,9 @@
   </section>
   <a class="camlink" href="live.html"><svg class="icon"><use href="#camera"/></svg>내 카메라</a>
   <a class="camlink" id="ownerLink" href="owner.html">사장님 앱</a>
+  <button id="railToggle" aria-label="현황 사이드바" title="현황 접기" aria-pressed="true" aria-controls="statusRail">
+    <svg class="icon" viewBox="0 0 24 24"><rect x="2.5" y="4" width="19" height="16" rx="2"/><line x1="15" x2="15" y1="4" y2="20"/><path d="M18.2 7v10" stroke-width="2.5"/></svg>
+  </button>
   <details id="sourceMenu">
     <summary aria-label="정보와 출처" title="정보와 출처"><svg class="icon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v6m0-10v1"/></svg></summary>
     <section class="sheet panel">
@@ -48,7 +51,7 @@
     </section>
   </details>
 </header>
-<main id="console">
+<main id="console" class="railOpen">
   <section id="mapCol" aria-label="사당1동 지도와 시각">
     <div id="mapwrap">
       <div id="map" aria-label="사당1동 먹자골목 지도"></div>
@@ -89,7 +92,11 @@
         <span id="stageTime"></span>
       </div>
       <div class="camera">
-        <video id="stageVid" muted loop playsinline autoplay></video><canvas id="stageOv" aria-label="허가 구역과 기물별 판정"></canvas>
+        <div class="stageFrame">
+          <video id="stageVid" muted loop playsinline autoplay></video>
+          <canvas id="stageOv" aria-label="허가 구역과 기물별 판정"></canvas>
+        </div>
+        <button id="zoomReset" hidden></button>
         <span id="stageNote" hidden></span>
       </div>
       <div class="caption row">
@@ -136,7 +143,24 @@
       </section>
     </div>
   </section>
+  <aside id="statusRail" aria-label="골목 현황" hidden></aside>
 </main>
+<template id="railTemplate">
+  <section class="crowd">
+    <div class="row apart"><h2>사당역 혼잡도</h2><time id="asof"></time></div>
+    <div class="row currentLevel"><strong id="level"></strong><span id="crowdRange"></span></div>
+    <div id="chart" role="group" aria-label="시간대별 혼잡도"></div>
+    <div class="row apart statline"><span>알림 기준</span><b id="delay"></b></div>
+    <div class="row apart statline"><span>배경 소음</span><b id="railNoise"></b></div>
+  </section>
+  <section id="indicators" aria-label="골목 지표">
+    <div><b id="obey"></b><small>골목 준수율</small></div>
+    <div><b id="cleared"></b><small>정리 / 이탈</small></div>
+    <div><b id="closure"></b><small>철수 완료</small></div>
+  </section>
+  <div class="row feedtitle"><h2>실시간 이벤트</h2><b id="eventCount"></b></div>
+  <section id="railEvents" aria-label="골목 이벤트 목록"></section>
+</template>
 <div id="toasts" role="status"></div>
 <dialog id="cam">
   <div class="camhead row"><b id="camTitle"></b><button id="camClose" aria-label="닫기">✕</button></div>
@@ -153,7 +177,7 @@
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script src="geo.js?v=12190005"></script>
 <script src="district-report.js?v=12190005"></script>
-<script src="app.js?v=12190218"></script>
+<script src="app.js?v=12190240"></script>
 <script src="desk.js?v=12190005"></script>
 </body>
 </html>
