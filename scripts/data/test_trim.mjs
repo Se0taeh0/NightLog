@@ -68,3 +68,52 @@ try {
   Date.now = realNow;
 }
 console.log('PASS noise, sales, mock proxy and fallback');
+
+import { directory, originals } from './last_train.mjs';
+import { trim as timetable, onRequest as lastTrain } from '../../web/functions/api/lasttrain.js';
+const schedule = read('../../web/data/last_train_snapshot.json');
+assert.equal(schedule.station, '사당');
+assert.equal(schedule.live, false);
+assert.equal(schedule.trains.length, 12);
+for (const line of ['2호선','4호선']) {
+  const rows = schedule.trains.filter(t => t.line === line);
+  assert.equal(rows.length, 6);
+  assert.equal(new Set(rows.map(t => t.dir + t.dow)).size, 6);
+  for (const t of rows) {
+    assert.ok((line === '2호선' ? ['내선','외선'] : ['상행','하행']).includes(t.dir));
+    assert.ok(['평일','토요일','휴일'].includes(t.dow));
+    assert.match(t.last, /^(?:[01]\d|2[0-4]):[0-5]\d$/);
+    assert.equal(t.last_next_day, Number(t.last.slice(0,2)) >= 24);
+    assert.ok(t.dest);
+  }
+}
+assert.equal(schedule.trains[0].last, '24:56');
+assert.equal(schedule.trains.at(-1).last, '24:00');
+assert.equal((await lastTrain({ env: {} })).status, 503);
+if (existsSync(new URL('train21.json', directory))) {
+  const { responses } = originals();
+  assert.deepEqual(timetable(responses.reverse(), schedule.fetched), schedule);
+  assert.throws(() => timetable([...responses.slice(1), responses[1]], schedule.fetched));
+}
+console.log('PASS 12 last trains and service-day times');
+
+const pub = revenue.industries.find(i => i.code === 'CS100009');
+assert.equal(pub.sales_total, 1796925435);
+assert.equal(revenue.night_share_pub, 0.613);
+assert.equal(revenue.night_share_pub, +((pub.sales_21_24 + pub.sales_00_06) / pub.sales_total).toFixed(3));
+const hidden = revenue.industries.filter(i => i.sales_total === null);
+assert.deepEqual(hidden.map(i => i.code), ['CS100004','CS100007','CS100010']);
+for (const i of hidden) assert.equal(i.total_note, '공개 원문 총액이 시간대 합계와 달라 표시하지 않음');
+const shown = revenue.industries.filter(i => Number.isSafeInteger(i.sales_total));
+assert.equal(shown.length, 4);
+for (const i of shown) {
+  assert.ok(!('total_note' in i));
+  assert.equal(i.sales_total, Number(food.find(r => r.SVC_INDUTY_CD === i.code).THSMON_SELNG_AMT));
+}
+const trial = total => sales(food.map(r => r.SVC_INDUTY_CD === 'CS100001'
+  ? { ...r, THSMON_SELNG_AMT: total } : r), revenue.fetched).industries[0].sales_total;
+assert.equal(trial(8093215394), 8093215394);
+assert.equal(trial(100), null);
+assert.equal(trial(8093215395), null);
+assert.throws(() => sales(food.map(r => ({ ...r, THSMON_SELNG_AMT: '0' })), revenue.fetched));
+console.log('PASS 3 hidden, 4 retained, pub night share 61.3%');
