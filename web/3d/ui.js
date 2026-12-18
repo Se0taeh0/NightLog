@@ -30,7 +30,7 @@ export function timeline(monitor = false) {
     <details id="modes">
       <summary><span></span>${icon('down')}</summary>
       <nav class="popover">
-        <a href="gu.html">관제</a><a href="3d.html">거리 3D</a><a href="gu.html?mode=grid">7분할</a>
+        <a href="gu.html">관제</a><a href="3d.html">거리 3D</a><a href="gu.html?mode=grid">7분할</a><a href="gu.html?view=video">실영상 판정</a>
       </nav>
     </details>
     <div class="actions">
