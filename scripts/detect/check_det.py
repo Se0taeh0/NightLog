@@ -20,12 +20,15 @@ def check_box(obj):
 ALLEY = {"alley_" + event for event in (
     "pocha_out", "pocha_fix", "hof_block", "hof_fix", "iza_out",
     "iza_fix", "tent_out", "tent_fix", "late")}
+ALLEY_LIVE = {"alley_live_v5": (8, 83)}
 
 
 def check(old, new, video_name=None):
-    fps = 2 if video_name in ALLEY else 4
+    fps = ALLEY_LIVE[video_name][0] if video_name in ALLEY_LIVE else (2 if video_name in ALLEY else 4)
     assert new["version"] == 2 and new["fps"] == old["fps"] == fps
-    if video_name in ALLEY:
+    if video_name in ALLEY_LIVE:
+        assert len(new["frames"]) == ALLEY_LIVE[video_name][1]
+    elif video_name in ALLEY:
         assert len(new["frames"]) == (8 if video_name == "alley_late" else 12)
     assert all(new["model"][k] for k in ("name", "url", "license", "prompt"))
     frames = new["frames"]

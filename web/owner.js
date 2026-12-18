@@ -2,8 +2,8 @@
 ((G) => {
   'use strict';
   const shops = {
-    B: {name:'사당포차', pair:['alley_pocha_out','alley_pocha_fix'], times:['21:43','21:47','22:15'], noun:'스툴'},
-    D: {name:'황금생맥', pair:['alley_hof_block','alley_hof_fix'], times:['22:30','22:43','22:58'], noun:'의자'},
+    B: {name:'사당포차', pair:['alley_live_v5','alley_pocha_fix'], times:['21:43','21:47','22:15'], noun:'스툴'},
+    D: {name:'황금생맥', pair:['alley_hof_block','alley_live_v5'], times:['22:30','22:43','22:58'], noun:'의자'},
     F: {name:'저녁꼬치', pair:['alley_iza_out','alley_iza_fix'], times:['23:22','23:29','23:42'], noun:'의자'},
     G: {name:'한밤포차', pair:['alley_tent_out','alley_tent_fix'], times:['00:52','01:11','01:18'], noun:'의자'}
   };
