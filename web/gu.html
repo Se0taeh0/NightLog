@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<link rel="icon" href="data:,">
+<title>구청 관제실 · 나이트로그</title>
+<link rel="stylesheet" href="3d/ui.css">
+<link rel="stylesheet" href="gu.css">
+<script type="importmap">
+{ "imports": { "three": "./3d/vendor/build/three.module.js", "three/addons/": "./3d/vendor/examples/jsm/" } }
+</script>
+</head>
+<body class="monitor">
+<header></header>
+<main>
+  <section class="summary panel" aria-label="현재 시각 시뮬레이션 통계">
+    <h1>사당로30길<small>공공 CCTV 7대</small></h1>
+    <div id="metrics"></div>
+  </section>
+  <section id="board" aria-label="CCTV 멀티뷰">
+    <canvas id="c"></canvas>
+    <section id="map" class="panel">
+      <h2>사당로30길 <span>전봇대 CCTV 위치</span></h2>
+      <span class="north">N →</span>
+      <svg aria-label="도로와 전봇대 위치"></svg>
+      <div id="pins"></div>
+    </section>
+    <div id="legend" hidden>
+      <span>허가선</span><span>보행 확보 구역</span><span>기물 판정</span>
+      <strong>사람은 판정·표시하지 않음</strong>
+    </div>
+    <div id="isaac" hidden></div>
+  </section>
+  <aside id="queue" class="panel">
+    <h2>판정 대기열 <span class="count"></span></h2>
+    <div id="filters"></div>
+    <div id="feed"></div>
+    <div class="policy">허가선 이탈 시 사장님에게 먼저 알림<br>10분 안에 시정하지 않으면 구청 확인</div>
+  </aside>
+  <div id="privacy">판정은 테이블·의자만 · 사람·얼굴 미처리 · 영상은 관제망 밖으로 나가지 않음(시연은 3D 시뮬레이션)</div>
+</main>
+<footer></footer>
+<div id="loading">사당로30길 CCTV 7대를 불러오는 중…</div>
+<script type="module" src="gu.js"></script>
+</body>
+</html>
