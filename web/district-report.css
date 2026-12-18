@@ -1,0 +1,174 @@
+.dr-root {
+  --paper: #faf9f6;
+  --ink: #141619;
+  --rule: #d7d8d3;
+  --muted: #565c62;
+  --navy: #1c3b6e;
+  --green: #2d7a5b;
+  --red: #b84a39;
+  container: district / inline-size;
+  background: var(--paper);
+  color: var(--ink);
+  color-scheme: light;
+  font: 500 13px/1.5 Pretendard, "Noto Sans KR", "Malgun Gothic", sans-serif;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -.035em;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+  text-align: left;
+  text-shadow: none;
+}
+.dr-root *, .dr-root { box-sizing: border-box }
+.dr-root :is(h1,h3,p,article) { margin: 0; padding: 0; color: inherit }
+.dr-root h1 { font: 800 26px/1.3 "Noto Serif KR", Batang, serif; letter-spacing: -.07em }
+.dr-root h3 { font-weight: 700; font-size: 16px; line-height: 1.4 }
+.dr-root :is(small,p,.dr-foot,.dr-legend) { color: var(--muted); font-size: 12px }
+.dr-root p { line-height: 1.65; margin-top: 3px }
+.dr-root p b { color: var(--ink); font-size: 13px }
+.dr-root .dr-green { color: var(--green) }
+.dr-root .dr-red { color: var(--red) }
+.dr-root .dr-navy { color: var(--navy) }
+.dr-root .dr-body { padding: 0 24px }
+.dr-root :is(.dr-head,.dr-lockbar,.dr-foot,.dr-foot span,.dr-legend) {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.dr-root .dr-lockbar {
+  padding: 11px 24px;
+  background: var(--navy);
+  color: white;
+}
+.dr-root .dr-lockbar span:last-child { margin-left: auto; font-size: 12px; color: #e7edf4 }
+.dr-root .dr-head { justify-content: space-between; padding: 20px 0 17px }
+.dr-root .dr-head > div:last-child { text-align: right }
+.dr-root .dr-head b {
+  display: inline-block;
+  padding: 2px 8px;
+  color: var(--navy);
+  border: 1px solid var(--navy);
+  font-size: 12px;
+}
+.dr-root .dr-kpis {
+  display: grid;
+  grid-template-columns: repeat(4,minmax(0,1fr));
+  padding: 14px 0;
+  border-top: 2px solid var(--ink);
+  border-bottom: 1px solid var(--rule);
+}
+.dr-root :is(.dr-kpis,.dr-details) > :not(:first-child) {
+  border-left: 1px solid var(--rule);
+  padding-left: 18px;
+}
+.dr-root .dr-kpis b { font-size: 14px }
+.dr-root .dr-kpis strong, .dr-root .dr-share strong {
+  display: block;
+  font: 700 34px/1.3 Georgia, serif;
+  letter-spacing: -.045em;
+}
+.dr-root .dr-kpis strong span { margin-left: 3px; font: 700 17px sans-serif }
+.dr-root .dr-charts {
+  display: grid;
+  grid-template-columns: repeat(2,minmax(0,1fr));
+  gap: 26px;
+  padding: 20px 0;
+}
+.dr-root .dr-legend { margin: 6px 0 12px; gap: 15px }
+.dr-root .dr-legend b, .dr-root .dr-legend .dr-pred { color: var(--navy) }
+.dr-root .dr-legend :is(b,span)::before {
+  content: "";
+  display: inline-block;
+  width: 19px;
+  vertical-align: 4px;
+  margin-right: 6px;
+  border-top: 2px dashed currentColor;
+}
+.dr-root .dr-legend b::before { border-top-style: solid }
+.dr-root .dr-legend em { color: #236349; font-style: normal; font-weight: 700 }
+.dr-root .dr-legend em::before {
+  content: "";
+  display: inline-block;
+  width: 14px;
+  height: 11px;
+  vertical-align: -1px;
+  background: #deece3;
+  margin-right: 5px;
+}
+.dr-root :is(.dr-plot,.dr-blank) {
+  display: block;
+  width: 100%;
+  aspect-ratio: 360 / 181;
+  margin-bottom: 8px;
+  fill: var(--muted);
+  font-size: 12px;
+  letter-spacing: -.025em;
+}
+.dr-root .dr-blank { display: grid; place-items: center; background: #f1f0ec }
+.dr-root .dr-grid { stroke: #dcded9 }
+.dr-root .dr-busy { fill: #e3eee7 }
+.dr-root .dr-plot polyline { fill: none; stroke: var(--navy); stroke-width: 2.3; stroke-linejoin: round }
+.dr-root .dr-plot .dr-week { stroke: #888c8f; stroke-dasharray: 5 4 }
+.dr-root .dr-forecast { stroke-dasharray: 7 3 }
+.dr-root .dr-mon_thu { fill: #888c8f }
+.dr-root .dr-fri_sat { fill: var(--navy) }
+.dr-root .dr-train { stroke: var(--red); stroke-dasharray: 3 3 }
+.dr-root .dr-risk { fill: #a14231; font-weight: 700 }
+.dr-root .dr-active { fill: #236349; font-weight: 700; font-size: 13px }
+.dr-root .dr-current { fill: var(--green); stroke: white; stroke-width: 2 }
+.dr-root .dr-cursor { stroke: var(--green); stroke-width: 1.5; stroke-dasharray: 3 3 }
+.dr-root .dr-details {
+  display: grid;
+  grid-template-columns: 1.18fr 1fr 1fr;
+  padding: 20px 0;
+  border-block: 1px solid var(--ink);
+}
+.dr-root .dr-details article:not(:last-child) { padding-right: 18px }
+.dr-root .dr-details h3 { margin-bottom: 8px }
+.dr-root .dr-details small { margin-left: 6px }
+.dr-root .dr-details p:last-child { margin-top: 7px }
+.dr-root .dr-meter {
+  display: grid;
+  grid-template-columns: 100px auto max-content;
+  align-items: center;
+  gap: 7px;
+  margin-top: 6px;
+  font-size: 12px;
+}
+.dr-root .dr-meter b, .dr-root code { font: 600 12px Consolas, monospace; letter-spacing: 0 }
+.dr-root .dr-bar, .dr-root .dr-bar i { display: block; height: 8px; background: #e1e2de }
+.dr-root .dr-bar i { background: var(--navy) }
+.dr-root .dr-share { display: flex; align-items: center; flex-wrap: wrap; gap: 9px; font-size: 12px; margin-bottom: 7px }
+.dr-root .dr-share strong { color: var(--navy); font-size: 28px }
+.dr-root .dr-result { font-size: 18px; line-height: 36px }
+.dr-root .dr-result strong::before {
+  content: "";
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  margin-right: 7px;
+  vertical-align: 3px;
+  background: currentColor;
+}
+.dr-root .dr-foot { justify-content: space-between; padding: 16px 0 20px }
+@container district (max-width: 715px) {
+  .dr-root .dr-body { padding: 0 18px }
+  .dr-root .dr-lockbar { padding: 12px 18px; gap: 4px 7px }
+  .dr-root .dr-lockbar span:last-child { margin-left: 0 }
+  .dr-root :is(.dr-charts,.dr-details) { grid-template-columns: minmax(0,1fr); gap: 0; padding: 0 }
+  .dr-root :is(.dr-charts,.dr-details) > article:nth-child(n) { padding: 18px 0; border-left: none }
+  .dr-root :is(.dr-charts,.dr-details) article + article { border-top: 1px solid var(--rule) }
+  .dr-root .dr-plot { max-width: 480px; margin-inline: auto }
+}
+@container district (max-width: 550px) {
+  .dr-root h1 { font-size: 23px }
+  .dr-root .dr-head { display: grid; gap: 11px }
+  .dr-root .dr-head > div:last-child { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; text-align: left }
+  .dr-root .dr-head p { margin-top: 2px }
+  .dr-root .dr-lockbar span { width: 100%; padding-left: 22px; font-size: 12px }
+  .dr-root .dr-kpis { grid-template-columns: repeat(2,minmax(0,1fr)); row-gap: 14px }
+  .dr-root .dr-kpis > div:nth-child(3) { border-left: none; padding-left: 0 }
+  .dr-root .dr-kpis strong { font-size: 30px }
+  .dr-root .dr-foot { font-size: 11px }
+}
