@@ -63,13 +63,13 @@ const DistrictReport = (() => {
     const schedule = ['2호선', '4호선'].map(route => {
       const times = departures.filter(t => t.line === route).map(t => escapeHtml(t.last));
       return times.length ? `${route} ${times.join(' / ')}` : '';
-    }).filter(Boolean).join('　') || empty;
+    }).filter(Boolean).join(' · ') || empty;
     const x = h => round(44 + (h - 18) * 30.2);
     const low = values.length ? Math.floor(Math.min(...values) / 1000) * 1000 : 0;
     const step = Math.max(500, Math.ceil((Math.max(...values) - low) / 2000) * 500);
     const y = v => round(bottom - (v - low) * 28 / step);
-    let svg = `<rect x="${x(24)}" width="${round(x(27)-x(24))}" height="${bottom}" fill="#f4e9e3"/>`;
-    svg += text(x(25.5), 17, '단속 공백 위험', 'dr-risk');
+    let svg = `<rect class="dr-gap" x="${x(24)}" width="${round(x(27)-x(24))}" height="${bottom}"/>`;
+    svg += text(x(25.5), 17, '00~03시 공백', 'dr-risk');
     for (let i = 0; i <= 4; i++) {
       const tick = low + i * step;
       svg += grid(44, y(tick), `${tick / 10000}만`);
@@ -103,12 +103,10 @@ const DistrictReport = (() => {
       }
       if (points.length) svg += line(points, key === 'mon_thu' ? 'dr-week' : 'dr-weekend');
     }
-    const persistent = rows.slice(6, 10).every(r => r.mon_thu !== null && r.fri_sat > r.mon_thu);
-    return `<article><h3>생활인구와 야간 관제 공백</h3>
+    return `<article><h3>시간대별 생활인구</h3>
       <div class="dr-legend"><b>금·토</b><span>평일 (월~목)</span></div>
       ${values.length ? plot('18시~04시 생활인구, 00~03시 단속 공백 위험', svg) : blank}
-      <p><b>${persistent ? '금·토 자정 이후 체류 지속 → ' : ''}00~03시 공백 관제 강화</b></p>
-      <p>평일 막차　${schedule}</p></article>`;
+      <p><b>평일 막차</b>　${schedule}</p></article>`;
   }
 
   function crowd({ city, live, timeLabel, alertBaseMin, alertMin }) {
@@ -131,7 +129,8 @@ const DistrictReport = (() => {
       ? `${(current.min / 1e4).toFixed(1)}~${(current.max / 1e4).toFixed(1)}만 명` : empty;
     const start = Math.floor(Math.min(data[0]?.hour ?? 24, now ?? 24));
     const end = Math.max((data.at(-1)?.hour ?? start) + 1, Math.ceil(now ?? start));
-    const x = h => round(56 + (h - start) * 290 / (end - start));
+    const left = 62; // ‘약간 붐빔’ 축 이름과 눈금 사이의 여백
+    const x = h => round(left + (h - start) * (346 - left) / (end - start));
     const y = level => bottom - level * 37;
     let svg = '';
     const bands = [];
@@ -154,21 +153,21 @@ const DistrictReport = (() => {
     if (bands.length === 1) {
       svg += text(346, 17, `${pad(bands[0].start)}~${pad(bands[0].end)}시 단축`, 'dr-active', 'end');
     }
-    levels.forEach((level, i) => { svg += grid(56, y(i), level); });
+    levels.forEach((level, i) => { svg += grid(left, y(i), level); });
     const stride = Math.ceil((end - start) / 10);
     for (let h = start; h <= end; h += stride) svg += text(x(h), 172, pad(h));
     if (points.length) svg += line(points, 'dr-forecast');
     if (now !== null && current.level >= 0) {
       svg += cursor(x(now));
       svg += `<circle class="dr-current" cx="${x(now)}" cy="${y(current.level)}" r="5"/>`;
-      svg += text(56, 17, `${label(timeLabel, clock)}　${range}`, 'dr-active', 'start');
+      svg += text(left, 17, `${label(timeLabel, clock)}　${range}`, 'dr-active', 'start');
     }
     const action = busy ? `이탈 알림 기준 ${base}분 → ${fast}분 자동 단축` : `이탈 알림 기준 기본 ${base}분 유지`;
-    return `<article><h3>사당역 혼잡도와 알림 전환</h3>
-      <div class="dr-legend"><span class="dr-pred">시간대별 예측</span><em>이탈 알림 기준 ${fast}분</em></div>
+    const source = city ? city.live ? '실시간' : '저장본' : empty;
+    return `<article><h3>사당역 혼잡도 <small>${source}${city && !forecast ? ' · 관측' : ''}</small></h3>
+      <div class="dr-legend"><span class="dr-pred">시간대별 예측</span><em>알림 ${fast}분 구간</em></div>
       ${data.length || current.level >= 0 ? plot('사당역 혼잡도 예측과 현재 시각의 인구 범위', svg) : blank}
-      <p><b>${current.level < 0 ? empty : `${levels[current.level]} → ${action}`}</b></p>
-      <p>${city ? city.live ? '실시간' : '저장본' : empty} · ${forecast ? '시간대 예측' : '관측값'} 기준　혼잡 해제 시 기본 ${base}분</p></article>`;
+      <p><b>${current.level < 0 ? empty : `${levels[current.level]} → ${action}`}</b></p></article>`;
   }
 
   function bar(percent) {
@@ -194,10 +193,9 @@ const DistrictReport = (() => {
         ${meters}<p>개별 업소 측정 아님</p></article>
       <article><h3>호프·간이주점 추정매출</h3>
         <div class="dr-share"><strong>${percent === null ? empty : percent.toFixed(1) + '%'}</strong> 21~06시 매출 비중</div>
-        ${bar(percent)}<p>${quarter} 사당1동 먹자골목 상권 추정치 · 개별 점포 실적 아님</p></article>
+        ${bar(percent)}<p>${quarter} 상권 추정치<br>개별 점포 실적 아님</p></article>
       <article><h3>익명 기록 무결성</h3><div class="dr-result">${result}</div>
-        <p>기록 ${number(chainCount)}건 · 마지막 <code>${hash}</code></p>
-        <p>집계만 공개하며 개별 업소 기록은 열람할 수 없습니다.</p></article>
+        <p>기록 ${number(chainCount)}건 · 마지막 <code>${hash}</code></p></article>
     </div>`;
   }
 
@@ -205,25 +203,23 @@ const DistrictReport = (() => {
   function buildMarkup(state = {}) {
     const count = number(state.storeCount);
     const date = label(state.dateLabel, /^\d{4}년\s?\d{1,2}월\s?\d{1,2}일(?:\s?[월화수목금토일]요일)?$/);
-    const kpi = (name, value, unit, note, color) => `<div><b>${name}</b>
-      <strong class="${color}">${value}<span>${unit}</span></strong><small>${note}</small></div>`;
+    const kpi = (name, value, unit, color) => `<div><b>${name}</b>
+      <strong class="${color}">${value}<span>${unit}</span></strong></div>`;
     return `<div class="dr-root">
-      <div class="dr-lockbar">${lock}<b>익명 보호 잠금 활성</b><span>업소명 · 개별 영상 · 소명 자료 원천 차단</span><span>골목 단위 집계만 열람 가능</span></div>
+      <div class="dr-lockbar">${lock}<span><b>익명 보호 잠금</b> · 업소명·개별 영상·소명 자료 원천 차단</span></div>
       <div class="dr-body">
         <div class="dr-head"><div><h1>사당1동 달빛야장 운영 보고</h1>
-          <p>일반음식점 인허가 위치 기준 · ${count}곳 통합 집계</p></div>
+          <p>일반음식점 ${count}곳 통합 집계</p></div>
           <div><b>${state.live ? '실시간' : '시뮬레이션'}</b><p>${date} · ${label(state.timeLabel, clock)}</p></div>
         </div>
         <div class="dr-kpis">
-          ${kpi('허가 구역 준수율', number(state.complianceRate), '%', '관측 시간 기준', 'dr-navy')}
-          ${kpi('자진 시정', number(state.selfFixed) + ' / ' + number(state.violations), '건', '사전 알림 자정', 'dr-green')}
-          ${kpi('기록 공백', number(state.gapMinutes), '분', '누락 구간 투명 표기', 'dr-red')}
-          ${kpi('마감 철수', number(state.closedCount) + ' / ' + count, '곳', '협약 마감 기준', '')}
+          ${kpi('준수율', number(state.complianceRate), '%', 'dr-accent')}
+          ${kpi('자진 시정', number(state.selfFixed) + ' / ' + number(state.violations), '건', 'dr-green')}
+          ${kpi('기록 공백', number(state.gapMinutes), '분', state.gapMinutes > 0 ? 'dr-red' : '')}
+          ${kpi('마감 철수', number(state.closedCount) + ' / ' + count, '곳', '')}
         </div>
         <div class="dr-charts">${population(state)}${crowd(state)}</div>
         ${details(state)}
-        <div class="dr-foot"><span>${lock}원본 영상 저장 0건 · 인물(person) 자동 제외</span>
-          <span>1px ≈ 1cm · 축척 ±10% · 경계 근처(5cm/2px) 판정 불가</span></div>
       </div></div>`;
   }
   function render(container, state) {

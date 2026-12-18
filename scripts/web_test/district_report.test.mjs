@@ -18,6 +18,7 @@ function check(html) {
   for (const name of names) assert.ok(!html.includes(name), name);
   assert.doesNotMatch(html, /CCTV|소명\s*리포트|report\.html|\.mp4|\/media\/|<\s*(?:a|video|audio|button|iframe|img|source|object|embed|script|form|canvas)\b|\s(?:href|src|on\w+)=/i);
   assert.doesNotMatch(html, /NaN|Infinity|undefined|null/);
+  assert.doesNotMatch(html, /dr-foot|원본 영상 저장|인물\(person\)|1px|축척|경계 근처/);
   return html.replace(/<[^>]*>/g, '');
 }
 const html = buildMarkup(state);
@@ -29,6 +30,10 @@ test('집계 KPI와 익명 해시 검증 결과, 컨테이너 교체', () => {
   render(container, state);
   assert.equal(container.innerHTML, html);
   const content = check(html);
+  assert.match(content, /익명 보호 잠금 · 업소명·개별 영상·소명 자료 원천 차단/);
+  assert.equal(html.match(/class="dr-lockbar"/g).length, 1);
+  assert.deepEqual([...html.matchAll(/<div><b>([^<]+)<\/b>\s*<strong/g)].map(m => m[1]),
+    ['준수율', '자진 시정', '기록 공백', '마감 철수']);
   for (const value of ['8곳 통합 집계', '96.4%', '2 / 3건', '4분', '0 / 8곳', '해시 체인 일치',
     '기록 6건 · 마지막 7a21…f04d', '2026년 12월 18일 금요일 · 21:43']) assert.ok(content.includes(value), value);
   assert.equal(html.match(/class="dr-plot"/g).length, 2);
@@ -52,7 +57,8 @@ test('생활인구 11시간 두 선의 실제 비례와 평일 막차 4편', () 
       assert.ok(Math.abs(y - first[1] + scale * (value - 31213)) < .05);
     });
   }
-  assert.match(html, /00~03시/);
+  assert.match(html, /class="dr-gap"/);
+  assert.match(html, /00~03시 공백/);
   assert.equal(html.match(/class="dr-train"/g).length, 4);
   for (const time of ['24:06','24:30','24:45','24:56']) assert.ok(html.includes(time));
   assert.doesNotMatch(html, /23:55|23:46|23:28|24:00/);
