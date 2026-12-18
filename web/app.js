@@ -413,4 +413,12 @@ function frame(now) {
   const ex0 = await fetch('data/citydata_snapshot.json').then(r => r.json()); EXIT_SPOTS = ex0.exits.map(e => nearestOnRoads(e.lat, e.lon)).filter(Boolean);
   rebuild(); await loadCity(); requestAnimationFrame(frame);
   if (new URLSearchParams(location.search).has('live')) setLive(true);
+  // 발표용 바로가기: ?role=council&t=223&cam=1 (t = 18:00부터 분)
+  const q = new URLSearchParams(location.search);
+  if (q.get('role')) document.querySelector(`[data-role="${q.get('role')}"]`)?.click();
+  if (q.has('t')) {
+    intro.hidden = true; setLive(false); playing = false; $('#play').textContent = '▶';
+    slider.value = +q.get('t'); slider.dispatchEvent(new Event('input'));
+    if (q.has('cam')) { const e = [...EVENTS].reverse().find(x => x.cam && x.t <= +q.get('t')); if (e) setTimeout(() => openCam(e), 400); }
+  }
 })();
