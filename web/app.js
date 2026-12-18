@@ -19,7 +19,8 @@ function sceneLines(m, mode) {
   const it = stableItems(m), feet = it.map(r => r.b[3]).sort((x, y) => x - y), tops = it.map(r => r.b[1]);
   const x0 = Math.max(0, Math.min(...it.map(r => r.b[0])) - 0.08), x1 = Math.min(1, Math.max(...it.map(r => r.b[2])) + 0.08);
   const H = y => [[x0, y], [x1, y]], ymax = feet.at(-1), k = Math.max(1, Math.ceil(feet.length * 2 / 3));
-  const mid = feet[k] - feet[k - 1] > 0.004 ? (feet[k - 1] + feet[k]) / 2 : feet[k - 1] - 0.008;
+  let gi = -1; for (let i = 1; i < feet.length; i++) if (feet[i] - feet[i - 1] > 0.004 && (gi < 0 || Math.abs(i - k) < Math.abs(gi - k))) gi = i;
+  const mid = gi > 0 ? (feet[gi - 1] + feet[gi]) / 2 : feet[0] - 0.008;
   if (mode === 'tight') return { zone: H(mid), walk: H(Math.min(.99, ymax + 0.09)) };
   if (mode === 'walk') return { zone: H(Math.min(.99, ymax + 0.03)), walk: H(mid) };
   if (mode === 'zero') return { zone: H(Math.max(0.01, Math.min(...tops) - 0.04)), walk: H(Math.min(.99, ymax + 0.09)) };
