@@ -4,7 +4,22 @@
 
 달빛야장 옥외영업의 구역 준수·보행로 확보·철수 시각을 카메라로 판정하고(영상은 저장하지 않음), 고칠 수 없는 기록(해시 체인)으로 남기는 상생협약 이행 기록 서비스입니다.
 
-- 시연 URL: https://nightlog.donghee.org (= https://nightlog.pages.dev)
+## 시연 링크 (로그인 없이 접속)
+| 화면 | 링크 |
+|---|---|
+| 메인 (지도·타임라인 시뮬레이션) | https://nightlog.donghee.org |
+| 구청 관제실 (CCTV 7대·판정 대기열, 3D) | https://nightlog.donghee.org/gu?t=224&pause=1 |
+| 실영상 판정 (3D → CCTV 영상 전환, YOLOv8 허가 구역 판정) | https://nightlog.donghee.org/gu?t=224&pause=1&view=video |
+| 관제실 7분할 보기 | https://nightlog.donghee.org/gu?t=224&pause=1&mode=grid |
+| 거리 3D (사당로30길) | https://nightlog.donghee.org/3d?t=224&pause=1 |
+| 폰 실시간 판정 데모 (YOLOv8, 브라우저 추론) | https://nightlog.donghee.org/live?demo=1 |
+| 협의체 화면 (CCTV 1 장면) | https://nightlog.donghee.org/?role=council&t=223&cam=1 |
+| 사장님 화면 (푸시 알림) | https://nightlog.donghee.org/?role=owner&t=240 |
+| 구청 민원 처리 데스크 | https://nightlog.donghee.org/?desk=1&t=232 |
+
+- 같은 사이트: https://nightlog.pages.dev
+- 시각 고정: `t`=18:00부터 지난 분(예: 224 = 21:44), `pause=1`이면 멈춘 상태로 열림. 관제실·3D는 `cam=1~7`로 CCTV를 바로 선택.
+- 등장 업소·민원·판정 이벤트는 모두 **시뮬레이션**(가상 업소 A호프~H전집)입니다.
 
 ## 1차 체험 페이지 (`web/`)
 - 사당로30길 실제 지도 위 가상 업소 8곳(A호프~H전집)의 금요일 밤 18:00~04:00 시뮬레이션
