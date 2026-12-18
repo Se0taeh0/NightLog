@@ -148,7 +148,9 @@ const tiles = cameras.map(cam => {
   el.onclick = pin.onclick = () => select(tile.store);
   return tile;
 });
+const VIDEO_CAMS = new Set([2]); // 실영상이 있는 CCTV: 누르면 3D 렌즈 시점 대신 바로 영상 판정
 function select(store, mode = store ? 'camera' : 'grid') {
+  if (mode === 'camera' && VIDEO_CAMS.has(store.cam.id)) mode = 'video';
   queuePanel.close();
   $('#modes').open = false;
   if (view === mode && (!store || selected.store === store)) return;
@@ -159,8 +161,8 @@ function select(store, mode = store ? 'camera' : 'grid') {
   if (view === 'video' && mode !== 'video') hideVideoJudge();
   if (mode === 'video') selected = tiles[1];
   document.body.classList.toggle('vj', mode === 'video');
-  if (active && view && view !== 'grid' && mode !== 'grid' && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
-    transition = { from:active.clone(), start:performance.now(), dur: mode === 'video' ? 2600 : 1150 };
+  if (active && view && view !== 'grid' && mode !== 'grid' && mode !== 'video' && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    transition = { from:active.clone(), start:performance.now(), dur:1150 };
   } else transition = null;
   view = mode;
   if (mode === 'video' && !transition) setTimeout(() => view === 'video' && showVideoJudge(() => select(null,'aerial')), 50);
@@ -240,7 +242,6 @@ details('#today','오늘 운영 현황',() => {
   }
 });
 details('#record','판정 대기열',() => showQueue('all'));
-details('#isaac','고품질 렌더',() => $('#files').click());
 async function loadRenders() {
   try {
     const base = '3d/isaac/';
@@ -390,7 +391,6 @@ function render(t,now) {
 }
 const observer = new ResizeObserver(() => { dirty = true; });
 for (const el of [board,map,$('#grid'),tiles[0].el,$('#cards')]) observer.observe(el);
-loadRenders();
 const initial = cameras.find(c => c.id === Number(params.get('cam')) || params.get('view') === 'cctv'+c.id);
 const multi = params.get('mode') === 'grid' || params.get('view') === 'grid' || params.get('grid') === '1';
 select(initial?.primary ?? cameras[1].primary, multi ? 'grid' : initial ? 'camera' : 'aerial');

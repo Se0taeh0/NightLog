@@ -8,3 +8,19 @@
   Cache-Control: no-cache
 /models/*
   Cache-Control: public, max-age=604800, immutable
+/gu
+  Cache-Control: no-cache
+/gu.html
+  Cache-Control: no-cache
+/3d
+  Cache-Control: no-cache
+/3d.html
+  Cache-Control: no-cache
+/*.js
+  Cache-Control: no-cache
+/*.css
+  Cache-Control: no-cache
+/3d/*.js
+  Cache-Control: no-cache
+/3d/*.css
+  Cache-Control: no-cache
