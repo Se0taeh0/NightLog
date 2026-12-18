@@ -14,16 +14,18 @@ const N = () => +$('#nSel').value;
 const step = NL.tracker(N), stepMic = NL.tracker(N); // 소리는 카메라 없이도 판정되게 따로 센다
 
 // ---------- 줄: 끝점=기울기, 가운데=평행 이동. 한 번 그으면 이 기기에 기억(재세팅 없음) ----------
-const saved = JSON.parse(localStorage.getItem('nl-lines') || 'null');
-const lines = saved || { zone: [[0.05, 0.55], [0.95, 0.55]], walk: [[0.05, 0.8], [0.95, 0.8]] };
-const saveLines = () => localStorage.setItem('nl-lines', JSON.stringify(lines));
+const DEMO = new URLSearchParams(location.search).has('demo'), LKEY = DEMO ? 'nl-lines-demo' : 'nl-lines'; // 시연 줄은 실제 카메라 줄을 덮어쓰지 않게 따로
+const saved = JSON.parse(localStorage.getItem(LKEY) || 'null');
+const lines = saved || (DEMO ? { zone: [[0.42, 0.74], [0.8, 0.74]], walk: [[0.42, 0.86], [0.8, 0.86]] }  // pocha1 의자 접지점 바로 아래
+  : { zone: [[0.05, 0.55], [0.95, 0.55]], walk: [[0.05, 0.8], [0.95, 0.8]] });
+const saveLines = () => localStorage.setItem(LKEY, JSON.stringify(lines));
 const evPt = ev => { const r = ov.getBoundingClientRect(); return [(ev.clientX - r.left) / r.width, (ev.clientY - r.top) / r.height]; };
 const distSeg = (p, [a, b], r) => { const ax = a[0] * r.width, ay = a[1] * r.height, bx = b[0] * r.width, by = b[1] * r.height, px = p[0] * r.width, py = p[1] * r.height;
   const t = Math.max(0, Math.min(1, ((px - ax) * (bx - ax) + (py - ay) * (by - ay)) / ((bx - ax) ** 2 + (by - ay) ** 2 || 1))); return Math.hypot(px - ax - t * (bx - ax), py - ay - t * (by - ay)); };
 let dragLn = null, drag = -1, dragLast = null;
-ov.addEventListener('pointerdown', ev => { const p = evPt(ev), r = ov.getBoundingClientRect(); dragLn = null;
-  for (const ln of [lines.zone, lines.walk]) { const i = ln.findIndex(([x, y]) => Math.hypot((x - p[0]) * r.width, (y - p[1]) * r.height) < 24); if (i >= 0) { dragLn = ln; drag = i; break; } }
-  if (!dragLn) for (const ln of [lines.zone, lines.walk]) if (distSeg(p, ln, r) < 18) { dragLn = ln; drag = 2; break; }
+ov.addEventListener('pointerdown', ev => { const p = evPt(ev), r = ov.getBoundingClientRect(), hit = ev.pointerType === 'touch' ? 32 : 24; dragLn = null; // 손가락은 더 넓게
+  for (const ln of [lines.zone, lines.walk]) { const i = ln.findIndex(([x, y]) => Math.hypot((x - p[0]) * r.width, (y - p[1]) * r.height) < hit); if (i >= 0) { dragLn = ln; drag = i; break; } }
+  if (!dragLn) for (const ln of [lines.zone, lines.walk]) if (distSeg(p, ln, r) < hit) { dragLn = ln; drag = 2; break; }
   if (dragLn) { dragLast = p; ov.setPointerCapture(ev.pointerId); ev.preventDefault(); } });
 ov.addEventListener('pointermove', ev => { if (!dragLn) return; const p = evPt(ev), cl = v => Math.max(0, Math.min(1, v));
   if (drag === 2) { const dx = p[0] - dragLast[0], dy = p[1] - dragLast[1]; dragLn.forEach(q => { q[0] = cl(q[0] + dx); q[1] = cl(q[1] + dy); }); dragLast = p; }
@@ -34,15 +36,21 @@ ov.addEventListener('pointerup', () => { if (dragLn) saveLines(); dragLn = null;
 let netBase = 0;
 $('#camBtn').onclick = async () => {
   try {
-    $('#net').textContent = '카메라 권한을 요청합니다…';
-    stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 } }, audio: false });
-    vid.srcObject = stream; await vid.play();
+    if (DEMO) { // 시연: 카메라 대신 포차 밤 영상을 끝없는 카메라처럼 넣는다
+      vid.src = 'media/pocha1.mp4'; vid.loop = true; await vid.play();
+      stream = { getVideoTracks: () => [{ readyState: 'live' }] };
+    } else {
+      $('#net').textContent = '카메라 권한을 요청합니다…';
+      stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 } }, audio: false });
+      vid.srcObject = stream; await vid.play();
+    }
     $('#net').textContent = '인식 모델(COCO-SSD)을 받는 중… (한 번만)';
     model = model || await cocoSsd.load({ base: new URLSearchParams(location.search).get('model') || 'mobilenet_v2' }); // lite는 어두운 야장 의자를 0.3 아래로 놓쳐서 기본은 mobilenet_v2(약한 폰은 ?model=lite_mobilenet_v2)
     netBase = performance.getEntriesByType('resource').length;
     $('#camBtn').disabled = true; $('#micBtn').disabled = false; $('#baseBtn').disabled = false;
     $('#verdict').textContent = '📌 설치 기준 화면을 등록하면 가림·화각 변경도 감시합니다';
     detectLoop();
+    if (DEMO) setTimeout(() => $('#baseBtn').onclick(), 1500);
   } catch (e) { $('#net').textContent = '카메라를 켤 수 없어요: ' + e.message + ' (https 주소와 카메라 권한이 필요합니다)'; }
 };
 // 휴대폰에서 화면이 꺼지거나 앱을 내리면 판정이 멈춘다 → 그 시간을 기록 공백으로 그대로 남긴다
@@ -53,8 +61,18 @@ document.addEventListener('visibilitychange', () => {
   else if (hiddenAt) { append('gap', `기기 화면 꺼짐·앱 전환 ${clock(hiddenAt)}~${clock()} · 기록 공백 ${Math.round((Date.now() - hiddenAt) / 1000)}초`); hiddenAt = null; }
 });
 
+// ---------- 시연 모드(?demo=1): 카메라 없이 URL만으로 체험 ----------
+let cover = false, cleared = false;
+if (DEMO) {
+  document.body.classList.add('demo');
+  $('#coverBtn').onclick = () => { cover = !cover; $('#vbox').classList.toggle('covered', cover); $('#coverBtn').textContent = cover ? '✋ 손 떼기' : '✋ 카메라 가려 보기'; };
+  $('#clearBtn').onclick = () => { cleared = !cleared; $('#vbox').classList.toggle('cleared', cleared); $('#clearBtn').textContent = cleared ? '🪑 다시 펼치기' : '🧹 철수 흉내'; };
+  addEventListener('load', () => $('#camBtn').onclick());
+}
+
 function snapGray() { // 17x16 밝기 배열 → dHash·평균·분산
-  tctx.drawImage(vid, 0, 0, 17, 16); const d = tctx.getImageData(0, 0, 17, 16).data, g = new Array(272);
+  tctx.drawImage(vid, 0, 0, 17, 16); if (cover) tctx.fillRect(0, 0, 17, 16); // 시연의 '가려 보기' = 렌즈를 손으로 덮은 화면
+  const d = tctx.getImageData(0, 0, 17, 16).data, g = new Array(272);
   for (let i = 0; i < 272; i++) g[i] = 0.299 * d[i * 4] + 0.587 * d[i * 4 + 1] + 0.114 * d[i * 4 + 2];
   return { ...NL.stats(g), hash: NL.dhash(g) };
 }
@@ -74,8 +92,10 @@ async function detectLoop() {
     const R = roi(), vw = vid.videoWidth, vh = vid.videoHeight;
     det.width = DET_W; det.height = Math.max(1, Math.round(DET_W * R[3] * vh / (R[2] * vw)));
     dctx.drawImage(vid, R[0] * vw, R[1] * vh, R[2] * vw, R[3] * vh, 0, 0, det.width, det.height);
+    if (cover) dctx.fillRect(0, 0, det.width, det.height);
     const preds = await model.detect(det, 20, 0.3);
-    items = preds.filter(p => KIND[p.class]).map(p => { const [x, y, w, h] = p.bbox, X = v => R[0] + v / det.width * R[2], Y = v => R[1] + v / det.height * R[3];
+    // 시연의 '철수 흉내' = 인식 결과를 비움(영상 속 의자는 그대로라서)
+    items = cleared ? [] : preds.filter(p => KIND[p.class]).map(p => { const [x, y, w, h] = p.bbox, X = v => R[0] + v / det.width * R[2], Y = v => R[1] + v / det.height * R[3];
       return { c: KIND[p.class], s: p.score, b: [X(x), Y(y), X(x + w), Y(y + h)] }; });
     const cur = snapGray(), live = stream.getVideoTracks()[0]?.readyState === 'live';
     blind = !live && base ? '카메라 꺼짐' : NL.blindReason(cur, base);
@@ -105,14 +125,17 @@ function listen() {
   lastDb = 10 * Math.log10(tbuf.reduce((a, v) => a + v * v, 0) / tbuf.length + 1e-12);
   const hz = an.context.sampleRate / an.fftSize, lo = Math.round(150 / hz), hi = Math.round(5000 / hz);
   lastFlat = NL.flatness(fbuf.subarray(lo, hi));
-  // 음이 뚜렷(평탄도 낮음)하고 충분히 큰 순간이 최근 2초 중 70% 이상 → 음악으로 본다. 말소리는 쉬는 틈이 있어 대개 여기서 걸러진다
-  recent.push(lastDb > -50 && lastFlat < 0.25); if (recent.length > 20) recent.shift();
-  music = recent.length === 20 && recent.filter(Boolean).length >= 14;
-  for (const e of stepMic(Date.now(), { bad: null, nBad: 0, nItems: 0, blind: null, music })) onEvent(e);
+  // 최근 3초: 음이 뚜렷+큼 70% 이상, 끊김 15% 이하, 0.1초 출렁임 3dB 이하 → 음악 (말소리는 끊기거나 출렁여서, 박수·잡음은 평탄해서 빠진다)
+  recent.push({ db: lastDb, flat: lastFlat }); if (recent.length > 30) recent.shift();
+  const j = NL.musicJudge(recent), now = Date.now(); music = j.music;
+  musicSince = music ? musicSince ?? now : null;
+  for (const e of stepMic(now, { bad: null, nBad: 0, nItems: 0, blind: null, music })) onEvent(e);
   $('#kDb').textContent = lastDb.toFixed(0);
   $('#music').className = 'music' + (music ? ' on' : '');
-  $('#music').firstChild.textContent = `음악 감지: ${music ? '🎵 음악 성분 있음' : '없음'} · 평탄도 ${lastFlat.toFixed(2)} `;
+  $('#music').firstChild.textContent = (music ? `🎵 음악 의심 ${Math.round((now - musicSince) / 1000)}초 (알림 ${N() / 1000}초)` : '음악 감지: 없음')
+    + ` · 음 뚜렷 ${Math.round(j.tonalPct * 100)}% · 끊김 ${Math.round(j.dipPct * 100)}% · 출렁임 ${j.jitter.toFixed(1)}dB `;
 }
+let musicSince = null;
 
 // ---------- 사건 → 알림·체인 ----------
 const sec = s => s >= 60 ? `${Math.floor(s / 60)}분 ${s % 60}초` : `${s}초`;

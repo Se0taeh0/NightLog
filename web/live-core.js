@@ -34,6 +34,17 @@
     return Math.exp(lg / dbBins.length) / (ar / dbBins.length);
   }
 
+  // 음악 판정(시연용 휴리스틱): win = 최근 프레임들 [{ db, flat }] (10Hz)
+  // 음악 = 음이 뚜렷(평탄도 낮음)하고 크며, 소리가 거의 끊기지 않음. 말소리는 음절 사이가 끊기고(dip), 박수·잡음은 평탄도가 높다
+  function musicJudge(win, { n = 30, loud = -50, tonal = 0.3, minTonal = 0.7, maxDip = 0.15, maxJitter = 3 } = {}) {
+    if (win.length < n) return { music: false, tonalPct: 0, dipPct: 0, jitter: 0 };
+    const w = win.slice(-n), top = [...w.map(f => f.db)].sort((a, b) => b - a)[Math.floor(n * 0.2)]; // 상위 20% 크기를 기준 음량으로
+    const tonalPct = w.filter(f => f.db > loud && f.flat < tonal).length / n;
+    const dipPct = w.filter(f => f.db < top - 12).length / n;                                        // 기준보다 12dB 넘게 꺼진 순간 = 끊김
+    let jitter = 0; for (let i = 1; i < n; i++) jitter += Math.abs(w[i].db - w[i - 1].db); jitter /= n - 1;   // 0.1초마다 음량이 평균 몇 dB 출렁이나: 말은 음절마다 크게 출렁인다
+    return { music: tonalPct >= minTonal && dipPct <= maxDip && jitter <= maxJitter, tonalPct, dipPct, jitter };
+  }
+
   // 시간 상태 기계: 프레임마다 step(now, f) → 체인에 남길 사건 목록
   // f = { bad: 'out'|'block'|null, nBad, nItems, blind: 사유|null, music: bool }
   // getN() = 알림까지 걸리는 시간(ms, 시연 배속), grace = 깜빡임 무시 시간
@@ -70,6 +81,6 @@
     };
   }
 
-  const api = { side, storeSide, judgeItems, dhash, hamming, hex, stats, blindReason, flatness, tracker };
+  const api = { side, storeSide, judgeItems, dhash, hamming, hex, stats, blindReason, flatness, musicJudge, tracker };
   if (typeof module !== 'undefined') module.exports = api; else root.NL = api;
 })(this);
