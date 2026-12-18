@@ -6,7 +6,8 @@ import { $ } from './ui.js';
 const VIDEO = 'media/cctv02.mp4?v=vj1';
 const W = 1280, H = 720;
 const SIDES = [
-  { key: 'L', name: '왼쪽 야장', line: [[680 / W, 215 / H], [150 / W, 750 / H]], store: [0, 1], basis: '바닥 노란 점선' },
+  { key: 'L', name: '왼쪽 야장', line: [[747 / W, 156 / H], [150 / W, 750 / H]], store: [0, 1], basis: '바닥 노란 점선',
+    cap: [[747 / W, 156 / H], [650 / W, 114 / H]] }, // cap = 판정 범위 끝(이보다 먼 기물은 판정 제외)
   { key: 'R', name: '오른쪽 야장', line: [[930 / W, 0], [1239 / W, 1]], store: [1, 0.5], basis: '판정선' },
 ];
 const TILES = [[0, 0.18, 0.56, 0.82], [0.44, 0.18, 0.56, 0.82]]; // 의자가 작아서 좌우 두 장으로 잘라 넣는다
@@ -32,7 +33,7 @@ function build() {
       <div id="vjCount"></div>
       <ol id="vjLog"></ol>
       <p class="vjNote">테이블·의자만 판정 · 사람은 검출 즉시 버림 · 영상은 이 기기 밖으로 나가지 않음<br>
-      허가선: 왼쪽 = 바닥 노란 점선, 오른쪽 = 판정선 · 설치 때 한 번 지정 · 박스 중심으로 판정</p>
+      허가선: 왼쪽 = 바닥 노란 점선(보라선까지 판정), 오른쪽 = 판정선 · 설치 때 한 번 지정 · 박스 중심으로 판정</p>
       <button id="vjBack" class="lens">3D 관제로</button>
     </aside>`;
   $('#board').append(root);
@@ -83,6 +84,7 @@ async function detect() {
   return keep.map(it => {
     const p = [(it.b[0] + it.b[2]) / 2, (it.b[1] + it.b[3]) / 2]; // 판정 기준점 = 박스 중심
     const sd = p[0] < 0.55 ? SIDES[0] : SIDES[1];
+    if (sd.cap && side(p, sd.cap) !== side([0.1, 1], sd.cap)) return { ...it, p, side: sd.key, v: 'excluded' };
     return { ...it, p, side: sd.key, v: side(p, sd.line) === side(sd.store, sd.line) ? 'ok' : 'out' };
   });
 }
@@ -101,10 +103,11 @@ async function loop() {
     try {
       const t0 = performance.now();
       items = await detect();
+      const judged = items.filter(o => o.v !== 'excluded');
       const ms = Math.round(performance.now() - t0);
       // 깜빡임을 줄이려고 최근 4회 중앙값으로 센다
       const bad = items.filter(o => o.v === 'out');
-      history = [...history.slice(-3), { out: bad.length, L: bad.filter(o => o.side === 'L').length, all: items.length }];
+      history = [...history.slice(-3), { out: bad.length, L: bad.filter(o => o.side === 'L').length, all: judged.length }];
       const med = k => [...history.map(h => h[k])].sort((a, b) => a - b)[Math.floor(history.length / 2)];
       const out = med('out'), left = med('L');
       hud('vjState').textContent = `YOLOv8s · ${window.NL_BACKEND_VJ} · 2장 ${ms}ms · 업로드 0바이트`;
@@ -141,6 +144,11 @@ function draw() {
     ctx.setLineDash([14, 8]); ctx.strokeStyle = '#3ddc84'; ctx.beginPath(); ctx.moveTo(...a); ctx.lineTo(...b); ctx.stroke(); ctx.setLineDash([]);
     ctx.font = 'bold 13px sans-serif'; ctx.fillStyle = '#3ddc84';
     const m = P([(sd.line[0][0] * 0.35 + sd.line[1][0] * 0.65), (sd.line[0][1] * 0.35 + sd.line[1][1] * 0.65)]);
+    if (sd.cap) {
+      const [c0, c1] = sd.cap.map(P);
+      ctx.strokeStyle = '#c9a7ff'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(...c0); ctx.lineTo(...c1); ctx.stroke();
+      ctx.fillStyle = '#c9a7ff'; ctx.fillText('판정 범위 끝', c1[0] - 60, c1[1] - 8); ctx.fillStyle = '#3ddc84';
+    }
     ctx.fillText(`허가선 · ${sd.basis}`, m[0] + (sd.key === 'L' ? 10 : -150), m[1]);
   }
   for (const it of items) {
