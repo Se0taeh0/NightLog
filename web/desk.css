@@ -31,3 +31,19 @@
 .dhint{color:#9aa5ba}
 .dai{margin-top:12px;background:#121a2a;border-radius:8px;padding:8px 10px}.dai summary{cursor:pointer;font-weight:700}.dai ol{padding-left:18px}
 @media (max-width:800px){#desk{top:auto;height:78vh;width:100%;border-left:0;border-top:1px solid #3a4a6e}.dcols{grid-template-columns:1fr}}
+
+/* 화면 분리: 왼쪽 = 위반 장면(카메라 판정), 오른쪽 = 민원 데스크 */
+#deskStage{display:none}
+@media (min-width:801px){
+  body.deskopen #desk{width:42%}
+  body.deskopen #deskStage{display:flex;position:fixed;left:0;top:56px;bottom:0;width:58%;z-index:1400;background:#0b0f18;align-items:center;justify-content:center;padding:30px;text-align:center;color:#c9d2e3;font-size:15px;line-height:1.6}
+  body.deskopen #deskStage:empty{display:none}
+  body.deskopen #deskStage p{max-width:440px;margin:8px auto 0;color:#9aa5ba}
+  body.deskopen dialog#cam[open]{position:fixed;left:0;top:var(--dtop,56px);bottom:0;margin:0;width:58%;max-width:none;height:calc(100% - var(--dtop,56px));max-height:none;border-radius:0;z-index:1450;overflow:auto;border-right:1px solid #3a4a6e}
+  body.deskopen dialog#cam .camgrid{grid-template-columns:1fr}
+  body.deskopen dialog#cam .judge{display:grid;grid-template-columns:1fr 1fr;gap:10px;align-items:start}
+  body.deskopen dialog#cam .judge .tiny{grid-column:1/-1}
+}
+.dact button.bad{border-color:#ff4d4f}.dact button.cur{background:#3d5afe;border-color:#3d5afe}
+.dact button[data-cam]{background:#1d2740}
+.dact button[data-cam].cur{background:#3d5afe}

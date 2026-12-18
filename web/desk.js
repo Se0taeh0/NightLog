@@ -56,6 +56,35 @@
     return { ev, cc, atC, cur, v, now };
   }
 
+  // ---------- 증거 장면 ----------
+  // 접수 전후 30분 안의 카메라 장면 중 '위반' 장면을 우선(접수 직전 것), 없으면 가까운 장면
+  function scenes(c) {
+    if (!c.store) return [];
+    return EVENTS.filter(e => e.s === c.store && e.cam && e.t >= c.t - 30 && e.t <= Math.min(T, 600, c.t + 30));
+  }
+  function bestScene(c) {
+    const sc = scenes(c), bad = sc.filter(e => e.k === 'out' || e.k === 'block');
+    return [...bad].reverse().find(e => e.t <= c.t) || bad[0] || sc.at(-1) || null;
+  }
+  const dlgEl = document.querySelector('#cam');
+  const split = () => document.body.classList.contains('deskopen') && innerWidth > 800;
+  const origModal = dlgEl.showModal.bind(dlgEl);
+  dlgEl.showModal = () => split() ? dlgEl.show() : origModal(); // 분리 화면에서는 모달 대신 왼쪽에 고정
+  let shown = null;
+  function showScene(e) {
+    document.body.classList.remove('anon'); // 동의 업소 기록만 예외 열람
+    if (dlgEl.open) dlgEl.close();
+    shown = e; openCam(e); renderStage();
+  }
+  function renderStage() {
+    const st = $d('#deskStage'); if (!st) return;
+    const c = COMPLAINTS.find(x => x.id === sel);
+    st.innerHTML = !c ? '<div><b>⬅ 위반 장면</b><p>오른쪽에서 민원을 누르면, 그 시각 그 업소에서 실제로 무슨 일이 있었는지 카메라 판정 장면이 여기 바로 열려요.</p></div>'
+      : !c.store ? `<div><b>${c.addr}</b><p>나이트로그 미참여 업소라 기록·장면이 없어요. 기존 절차대로 현장 확인이 필요합니다.</p></div>`
+      : !bestScene(c) ? `<div><b>${S[c.store].name} · 접수 ${hhmm(c.t)}</b><p>접수 전후 30분 동안 카메라 판정 장면이 없어요(${c.type === 'noise' ? '소음 민원 — 나이트로그는 소음 판정 안 함' : '기록 공백 또는 이상 없음'}).</p></div>` : '';
+  }
+  dlgEl.addEventListener('close', () => { shown = null; if (!split()) document.body.classList.toggle('anon', $d('[data-role="gu"]').classList.contains('on')); renderStage(); });
+
   // ---------- 그리기 ----------
   const COL = { prep: '#3a4256', ok: '#3ddc84', out: '#ff4d4f', block: '#ff9f1c', gap: '#8a94a6', closed: '#4c8dff' };
   function strip(c) {
@@ -77,7 +106,7 @@
     const c = list.find(x => x.id === sel);
     let detail = '<p class="dhint">민원을 누르면 접수 시각 전후 업소 기록과 공공 CCTV 상황을 시간으로 맞춰 보여 줘요.</p>';
     if (c) {
-      const j = join(c), camEv = [...EVENTS].reverse().find(e => e.s === c.store && e.cam && e.t <= now && e.t >= c.t - 30);
+      const j = join(c);
       detail = `<div class="dcase">
         <div class="dverdict ${j.v.cls}">${j.v.head}</div><p class="dwhy">${j.v.why}</p>
         ${strip(c)}
@@ -87,7 +116,7 @@
           <div><h4>🎥 공공 AI CCTV <small>(연동 예시)</small></h4><ul>${j.cc.length ? j.cc.map(x => `<li><b>${hhmm(x.t)}</b> ${x.cam}: ${x.tag}</li>`).join('') : '<li>같은 시간 감지 없음</li>'}</ul></div>
         </div>
         <div class="dact">
-          ${camEv ? `<button data-cam="${camEv.t}">그 순간 카메라 판정 보기</button>` : ''}
+          ${scenes(c).map(e => `<button data-cam="${e.t}" class="${shown && shown.t === e.t ? 'cur' : ''} ${e.k === 'out' || e.k === 'block' ? 'bad' : ''}">🎥 ${hhmm(e.t)} ${KLABEL[e.k]}${e.t < c.t ? ` (접수 ${c.t - e.t}분 전)` : e.t > c.t ? ` (접수 ${e.t - c.t}분 뒤)` : ''}</button>`).join('')}
           <button data-done="종결(계도 문자)">계도 문자로 종결</button><button data-done="현장 출동">현장 출동</button><button data-done="업소에 소명 요청">소명 요청</button>
         </div>
         ${done[c.id] ? `<p class="ddone">✔ 처리: ${done[c.id]}</p>` : ''}
@@ -109,15 +138,15 @@
   const box = document.createElement('aside'); box.id = 'desk'; box.hidden = true; box.setAttribute('aria-label', '구청 민원 처리 데스크');
   box.innerHTML = `<div class="dhead"><b>민원 처리 데스크</b> <span class="data-badge simulation-badge">구청 담당자 · 시뮬레이션</span><button class="dclose" aria-label="닫기">✕</button></div><div class="dbody"></div>`;
   document.body.append(box);
-  const toggle = on => { box.style.top = innerWidth > 800 ? $d('header').offsetHeight + 'px' : ''; box.hidden = !on; btn.classList.toggle('on', on); document.body.classList.toggle('deskopen', on); lastT = -1; render(); };
+  const stage = document.createElement('div'); stage.id = 'deskStage'; document.body.append(stage);
+  const toggle = on => { const top = innerWidth > 800 ? $d('header').offsetHeight + 'px' : ''; box.style.top = top; stage.style.top = top; document.documentElement.style.setProperty('--dtop', top || '56px'); box.hidden = !on;
+    if (!on) { if (dlgEl.open) dlgEl.close(); document.body.classList.toggle('anon', $d('[data-role="gu"]').classList.contains('on')); } btn.classList.toggle('on', on); document.body.classList.toggle('deskopen', on); lastT = -1; render(); renderStage(); };
   btn.onclick = () => toggle(box.hidden);
   box.querySelector('.dclose').onclick = () => toggle(false);
   box.addEventListener('click', ev => {
-    const li = ev.target.closest('li[data-id]'); if (li) { sel = li.dataset.id; const c = COMPLAINTS.find(x => x.id === sel); if (c.store) map.panTo([S[c.store].lat, S[c.store].lon], { animate: true }); render(); return; }
-    const cb = ev.target.closest('[data-cam]'); if (cb) { const e = EVENTS.find(x => x.t === +cb.dataset.cam && x.cam); if (e) { // 민원 처리 중 동의 업소 기록만 예외로 열람: 닫으면 익명 화면으로 복귀
-      document.body.classList.remove('anon'); const dlgEl = $d('#cam');
-      dlgEl.addEventListener('close', () => document.body.classList.toggle('anon', $d('[data-role="gu"]').classList.contains('on')), { once: true });
-      openCam(e).then(() => { if (!dlgEl.open) document.body.classList.toggle('anon', $d('[data-role="gu"]').classList.contains('on')); }); } return; }
+    const li = ev.target.closest('li[data-id]'); if (li) { sel = li.dataset.id; const c = COMPLAINTS.find(x => x.id === sel); if (c.store) map.panTo([S[c.store].lat, S[c.store].lon], { animate: true });
+      const b = bestScene(c); if (b) showScene(b); else { if (dlgEl.open) dlgEl.close(); } render(); renderStage(); return; }
+    const cb = ev.target.closest('[data-cam]'); if (cb) { const e = EVENTS.find(x => x.t === +cb.dataset.cam && x.cam); if (e) showScene(e); render(); return; }
     const db = ev.target.closest('[data-done]'); if (db && sel) { done[sel] = db.dataset.done; render(); }
   });
   // 구청 화면에서만 버튼 노출, 시계가 움직이면 다시 그림
