@@ -1,0 +1,146 @@
+:root {
+  color-scheme:dark;
+  --bg:#0b1018; --surface:#131b27; --line:#283344; --muted:#a2b1c5; --text:#eff5ff;
+  --accent:#67e5da; --ok:#55dfab; --alert:#ffb458; --review:#ff747d; --gap:#b3bac8;
+  font:14px/1.45 -apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif;
+  font-variant-numeric:tabular-nums;
+  background:var(--bg); color:var(--text);
+}
+* { box-sizing:border-box; scrollbar-width:thin; scrollbar-color:#455367 transparent }
+[hidden]{display:none!important}
+body { margin:0; height:100dvh; display:grid; grid-template-rows:64px minmax(0,1fr) 80px; overflow:hidden }
+button,a,summary { font:inherit; color:inherit; cursor:pointer; background:none; border:none; padding:0; text-decoration:none; border-radius:8px; -webkit-tap-highlight-color:transparent }
+button:hover,a:hover,summary:hover { color:white; background:#ffffff0d }
+:focus-visible { outline:2px solid var(--accent); outline-offset:-2px }
+h1,h2,p { margin:0 }
+.icon { width:18px; height:18px; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; flex:none }
+.panel { background:rgb(18 26 39 / 91%); border:1px solid var(--line); border-radius:16px }
+header,footer,header nav,.brand,header a,.badge,.rec,#play { display:flex; align-items:center }
+header,footer { background:#101722; padding:0 24px; gap:24px; white-space:nowrap; position:relative; z-index:3 }
+header { border-bottom:1px solid var(--line) }
+.brand { font-size:19px; letter-spacing:-.6px; gap:8px }
+.brand .icon { color:var(--accent); width:26px; height:26px; stroke-width:2.2 }
+header nav { height:100%; gap:8px }
+header nav a { padding:0 16px; color:var(--muted); height:100%; font-weight:650; border-radius:0; position:relative }
+header [aria-current] { color:var(--accent) }
+header [aria-current]::after { content:""; position:absolute; inset:auto 8px -1px; height:3px; background:currentColor }
+.badge { margin-left:auto; color:var(--accent); background:#1a343b; border:1px solid #285057; border-radius:24px; padding:5px 12px; font-size:12px; font-weight:600; gap:8px }
+.badge::before { content:""; width:6px; height:6px; border-radius:50%; background:currentColor }
+.back { font-size:13px; color:#c6d2e0 }
+footer { border-top:1px solid var(--line); gap:16px }
+#play,#speed { height:40px; width:40px; flex:none }
+#play { background:var(--accent); color:#0d242c; justify-content:center; border-radius:50% }
+#play .icon { fill:currentColor; stroke-width:3 }
+#play:hover { background:#9dfbef }
+#t { font-size:24px; font-weight:650; letter-spacing:.5px }
+#speed { border:1px solid #354356; font-weight:600 }
+.track { flex:1; position:relative; min-width:0; margin:0 8px; height:56px }
+#ticks { position:absolute; inset:4px 8px auto; height:9px }
+#ticks i { position:absolute; width:3px; height:100%; background:var(--tone); border-radius:2px }
+#slider { appearance:none; margin:0; width:100%; background:transparent; cursor:pointer; height:24px; position:absolute; top:11px }
+#slider::-webkit-slider-runnable-track { height:5px; background:linear-gradient(to right,var(--accent) var(--played),#354356 var(--played)); border-radius:4px }
+#slider::-webkit-slider-thumb { appearance:none; width:16px; height:16px; background:white; border:3px solid var(--accent); margin-top:-5.5px; border-radius:50% }
+#slider::-moz-range-track { height:5px; background:#354356 }
+#slider::-moz-range-progress { background:var(--accent) }
+#hours { display:flex; justify-content:space-between; position:absolute; inset:auto 0 0; color:var(--muted); font-size:11px }
+summary { list-style:none; padding:8px; color:var(--muted); font-size:13px }
+summary::-webkit-details-marker { display:none }
+details .panel { position:absolute; bottom:calc(100% + 8px); right:16px; padding:16px; width:min(480px,100% - 32px); white-space:normal; word-break:keep-all; max-height:calc(100dvh - 120px); overflow:auto; font-size:12px; line-height:1.8; background:var(--surface); box-shadow:0 8px 24px #0005 }
+details a { text-decoration:underline; color:var(--accent) }
+#loading { position:fixed; inset:0; display:grid; place-items:center; background:var(--bg); color:var(--muted); z-index:5 }
+#c { position:absolute; inset:0; width:100%; height:100%; display:block }
+.ok { --tone:var(--ok) }
+.fixed { --tone:#79baff }
+.alert { --tone:var(--alert) }
+.review { --tone:var(--review) }
+.gap { --tone:var(--gap) }
+.count { font-size:12px; background:#2b384a; border-radius:16px; padding:2px 8px; font-weight:600 }
+#feed { overflow:auto; min-height:0; display:flex; flex-direction:column; gap:8px }
+#feed:empty::before { content:"해당 시각까지 기록이 없습니다"; text-align:center; font-size:13px; color:var(--muted); padding:16px 0 }
+.event { background:#202b3bba; padding:12px; border-radius:10px; position:relative; border:1px solid #ffffff0b }
+.event>div:first-child { display:flex; align-items:center; gap:8px }
+.event time { font-size:12px; color:var(--muted) }
+.event p { font-size:13px; color:#ccd6e5; margin-top:8px; word-break:keep-all }
+.chip { margin-left:auto; color:var(--tone); padding:3px 8px; border-radius:6px; font-size:11px; font-weight:650; background:color-mix(in srgb,var(--tone) 12%,transparent) }
+.rec { gap:6px; font-weight:600; letter-spacing:.3px }
+.rec i { display:inline-block; width:7px; height:7px; background:#ff5159; border-radius:50% }
+.gap .rec i { background:var(--gap) }
+
+/* 거리 */
+.street main { position:relative; overflow:hidden }
+.street main .panel,#cctv>div,#help { backdrop-filter:blur(14px); box-shadow:0 8px 24px #0003 }
+#views,#events { position:absolute; top:16px; max-height:calc(100% - 32px); display:flex; flex-direction:column }
+#views { left:16px; padding:8px; gap:4px; overflow:auto }
+#views button,#sheet { display:flex; align-items:center; gap:8px; flex:none; font-weight:600 }
+#views button { padding:0 12px; height:40px; font-size:13px; color:#d0daea }
+#views button[aria-pressed=true] { background:#204044; color:var(--accent) }
+#views #collapse { justify-content:space-between; color:var(--muted) }
+#views button:nth-child(5) { margin-top:8px }
+#views #collapse { position:sticky; top:0; z-index:1; background:var(--surface) }
+#views small,.collapsed span,.collapsed button:not(#collapse):has(small) .icon { display:none }
+.collapsed button:not(#collapse):has(small) small { display:block; width:18px; font-size:12px }
+.collapsed #collapse .icon,#events.closed .icon { transform:rotate(180deg) }
+#events { right:16px; width:296px; padding:0 12px }
+#sheet { height:48px; padding:0 4px }
+#sheet .icon { margin-left:auto; color:var(--muted) }
+#events.closed #feed { display:none }
+#events #feed { margin-bottom:12px }
+#events .event button { position:absolute; inset:0; width:100% }
+#cctv { position:absolute; inset:0; pointer-events:none; text-align:center; box-shadow:inset 0 0 100px #0006 }
+#cctv.gap { background:repeating-linear-gradient(-45deg,#111824 0 8px,#19212c 8px 16px) }
+#cctv>div,#help { position:absolute; left:50%; transform:translateX(-50%); background:#0c1321d9; font-size:13px; padding:8px 16px; border-radius:8px; white-space:nowrap }
+#cctv .rec { top:16px }
+#judge,#help { bottom:16px; color:var(--tone,var(--muted)); font-weight:600 }
+@media(max-width:1000px) {
+  #events { width:232px }
+  #cctv>div,#help { left:45% }
+}
+@media(max-width:800px) {
+  body { grid-template-rows:52px minmax(0,1fr) 96px }
+  header { padding:0 12px; gap:12px }
+  .brand { font-size:15px; gap:4px }
+  .brand .icon { width:20px; height:20px }
+  header nav { gap:0 }
+  header nav a { padding:0 8px; font-size:13px }
+  .badge { padding:4px 8px; font-size:11px }
+  footer { display:grid; grid-template-columns:auto auto auto 1fr; grid-template-rows:40px 48px; padding:4px 16px; gap:0 12px }
+  #t { font-size:20px }
+  #play,#speed { height:34px; width:34px }
+  details { justify-self:end }
+  .track { grid-area:2/1/3/-1; height:48px; margin:0 }
+  #hours { font-size:10px }
+  #ticks { top:0; height:7px }
+  #ticks i { width:2px }
+  #slider { top:6px }
+  #views { flex-direction:row; right:8px; left:8px; top:8px; padding:4px; overflow:auto; scrollbar-width:none; border-radius:12px; scroll-snap-type:x mandatory; scroll-padding:4px }
+  #views #collapse,#help,#views small,#views.collapsed button:not(#collapse):has(small) small { display:none }
+  #views button { height:36px; padding:0 6px; font-size:12px; gap:5px; justify-content:center; flex-basis:max(84px,calc(25% - 3px)); scroll-snap-align:start; white-space:nowrap }
+  #views button:nth-child(5) { margin:0 }
+  #views span,#views .icon { display:block }
+  #events { top:auto; inset:auto 8px 8px; max-height:28%; width:auto; border-radius:12px }
+  #sheet { height:40px; font-size:13px }
+  #events .event { padding:8px 12px }
+  #events .event p { margin-top:4px; font-size:12px }
+  #cctv>div { left:50%; font-size:12px }
+  #cctv .rec { top:64px }
+  #judge { bottom:calc(28% + 16px) }
+  main:has(.closed) #judge { bottom:64px }
+}
+@media(max-width:480px) {
+  header { padding:0 8px; gap:6px }
+  .brand { font-size:13px }
+  .brand .icon { width:16px }
+  header nav a { font-size:12px; padding:0 5px }
+  .badge { padding:4px 6px; font-size:10px }
+  .badge::before { display:none }
+  .back { font-size:11px }
+  #hours span:nth-child(even) { display:none }
+}
+@media(max-width:375px) {
+  #views button { flex-basis:calc((100% - 8px)/3) }
+}
+@media(max-width:365px) {
+  .brand .icon { display:none }
+  header { gap:3px; padding:0 4px }
+  header nav a { padding:0 3px; font-size:11px }
+}
