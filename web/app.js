@@ -56,6 +56,7 @@ const KLABEL = { out: '구역 이탈', block: '보행로 막힘', gap: '기록 �
 const map = L.map('map', { zoomControl: false, attributionControl: true }).setView([37.4792, 126.98075], 18);
 L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, className: 'darktiles', attribution: '© OpenStreetMap contributors' }).addTo(map);
 L.control.zoom({ position: 'topright' }).addTo(map);
+Geo.noise(map); Geo.sales(); Geo.trains();
 const markers = {}, zones = {};
 STORES.forEach(s => {
   const dl = 0.00004, l0 = s.lon - s.side * 0.00004, l1 = s.lon + s.side * 0.00003;
@@ -113,6 +114,7 @@ function drawCity() {
         <li>보행 점 개수: 사당제1동 생활인구(금·토 시간대 평균) — 움직임은 연출</li>
         <li>지하철 하차 ${CITY.sub?.off10 ?? '—'}명·버스 하차 ${CITY.bus?.off10 ?? '—'}명(10분), 음식·음료 결제 ${CITY.cmrcl?.food?.reduce((a, x) => a + (x.cnt || 0), 0) ?? '—'}건, ${CITY.weather?.temp ?? '—'}℃ ${CITY.weather?.pcpType ?? ''}, 재난문자 ${CITY.dst?.length || 0}건</li>
       </ul></details>`;
+  Geo.sources();
 }
 setInterval(loadCity, 300000);
 const blockLine = L.polyline([], { color: '#ff9f1c', weight: 7, opacity: 0.85 }).addTo(map);
@@ -275,9 +277,10 @@ async function loadMeta(v) { if (!META[v]) META[v] = await (await fetch('media/'
 const inPoly = (p, poly) => { let c = false; for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) { const [xi, yi] = poly[i], [xj, yj] = poly[j];
   if ((yi > p[1]) !== (yj > p[1]) && p[0] < (xj - xi) * (p[1] - yi) / (yj - yi) + xi) c = !c; } return c; };
 async function openCam(e) {
-  const m = await loadMeta(e.cam.v);
-  const ln = sceneLines(m, e.cam.mode || 'ok', e.cam.v);
-  cam = { e, m, zone: ln.zone, walk: ln.walk, items: stableItems(m, e.cam.v) };
+  const next = await Geo.load(e, loadMeta), { m } = next;
+  if (dlg.open || !Geo.canOpen()) return;
+  cam = next.g ? next : { e, m, ...sceneLines(m, e.cam.mode || 'ok', e.cam.v), items: stableItems(m, e.cam.v) };
+  Geo.mount(cam);
   $('#camTitle').textContent = `${S[e.s].name} · ${hhmm(e.t)} · ${KLABEL[e.k]}`;
   vid.src = 'media/' + e.cam.v + '.mp4'; wasPlaying = playing; playing = false; dlg.showModal(); vid.play().catch(() => {});
   requestAnimationFrame(drawCam);
@@ -297,6 +300,7 @@ function judge() {
 }
 function drawCam() {
   if (!dlg.open || !cam) return;
+  if (cam.g) { Geo.draw(cam, vid, ov); requestAnimationFrame(drawCam); return; }
   const r = ov.getBoundingClientRect(), d = devicePixelRatio || 1; if (ov.width !== Math.round(r.width * d)) { ov.width = r.width * d; ov.height = r.height * d; }
   const W = ov.width, H = ov.height; octx.clearRect(0, 0, W, H);
   const poly = (pts, stroke, fill) => { octx.beginPath(); pts.forEach(([x, y], i) => i ? octx.lineTo(x * W, y * H) : octx.moveTo(x * W, y * H)); octx.closePath(); octx.fillStyle = fill; octx.fill(); octx.lineWidth = 3 * d; octx.strokeStyle = stroke; octx.stroke(); };

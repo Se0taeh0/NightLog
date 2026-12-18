@@ -20,6 +20,9 @@
 | 음식점 위치(영업 중 474곳) | 서울시 일반음식점 인허가 정보(동작구, LOCALDATA_072404_DJ), EPSG:5174→WGS84 | `web/data/sadang_restaurants.json` |
 | 보행자 수 | 서울 생활인구(행정동, 사당제1동 금·토 평균) | `web/data/sadang_pop.json` |
 | 도로 | © OpenStreetMap contributors (Overpass) | `web/data/roads_lite.json` |
+| 골목 배경 소음(사당1동 센서 2대) | 서울 열린데이터광장 S-DoT 환경정보(OA-22833) | `/api/sdot`, `web/data/sdot_snapshot.json` |
+| 먹자골목 야간 추정매출(2026년 2분기) | 서울시 상권분석서비스 추정매출-상권(OA-15572) | `web/data/night_sales_snapshot.json` |
+| 사당역 막차 | 서울교통공사 지하철 호선별 첫차와 막차 정보(OA-15492) | `/api/lasttrain`, `web/data/last_train_snapshot.json` |
 
 ## 구조
 ```
