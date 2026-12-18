@@ -1,0 +1,201 @@
+// 관제 3D → CCTV 실영상 전환 후 브라우저 YOLOv8(yolo-worker.js)로 영상 속 테이블·의자를 판정한다.
+// 영상: media/cctv02.mp4 = AI 생성 시뮬레이션 영상(실제 장소·인물 아님). 사람은 검출 후 버리고 저장·전송하지 않는다.
+// 허가선은 '설치 때 한 번 지정'하는 값: 왼쪽은 바닥의 노란 점선, 오른쪽은 시연용 가정선(영상 좌표 0~1).
+import { $ } from './ui.js';
+
+const VIDEO = 'media/cctv02.mp4?v=vj1';
+const W = 1280, H = 720;
+const SIDES = [
+  { key: 'L', name: '왼쪽 야장', line: [[747 / W, 156 / H], [150 / W, 750 / H]], store: [0, 1], basis: '바닥 노란 점선',
+    cap: [[747 / W, 156 / H], [650 / W, 114 / H]], // cap = 판정 범위 끝(이보다 먼 기물은 판정 제외)
+    // 허가 구역(닫힌 다각형): 노란 점선 → 범위 끝 → 화면 위까지 수직 → 화면 왼쪽
+    poly: [[150 / W, 750 / H], [747 / W, 156 / H], [650 / W, 114 / H], [650 / W, 0], [0, 0], [0, 750 / H]],
+    edges: [[0, 1], [1, 2], [2, 3]] },
+  { key: 'R', name: '오른쪽 야장', line: [[930 / W, 0], [1239 / W, 1]], store: [1, 0.5], basis: '판정선' },
+];
+const TILES = [[0, 0.18, 0.56, 0.82], [0.44, 0.18, 0.56, 0.82]]; // 의자가 작아서 좌우 두 장으로 잘라 넣는다
+const HOLD = 3000; // 허가선 밖이 3초 이어지면 사장님 알림(시연 배속)
+const side = (p, [a, b]) => Math.sign((b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0]));
+const iou = (a, b) => {
+  const x = Math.max(0, Math.min(a[2], b[2]) - Math.max(a[0], b[0])), y = Math.max(0, Math.min(a[3], b[3]) - Math.max(a[1], b[1]));
+  return x * y / ((a[2] - a[0]) * (a[3] - a[1]) + (b[2] - b[0]) * (b[3] - b[1]) - x * y + 1e-9);
+};
+const inside = ([x, y], poly) => {
+  let c = false;
+  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+    const [a, b] = poly[i], [p, q] = poly[j];
+    if ((b > y) !== (q > y) && x < (p - a) * (y - b) / (q - b) + a) c = !c;
+  }
+  return c;
+};
+const clock = v => { const s = 34 * 60 + 12 + Math.floor(v.currentTime); return `21:${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`; };
+
+let loops = 0, lastCT = 0, looping = false, root, vid, cv, ctx, hud, worker, loading, running = false, items = [], history = [], badSince = null, alerted = false, seq = 0;
+const wait = new Map();
+
+function build() {
+  root = document.createElement('div');
+  root.id = 'vj';
+  root.innerHTML = `<video muted playsinline loop preload="auto"></video><canvas></canvas>
+    <aside id="vjHud">
+      <h2>CCTV-02 실영상 판정</h2>
+      <div class="vjSrc"><span class="badge">AI 생성 시뮬레이션 영상</span> 실제 장소·인물 아님</div>
+      <div id="vjState">인식 모델을 받는 중… (22MB, 한 번만)</div>
+      <div id="vjCount"></div>
+      <ol id="vjLog"></ol>
+      <p class="vjNote">테이블·의자만 판정 · 사람은 검출 즉시 버림 · 영상은 이 기기 밖으로 나가지 않음<br>
+      허가선: 왼쪽 = 바닥 노란 점선(점선 끝까지 판정), 오른쪽 = 판정선 · 설치 때 한 번 지정 · 박스 중심으로 판정</p>
+      <button id="vjBack" class="lens">3D 관제로</button>
+    </aside>`;
+  $('#board').append(root);
+  vid = root.querySelector('video');
+  cv = root.querySelector('canvas');
+  ctx = cv.getContext('2d');
+  hud = id => root.querySelector('#' + id);
+  vid.src = VIDEO;
+}
+
+function loadModel() {
+  if (loading) return loading;
+  worker = new Worker('yolo-worker.js?v=y1');
+  worker.onmessage = e => { const f = wait.get(e.data.id ?? 'load'); if (f) { wait.delete(e.data.id ?? 'load'); f(e.data); } };
+  loading = new Promise((ok, no) => {
+    wait.set('load', r => r.type === 'error' ? no(new Error(r.error)) : ok(r.backend));
+    worker.postMessage({ type: 'load', url: 'models/yolov8s_640_fp16.onnx?v=y1', size: 640, ep: new URLSearchParams(location.search).get('ep') });
+  });
+  return loading;
+}
+const call = msg => new Promise(r => { const id = ++seq; wait.set(id, r); worker.postMessage({ ...msg, id }); });
+
+// 영상(cover 배치) 좌표 ↔ 화면 좌표
+function fit() {
+  // 넓은 화면은 꽉 채우고(cover), 세로 화면은 영상 전체를 위쪽에 둔다(contain)
+  const w = root.clientWidth, h = root.clientHeight, narrow = w < 800;
+  const s = narrow ? Math.min(w / W, h / H) : Math.max(w / W, h / H);
+  return { w, h, s, ox: (w - W * s) / 2, oy: narrow ? 64 : (h - H * s) / 2 };
+}
+
+async function detect() {
+  const tile = document.createElement('canvas'), tctx = tile.getContext('2d', { willReadFrequently: true });
+  const found = [];
+  for (const [x, y, w, h] of TILES) {
+    const sw = w * vid.videoWidth, sh = h * vid.videoHeight, k = Math.min(1, 720 / Math.max(sw, sh));
+    tile.width = Math.round(sw * k); tile.height = Math.round(sh * k);
+    tctx.drawImage(vid, x * vid.videoWidth, y * vid.videoHeight, sw, sh, 0, 0, tile.width, tile.height);
+    const r = await call({ type: 'detect', img: tctx.getImageData(0, 0, tile.width, tile.height), minScore: 0.3 });
+    if (r.type === 'error') throw new Error(r.error);
+    for (const p of r.preds) {
+      const [a, b, c, d] = p.bbox, X = v => x + v / tile.width * w, Y = v => y + v / tile.height * h;
+      found.push({ c: p.class === 'dining table' ? 'table' : 'chair', s: p.score, b: [X(a), Y(b), X(a + c), Y(b + d)] });
+    }
+  }
+  found.sort((a, b) => b.s - a.s);
+  const keep = [];
+  for (const f of found) if (keep.every(k => k.c !== f.c || iou(k.b, f.b) < 0.4)) keep.push(f);
+  return keep.map(it => {
+    const p = [(it.b[0] + it.b[2]) / 2, (it.b[1] + it.b[3]) / 2]; // 판정 기준점 = 박스 중심
+    const sd = p[0] < 0.55 ? SIDES[0] : SIDES[1];
+    if (sd.cap && side(p, sd.cap) !== side([0.1, 1], sd.cap)) return { ...it, p, side: sd.key, v: 'excluded' };
+    const ok = sd.poly ? inside(p, sd.poly) : side(p, sd.line) === side(sd.store, sd.line);
+    return { ...it, p, side: sd.key, v: ok ? 'ok' : 'out' };
+  });
+}
+
+function log(text, tone = '') {
+  const li = document.createElement('li');
+  li.className = tone;
+  li.innerHTML = `<time>${clock(vid)}</time>${text}`;
+  hud('vjLog').prepend(li);
+}
+
+async function loop() {
+  if (!running) { looping = false; return; }
+  looping = true;
+  if (vid.readyState >= 2) {
+    try {
+      const t0 = performance.now();
+      items = await detect();
+      const judged = items.filter(o => o.v !== 'excluded');
+      const ms = Math.round(performance.now() - t0);
+      // 깜빡임을 줄이려고 최근 4회 중앙값으로 센다
+      const bad = items.filter(o => o.v === 'out');
+      history = [...history.slice(-3), { out: bad.length, L: bad.filter(o => o.side === 'L').length, all: judged.length }];
+      const med = k => [...history.map(h => h[k])].sort((a, b) => a - b)[Math.floor(history.length / 2)];
+      const out = med('out'), left = med('L');
+      hud('vjState').textContent = `YOLOv8s · ${window.NL_BACKEND_VJ} · 2장 ${ms}ms · 업로드 0바이트`;
+      hud('vjCount').innerHTML = `<b>${med('all')}</b> 기물 인식 · 허가선 안 <b class="ok">${med('all') - out}</b> · 밖 <b class="out">${out}</b>`;
+      if (vid.currentTime < lastCT) loops++;
+      lastCT = vid.currentTime;
+      const now = (loops * vid.duration + vid.currentTime) * 1000; // 영상 시간 기준(탭이 느려도 3초 = 영상 3초)
+      if (out > 0) {
+        if (badSince == null) { badSince = now; log(`허가선 밖 기물 ${out}개 감지 (왼쪽 ${left})`, 'out'); }
+        if (!alerted && now - badSince >= HOLD) { alerted = true; log(`3초 지속 → 사장님 알림 발송 · 10분 안에 시정 요청`, 'alert'); }
+      } else if (badSince != null && now - badSince > 1500) {
+        if (alerted) log('허가선 안으로 정리됨 → 시정 완료 기록', 'ok');
+        badSince = null; alerted = false;
+      }
+    } catch (e) { hud('vjState').textContent = '인식 오류: ' + e.message; }
+  }
+  setTimeout(loop, 120);
+}
+
+function draw() {
+  if (!running) return;
+  const { w, h, s, ox, oy } = fit(), d = devicePixelRatio || 1;
+  Object.assign(vid.style, { left: ox + 'px', top: oy + 'px', width: W * s + 'px', height: H * s + 'px' });
+  if (cv.width !== Math.round(w * d)) { cv.width = Math.round(w * d); cv.height = Math.round(h * d); }
+  ctx.setTransform(d, 0, 0, d, 0, 0);
+  ctx.clearRect(0, 0, w, h);
+  const P = ([x, y]) => [ox + x * W * s, oy + y * H * s];
+  ctx.lineWidth = 3;
+  for (const sd of SIDES) {
+    // 가게 쪽을 옅은 초록으로, 선은 초록 점선
+    ctx.setLineDash([14, 8]); ctx.strokeStyle = '#3ddc84'; ctx.fillStyle = '#3ddc841f';
+    if (sd.poly) {
+      const q = sd.poly.map(P);
+      ctx.beginPath(); q.forEach((v, i) => i ? ctx.lineTo(...v) : ctx.moveTo(...v)); ctx.closePath(); ctx.fill();
+      for (const [i, j] of sd.edges) { ctx.beginPath(); ctx.moveTo(...q[i]); ctx.lineTo(...q[j]); ctx.stroke(); }
+    } else {
+      const [a, b] = sd.line.map(P), edge = sd.key === 'L' ? 0 : w;
+      ctx.beginPath(); ctx.moveTo(...a); ctx.lineTo(...b); ctx.lineTo(edge, b[1]); ctx.lineTo(edge, a[1]); ctx.closePath(); ctx.fill();
+      ctx.beginPath(); ctx.moveTo(...a); ctx.lineTo(...b); ctx.stroke();
+    }
+    ctx.setLineDash([]);
+    ctx.font = 'bold 13px sans-serif'; ctx.fillStyle = '#3ddc84';
+    const m = P([(sd.line[0][0] * 0.35 + sd.line[1][0] * 0.65), (sd.line[0][1] * 0.35 + sd.line[1][1] * 0.65)]);
+    ctx.fillText(`허가선 · ${sd.basis}`, m[0] + (sd.key === 'L' ? 10 : -150), m[1]);
+  }
+  for (const it of items) {
+    const [x0, y0] = P(it.b), [x1, y1] = P([it.b[2], it.b[3]]), col = it.v === 'ok' ? '#3ddc84' : '#ff6468';
+    ctx.strokeStyle = col; ctx.lineWidth = it.v === 'ok' ? 1.5 : 2.5;
+    ctx.strokeRect(x0, y0, x1 - x0, y1 - y0);
+    const [fx, fy] = P(it.p);
+    ctx.beginPath(); ctx.arc(fx, fy, 4, 0, 7); ctx.fillStyle = col; ctx.fill();
+    if (it.v === 'out' && w >= 800) { ctx.font = 'bold 12px sans-serif'; ctx.fillStyle = col; ctx.fillText(it.c === 'table' ? '테이블 밖' : '의자 밖', x0, y0 - 4); }
+  }
+  ctx.font = 'bold 15px sans-serif'; ctx.fillStyle = '#fff';
+  ctx.fillText(`CCTV-02 · 2026-12-18 ${clock(vid)}`, Math.max(ox, 0) + 14, Math.min(h, oy + H * s) - 14);
+  requestAnimationFrame(draw);
+}
+
+export function showVideoJudge(onBack) {
+  if (!root) build();
+  hud('vjBack').onclick = onBack;
+  root.classList.add('on');
+  document.body.classList.add('vj');
+  vid.currentTime = 0;
+  vid.play().catch(() => {});
+  items = []; history = []; badSince = null; alerted = false; loops = 0; lastCT = 0;
+  hud('vjLog').replaceChildren();
+  log('3D 관제 → CCTV-02 실영상 전환');
+  if (!running) { running = true; requestAnimationFrame(draw); }
+  loadModel().then(b => { window.NL_BACKEND_VJ = b; if (!looping) loop(); }).catch(e => { hud('vjState').textContent = '모델을 불러오지 못했어요: ' + e.message; });
+}
+export function hideVideoJudge() {
+  if (!root) return;
+  running = false;
+  root.classList.remove('on');
+  document.body.classList.remove('vj');
+  vid.pause();
+}
+export function prefetchVideoJudge() { if (!root) build(); }

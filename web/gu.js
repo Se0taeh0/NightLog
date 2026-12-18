@@ -3,6 +3,8 @@ import { renderer, aerialLight, scene, sky, cameras, street, R30, RL, MOBILE, hi
 import { STORES, EVENTS, GRACE, eventChip, stateOf, status, storeFor, violation, deadline, pad, hhmm } from './3d/scenario.js';
 import { $, timeline, card, icon, params, ready, tools, modeLabel } from './3d/ui.js';
 import { aerial, frameStore, drawOverlay, drawTile, incidentLabel, flight } from './3d/monitor.js';
+import { axis } from './3d/street.js';
+import { showVideoJudge, hideVideoJudge, prefetchVideoJudge } from './3d/videojudge.js';
 
 const tick = timeline(true);
 const board = $('#board'), map = $('#map'), feed = $('#feed'), queuePanel = $('#queue');
@@ -154,13 +156,17 @@ function select(store, mode = store ? 'camera' : 'grid') {
     selected = tiles.find(tile => tile.cam === store.cam);
     selected.store = store;
   }
+  if (view === 'video' && mode !== 'video') hideVideoJudge();
+  if (mode === 'video') selected = tiles[1];
+  document.body.classList.toggle('vj', mode === 'video');
   if (active && view && view !== 'grid' && mode !== 'grid' && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
-    transition = { from:active.clone(), start:performance.now() };
+    transition = { from:active.clone(), start:performance.now(), dur: mode === 'video' ? 2600 : 1150 };
   } else transition = null;
   view = mode;
+  if (mode === 'video' && !transition) setTimeout(() => view === 'video' && showVideoJudge(() => select(null,'aerial')), 50);
   document.body.dataset.view = view;
   $('#grid').hidden = view !== 'grid';
-  modeLabel(view === 'grid' ? '7분할' : '관제');
+  modeLabel(view === 'grid' ? '7분할' : view === 'video' ? '실영상 판정' : '관제');
   $('#number').textContent = pad(selected.cam.id);
   $('#pole').textContent = '#' + selected.cam.id;
   for (const tile of tiles) tile.pin.setAttribute('aria-pressed', tile === selected);
@@ -170,6 +176,7 @@ function select(store, mode = store ? 'camera' : 'grid') {
 const modes = $('#modes nav').children;
 modes[0].onclick = e => { e.preventDefault(); select(null,'aerial'); };
 modes[2].onclick = e => { e.preventDefault(); select(null,'grid'); };
+modes[3].onclick = e => { e.preventDefault(); select(null,'video'); };
 
 function updateTiles(t) {
   for (const { el, pin, cam, store } of tiles) {
@@ -329,6 +336,20 @@ function renderGrid(w,h,t) {
 }
 
 const camera = new THREE.PerspectiveCamera(50,1,.24,1600);
+// 실영상 전환용: CCTV-02 전봇대 위에서 골목을 따라 내려다보는 시점(영상 화각과 비슷하게)
+const topCamera = new THREE.PerspectiveCamera(58,1,4.2,1600); // near 4.2m: 렌즈 앞 전깃줄을 잘라낸다
+function cctvTop(w,h) {
+  // B포차(CCTV-02 담당) 앞 골목을 전봇대 높이 위에서 길 방향으로 내려다본다
+  const shop = cameras[1].primary, dir = Number(params.get('dir') ?? -1);
+  const back = Number(params.get('back') ?? 10), ahead = Number(params.get('ahead') ?? 7), lift = Number(params.get('lift') ?? 7.5);
+  const n = shop.n - dir*back, m = shop.n + dir*ahead;
+  topCamera.aspect = w/h;
+  topCamera.position.set(axis(n), street.level(n) + lift, -n);
+  topCamera.lookAt(axis(m), street.level(m), -m);
+  topCamera.updateProjectionMatrix();
+  topCamera.updateMatrixWorld();
+  return topCamera;
+}
 let composer, destination;
 function render(t,now) {
   const w = board.clientWidth, h = board.clientHeight, s = selected.store;
@@ -346,11 +367,14 @@ function render(t,now) {
     $('#offline').hidden = view !== 'camera' || stateOf(s.id,t) !== 'gap';
     dirty = false;
     if (view === 'grid') return renderGrid(w,h,t);
-    destination = view === 'aerial' ? aerial(w,h) : frameStore(s,w,h,camera);
+    destination = view === 'aerial' ? aerial(w,h) : view === 'video' ? cctvTop(w,h) : frameStore(s,w,h,camera);
   }
-  if (transition && now-transition.start >= 1150) transition = null;
-  active = transition ? flight(transition.from,destination,(now-transition.start)/1150) : destination;
-  const wide = view === 'aerial' || transition;
+  if (transition && now-transition.start >= transition.dur) {
+    transition = null;
+    if (view === 'video' && !params.has('hold')) showVideoJudge(() => select(null,'aerial'));
+  }
+  active = transition ? flight(transition.from,destination,(now-transition.start)/transition.dur) : destination;
+  const wide = view === 'aerial' || view === 'video' || transition;
   aerialLight(wide);
   sky.position.copy(active.position);
   s.canopy.visible = view !== 'camera';
@@ -362,7 +386,7 @@ function render(t,now) {
     composer.setSize(w,h);
     composer.render();
   }
-  if (!transition && $('#offline').hidden) drawOverlay(active,s,t,select);
+  if (!transition && view !== 'video' && $('#offline').hidden) drawOverlay(active,s,t,select);
 }
 const observer = new ResizeObserver(() => { dirty = true; });
 for (const el of [board,map,$('#grid'),tiles[0].el,$('#cards')]) observer.observe(el);
@@ -370,6 +394,7 @@ loadRenders();
 const initial = cameras.find(c => c.id === Number(params.get('cam')) || params.get('view') === 'cctv'+c.id);
 const multi = params.get('mode') === 'grid' || params.get('view') === 'grid' || params.get('grid') === '1';
 select(initial?.primary ?? cameras[1].primary, multi ? 'grid' : initial ? 'camera' : 'aerial');
+if (params.get('view') === 'video') { prefetchVideoJudge(); setTimeout(() => select(null,'video'), Number(params.get('delay') ?? 1600)); }
 function frame(now) {
   const {t} = tick(now);
   currentTime = t;
