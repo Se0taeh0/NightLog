@@ -401,4 +401,31 @@ for (const [clip,s] of Object.entries(clips)) {
   assert(!cd.results.some(o=>['out','block','late'].includes(o.v)));
   console.log(v,'B/D continuous transition verified (83 frames @ 8fps)');
 }
+{
+  const v='alley_live_30s', geo='media/'+v+'.geo.json', detection='media/'+v+'.det.json';
+  const scene=json(geo), det30=json(detection);
+  assert.equal(scene.scale.method,'alley-pole-cctv');
+  assert(['usable','good'].includes(scene.quality));
+  assert.deepEqual(scene.zones.map(z=>z.id).sort(),['B','D','F','G']);
+  for (const z of scene.zones) for (const p of [...z.polygon_m,...z.walk_line_m]) {
+    const q=G.project(scene.H_img2ground,G.project(scene.H_ground2img,p));
+    assert(Math.hypot(q[0]-p[0],q[1]-p[1])<1e-4,v+' projection');
+  }
+  routes={[geo]:scene,[detection]:det30};
+  const cb=await G.load({s:'B',cam:{v,mode:'ok'}},()=>assert.fail(v+' legacy'));
+  assert.equal(cb.m.frames.length,247);
+  assert.equal(cb.m.fps,8);
+  draw(cb);
+  const cd=await G.load({s:'D',cam:{v,mode:'ok'}},()=>assert.fail(v+' legacy'));
+  draw(cd);
+  const bad=c=>c.results.some(o=>['out','block','late'].includes(o.v));
+  const at=(c,fi)=>{G.draw(c,{currentTime:fi/c.m.fps},nodes['#ov']);return bad(c);};
+  assert.equal(at(cb,0),false);   assert.equal(at(cd,0),true);    // 0.0s: D out
+  assert.equal(at(cb,32),true);   assert.equal(at(cd,32),false);  // 4.0s: B out, D ok
+  assert.equal(at(cb,120),false); assert.equal(at(cd,120),false); // 15.0s: all ok
+  assert.equal(at(cb,160),false); assert.equal(at(cd,160),true);  // 20.0s: D out
+  assert.equal(at(cb,216),true);  assert.equal(at(cd,216),true);  // 27.0s: B+D simultaneous alert
+  assert.equal(at(cb,240),true);  assert.equal(at(cd,240),false); // 30.0s: D recovered
+  console.log(v,'6-stage continuous transition verified (247 frames @ 8fps)');
+}
 console.log('geo tests passed');
