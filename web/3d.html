@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<link rel="icon" href="data:,">
 <title>나이트로그 3D — 사당로30길 밤 골목</title>
 <style>
   :root { --bg: #070a12; --fg: #eef1f7; --mut: #9aa3b5; --ok: #3ddc84; --bad: #ff4d4f; --warn: #ff9f1c; }
@@ -31,19 +32,36 @@
   .cctv::after { content: ""; position: absolute; inset: 0; box-shadow: inset 0 0 160px rgba(0,0,0,.85); }
   .cctv .rec { position: absolute; left: 50%; transform: translateX(-50%); top: 62px; font: 700 14px ui-monospace, Menlo, monospace; color: #fff; text-shadow: 0 0 4px #000; background: rgba(0,0,0,.35); padding: 4px 10px; border-radius: 6px; }
   .cctv .rec i { display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: #ff3b30; margin-right: 6px; animation: blink 1s steps(2) infinite; }
-  .cctv .judge { position: absolute; left: 50%; transform: translateX(-50%); bottom: 82px; font-size: 15px; font-weight: 800; padding: 8px 14px; border-radius: 10px; background: rgba(0,0,0,.6); }
+  .cctv .judge { position: absolute; left: 50%; transform: translateX(-50%); bottom: 112px; font-size: 15px; font-weight: 800; padding: 8px 14px; border-radius: 10px; background: rgba(0,0,0,.6); }
   @keyframes blink { 50% { opacity: 0; } }
-  .credit { position: fixed; right: 12px; bottom: 70px; font-size: 10.5px; color: #8790a5; text-align: right; max-width: 60%; pointer-events: auto; }
+  .credit { position: fixed; right: 12px; bottom: 70px; font-size: 10.5px; text-align: right; max-width: 86%; pointer-events: auto; color: #c5cbd5; background: #090e19ba; border-radius: 6px; padding: 3px 7px; }
   .credit a { color: #aab3c8; }
   .loading { position: fixed; inset: 0; display: grid; place-items: center; font-size: 15px; color: var(--mut); background: var(--bg); z-index: 5; transition: opacity .6s; }
   .help { font-size: 11.5px; color: var(--mut); background: rgba(10,14,24,.7); padding: 6px 9px; border-radius: 8px; }
-  @media (max-width: 720px) {
-    .feed { top: auto; bottom: 66px; left: 12px; right: 12px; width: auto; max-height: 26%; }
-    .views { flex-direction: row; flex-wrap: wrap; top: 54px; right: 12px; max-height: none; }
-    .views b { display: none; }
-    .credit { bottom: auto; top: 140px; max-width: 70%; }
+  @media (max-width: 1000px) {
     .help { display: none; }
-    .clock .pop { display: none; }
+    .feed { width: 215px; max-height: 36%; }
+    .cctv .judge { bottom: 128px; white-space: nowrap; }
+  }
+  @media (max-width: 720px) {
+    .bar { top: 6px; gap: 4px; }
+    .ttl { flex-basis: 100%; text-align: center; font-size: 13px; padding: 4px; }
+    a.btn, button { font-size: 11px; padding: 5px 6px; }
+    .views { display: grid; grid-template-columns: repeat(5,1fr); gap: 3px; top: 68px; right: 12px; max-height: none; }
+    .views button { padding: 6px 1px; white-space: nowrap; }
+    .views b, .clock .pop { display: none; }
+    .feed { top: auto; bottom: 65px; left: 12px; right: 12px; width: auto; max-height: 12%; }
+    .ev { font-size: 11px; padding: 5px; }
+    .credit { top: 130px; bottom: auto; left: 12px; max-width: none; font-size: 9px; }
+    .cctv .rec { top: 36px; right: 10px; left: auto; transform: none; font-size: 10px; padding: 5px; }
+    .cctv .judge { bottom: calc(12% + 73px); padding: 6px 9px; font-size: 12px; }
+    .clock { padding: 8px; gap: 6px; }
+    .clock input { min-width: 0; }
+    .clock .t { font-size: 17px; min-width: 50px; }
+  }
+  @media (max-width: 385px) {
+    .views button { font-size: 10px; }
+    .cctv .rec { top: 186px; }
   }
 </style>
 <script type="importmap">
@@ -57,16 +75,16 @@
   <span class="ttl">나이트로그 3D · 사당로30길 밤 골목<span class="badge">재생(시뮬레이션)</span></span>
   <a class="btn" href="index.html">← 2D 지도</a>
   <a class="btn" href="live.html">📷 내 카메라로 해 보기</a>
-  <span class="help">끌어서 돌리기 · 휠/두 손가락 확대 · 이벤트를 누르면 그 가게 카메라로</span>
+  <span class="help">끌어서 돌리기 · 휠/두 손가락 확대 · 이벤트를 누르면 해당 CCTV로</span>
 </div>
 <div class="views" id="views"></div>
 <div class="feed" id="feed"></div>
 <div class="cctv" id="cctv"><div class="rec"><i></i><span id="recTxt"></span></div><div class="judge" id="judge"></div></div>
 <div class="credit">
-  3D 건물·도로·소품 위치: © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a>, Overture Maps (ODbL 1.0) ·
+  3D 지형·건물 원자료: © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a>, Overture Maps (ODbL 1.0) ·
   가공 데이터: <a href="https://huggingface.co/datasets/ddangkong/dusk-sky-seoul-map" target="_blank" rel="noopener">Seoul Metro 3D Map</a> (ODbL) ·
   지형: Mapzen/AWS Terrain Tiles · 텍스처·HDRI·의자·테이블·실외기·상자 스캔 모델: <a href="https://polyhaven.com" target="_blank" rel="noopener">Poly Haven</a> (CC0) ·
-  가게 8곳·손님·이벤트는 가상, 보행자 수는 사당제1동 생활인구(서울 열린데이터) 비례
+  골목 외관·CCTV·가게 8곳·손님·이벤트는 가상, 보행자 수는 사당제1동 생활인구(서울 열린데이터) 비례
 </div>
 <div class="clock">
   <button id="play" aria-label="재생/일시정지">❚❚</button>
@@ -75,6 +93,6 @@
   <button id="speed">×3</button>
   <span class="pop" id="pop"></span>
 </div>
-<script type="module" src="3d.js?v=2"></script>
+<script type="module" src="3d.js?v=3"></script>
 </body>
 </html>
