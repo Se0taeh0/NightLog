@@ -19,7 +19,7 @@ class Preview(SimpleHTTPRequestHandler):
             return self.send_html(page.encode())
         if name.startswith("check-") and name[6:] in VIDEOS | {
             "chain","live","tight","ok","feed","gu","owner","resident","council",
-            "intro","scene","sources","privacy","mobile","race","title","report","sceneEnd"
+            "intro","scene","sources","privacy","mobile","race","title","report","sceneEnd","walk","reopen"
         }:
             scene = name[6:]
             html = (WEB / "index.html").read_text(encoding="utf8")
@@ -36,6 +36,7 @@ class Preview(SimpleHTTPRequestHandler):
               document.querySelector('#introClose').click();
               playing=false;
               T=scene==='resident'?390:scene==='tight'?223:['ok','feed'].includes(scene)?227:330;
+              if (scene==='walk' || scene==='reopen') T=scene==='walk'?270:281;
               select(['gu','owner','resident','council'].includes(scene)?scene:
                 ['tight','ok','feed','chain','race'].includes(scene)?'owner': ['privacy','sources','mobile','title','report'].includes(scene)?'gu':'council');
               if (scene==='title') {
@@ -84,7 +85,7 @@ class Preview(SimpleHTTPRequestHandler):
                 document.querySelector('#chain').scrollIntoView(false);
               } else if (scene === 'live') setLive(true);
               else {
-                const event = EVENTS.find(e=>e.cam?.v===scene);
+                const event = ['walk','reopen'].includes(scene) ? EVENTS.find(e=>e.t===T) : EVENTS.find(e=>e.cam?.v===scene);
                 if (event) [...document.querySelectorAll('#feed li')].find(li=>li.textContent.includes(hhmm(event.t))).click();
                 else await openCam({t:223,s:'B',k:'fix',cam:{v:scene,mode:'ok'}});
               }

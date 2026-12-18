@@ -11,12 +11,13 @@
 #geoBasis { grid-column:1/-1; text-align:center; word-break:keep-all }
 #walkOutside { color:#ffbd69 }
 #geoPanel label { display:inline-block; margin:0 8px 6px 0 }
+#geoPanel label[hidden] { display:none }
 #geoPanel input { width:58px; color:#fff; background:#0b101c; border:1px solid #425574; border-radius:5px; padding:4px }
 #geoPanel button { background:#24334a; color:#edf4ff; border:1px solid #425574; border-radius:6px; padding:5px 10px; cursor:pointer }
 #geoPanel #bev { position:static; width:100%; height:190px; background:#0b101c; border-radius:8px }
 .metric .stage,.metric .judge { min-width:0 }
 .metric .verdict.neutral { color:#dce7f7; background:#24344b }
-.metric .verdict { word-break:keep-all; font-size:16px }
+.metric .verdict { word-break:keep-all; font-size:15px }
 .portraitVideo .vbox { width:min(100%,42vh); margin:auto }
 .metric #items,.metric #phoneMsg { max-height:180px; overflow:auto }
 .metric #phoneMsg { white-space:pre-line; line-height:1.6 }

@@ -30,11 +30,14 @@ const Geo = (() => {
     const normal = [y-b,a-x];
     const n = normal.map(v => v * Math.sign(dot(normal,direction))/Math.hypot(...normal));
     const front = Math.max(...z.polygon_m.map(p => dot(p,n)));
-    const factor = depth == null ? (mode === 'tight' ? 0.5 : 1) : depth/z.assumed_depth_m;
-    const extra = clear == null ? (mode === 'walk' ? 0.5 : 0) : clear-z.assumed_walk_clear_m;
+    const factor = depth == null ? (mode === 'tight' || mode === 'walk' ? 0.5 : 1) : depth/z.assumed_depth_m;
+    const extra = clear == null ? 0 : clear-z.assumed_walk_clear_m;
     const zone = z.polygon_m.map(p => shift(p,n,(front-dot(p,n))*(1-factor)));
-    const walk = line.map(p => shift(p,n,extra));
-    return {zone,walk,n,depth:z.assumed_depth_m*factor,clear:z.assumed_walk_clear_m+extra};
+    // 보도가 좁은 장면은 가게 쪽 법선 기준 가장 바깥 변에 보행선을 붙인다.
+    const scores = zone.map((p,i)=>dot(p,n)+dot(zone[(i+1)%zone.length],n));
+    const edge = mode === 'walk' ? scores.indexOf(Math.min(...scores)) : null;
+    const walk = edge == null ? line.map(p => shift(p,n,extra)) : [zone[edge],zone[(edge+1)%zone.length]];
+    return {zone,walk,n,edge,depth:z.assumed_depth_m*factor,clear:z.assumed_walk_clear_m+extra};
   }
   // 원본 영상의 상하좌우 두 픽셀 중 가장 큰 바닥 이동량을 사용한다.
   function pixelCm(g,[x,y],q,pixels=2) {
@@ -54,14 +57,15 @@ const Geo = (() => {
       const name = `${++number}번 ${it.c === 'table' ? '테이블' : '의자'}`;
       const {inside,cm} = measure(q,c.zone);
       const walkDistance = dot(q,c.n)-dot(c.walk[0],c.n);
-      const block = walkDistance < -1e-8;
+      const block = c.edge != null ? !inside : walkDistance < -1e-8;
       const error = pixelCm(c.g,p,q);
       const limit = Math.max(5,error)+1e-8;
       const near = c.zone.some((a,i)=>100*distance(q,a,c.zone[(i+1)%c.zone.length]) <= limit)
-        || Math.abs(walkDistance)*100 <= limit;
+        || (c.edge == null && Math.abs(walkDistance)*100 <= limit);
       const length = '약 '+cm+'cm (±'+Math.ceil(error)+'cm)';
       if (near) return {p,q,name,v:'unknown',label:name+' — 판정 불가(경계 근처) · 허가선까지 '+length};
       const v = c.e.cam.closed || c.e.cam.mode === 'zero' ? 'late' : block ? 'block' : inside ? 'ok' : 'out';
+      if (v === 'block' && c.edge != null) return {p,q,name,v,label:name+' — 보행로 침범 '+length};
       const suffix = v === 'late' ? ' · 마감 후 남음' : block ? ' · 보행로 침범' : '';
       return {p,q,name,v,label:`${name} — 허가선 ${inside?'안':'밖'} ${length}${suffix}`};
     });
@@ -222,8 +226,11 @@ const Geo = (() => {
     const mid = Math.floor(pixels.length/2);
     const median = pixels.length%2 ? pixels[mid] : (pixels[mid-1]+pixels[mid])/2;
     $('#geoPrecision').textContent = Number.isFinite(median) ? '이 영상에서는 화면 1픽셀이 바닥 약 '+Math.round(median)+'cm' : '판정 대상이 없어 픽셀당 거리 미산정';
-    $('#geoNote').textContent = (c.edited?'꼭짓점 직접 조정 · 기준 깊이 ':'이 가게 협약 깊이 ')+
-      Number(c.depth.toFixed(2))+'m (시연 설정)'+(Number.isFinite(u)?' · 축척 약 ±'+u+'%':'');
+    const prefix = c.edited ? '꼭짓점 직접 조정 · 기준 깊이 ' :
+      c.edge != null ? '이 가게는 보도가 좁아 협약 깊이 ' : '이 가게 협약 깊이 ';
+    $('#geoNote').textContent = prefix+Number(c.depth.toFixed(2))+'m'+
+      (c.edge != null ? ', 그 밖은 바로 보행로' : '')+' (시연 설정)'+(Number.isFinite(u)?' · 축척 약 ±'+u+'%':'');
+    $('#geoClearLabel').hidden = c.edge != null;
     $('#geoDepth').value = c.edited ? '' : Number(c.depth.toFixed(2));
     $('#geoClear').value = Number(c.clear.toFixed(2));
     c.dirty = true;
@@ -265,6 +272,7 @@ const Geo = (() => {
       });
       if (turns.some(v => v*turns[0]<=0)) return;
       active.zone = zone;
+      if (active.edge != null) active.walk = [zone[active.edge],zone[(active.edge+1)%zone.length]];
       active.edited = true;
       update(active);
     });
@@ -283,7 +291,7 @@ const Geo = (() => {
             <div id="walkOutside"></div>
             <p id="geoNote"></p>
             <label>허가 깊이 <input id="geoDepth" type="number" min="0.1" max="10" step="any">m</label>
-            <label>보행 폭 <input id="geoClear" type="number" min="0.1" max="10" step="any">m</label>
+            <label id="geoClearLabel">보행 폭 <input id="geoClear" type="number" min="0.1" max="10" step="any">m</label>
             <button type="button" id="geoReset">처음 구역으로</button>
           </div>
           <div id="geoBasis"></div>

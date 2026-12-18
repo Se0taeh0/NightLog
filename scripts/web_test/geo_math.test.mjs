@@ -32,7 +32,10 @@ assert.equal(G.judge(mock('ok',[{b:[.4,.1,.6,.2]}]))[0].v,'excluded');
 assert.deepEqual(mock('tight',[]).zone,mock('tight').zone);
 assert.notDeepEqual(mock('tight').zone,mock('ok').zone);
 assert.equal(mock('tight').depth,.75);
-assert.equal(mock('walk').clear,2.5);
+assert.equal(mock('walk').depth,.75);
+assert.deepEqual(mock('walk').zone,mock('tight').zone);
+assert.deepEqual(mock('walk').walk,[[2,3.25],[-2,3.25]]);
+assert.equal(G.judge(mock('walk',[at(3.23).items[0]]))[0].v,'unknown');
 assert.equal(mock('zero').depth,1.5);
 let routes = {};
 global.fetch = async path => ({ok:!!routes[path],json:async()=>routes[path]});
@@ -133,6 +136,17 @@ for (const v of ['pocha1','pocha2','pocha3','pocha4','izakaya','streetside','ter
     Object.assign(c,G.scenario(c.g,mode));
     c.e.cam.mode=mode;
     draw(c);
+    if (mode==='walk') {
+      assert.deepEqual(c.zone,G.scenario(c.g,'tight').zone);
+      assert.deepEqual(c.walk,c.zone.slice(2,4));
+      assert.match(nodes['#geoNote'].textContent,/그 밖은 바로 보행로/);
+      assert(nodes['#geoClearLabel'].hidden);
+    }
+    if (v==='pocha2' && ['walk','ok'].includes(mode)) {
+      console.log(c.results.map(o=>o.label));
+      assert.deepEqual(c.results.filter(o=>o.q).map(o=>o.v),
+        mode==='walk'?['block','unknown','block']:['ok','ok','ok']);
+    }
     if (v==='pocha1' && mode==='tight') console.log(c.results.map(o=>o.label),nodes['#geoPrecision'].textContent);
     console.log(v,mode,c.results.map(o=>o.v).join(','));
   }
