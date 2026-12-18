@@ -31,13 +31,13 @@ function sceneLines(m, mode, v) {
 // ---------- 금요일 밤 시나리오 (분: 18:00 기준) ----------
 const EVENTS = [
   { t: 30,  s: '*', k: 'fix',    m: '8곳 야장 시작 · 설치 기준 화면 확인' },
-  { t: 223, s: 'B', k: 'out',    m: '의자가 허가선 밖 · 알림 기준 시간 넘김', cam: { v: 'pocha1', mode: 'tight' } },
+  { t: 223, s: 'B', k: 'out',    m: '의자가 허가선 밖', alert: true, cam: { v: 'pocha1', mode: 'tight' } },
   { t: 227, s: 'B', k: 'fix',    m: '자진 시정 — 4분 만에 안으로', cam: { v: 'pocha1', mode: 'ok' } },
-  { t: 270, s: 'D', k: 'block',  m: '보도 2m 보행 확보 구역에 의자 · 통행 방해', cam: { v: 'pocha2', mode: 'walk' } },
+  { t: 270, s: 'D', k: 'block',  m: '보도 2m 보행 확보 구역에 의자 · 통행 방해', alert: true, cam: { v: 'pocha2', mode: 'walk' } },
   { t: 281, s: 'D', k: 'fix',    m: '보행로 다시 확보 (11분)', cam: { v: 'pocha2', mode: 'ok' } },
   { t: 310, s: 'F', k: 'gap',    m: '카메라 가림 → 기록 공백 시작' },
   { t: 314, s: 'F', k: 'fix',    m: '기록 재개 · 공백 4분은 리포트에 그대로 표시' },
-  { t: 322, s: 'F', k: 'out',    m: '테이블·의자 일부가 허가선 밖 (손님 몰림)', cam: { v: 'izakaya', mode: 'tight' } },
+  { t: 322, s: 'F', k: 'out',    m: '테이블·의자 일부가 허가선 밖 (손님 몰림)', alert: true, cam: { v: 'izakaya', mode: 'tight' } },
   { t: 329, s: 'F', k: 'fix',    m: '자진 시정 — 7분 만에 안으로', cam: { v: 'izakaya', mode: 'ok' } },
   { t: 350, s: '*', k: 'warn',   m: '마감 10분 전 알림 → 8곳 사장님 폰' },
   { t: 368, s: 'B', k: 'closed', m: '철수 완료 00:08 · 구역 안 기물 0' },
@@ -47,7 +47,8 @@ const EVENTS = [
   { t: 384, s: 'D', k: 'closed', m: '철수 완료 00:24' },
   { t: 390, s: 'H', k: 'closed', m: '철수 완료 00:30' },
   { t: 396, s: 'E', k: 'closed', m: '철수 완료 00:36 (지연 36분 기록)' },
-  { t: 412, s: 'G', k: 'out',    m: '구역 이탈 15분째 미시정 → 상인회 자체 조치 1단계(협의체가 사장님께 연락)', cam: { v: 'haeundae', mode: 'tight' } },
+  { t: 397, s: 'G', k: 'out',    m: '의자가 허가선 밖', alert: true, cam: { v: 'haeundae', mode: 'tight' } },
+  { t: 412, s: 'G', k: 'out',    cont: true, m: '구역 이탈 15분째 미시정 → 상인회 자체 조치 1단계(협의체가 사장님께 연락)', cam: { v: 'haeundae', mode: 'tight' } },
   { t: 431, s: 'G', k: 'closed', m: '철수 완료 01:11' },
   { t: 445, s: 'F', k: 'closed', m: '철수 완료 01:25' },
 ];
@@ -96,14 +97,18 @@ function liveEvents() {
 }
 let LIVE_EV = [];
 // 이탈 알림 기준(분) — 사당역이 붐비면(실시간/예측) 3분 → 1분으로 실제로 바뀐다
-const levelNow = () => LIVE && CITY ? CITY.level : (CITY?.fcst?.find(x => x.t.slice(11, 13) === hhmm(T).slice(0, 2))?.level || CITY?.level);
-const alertMin = () => ['붐빔', '약간 붐빔'].includes(levelNow()) ? 1 : 3;
+const levelAt = t => CITY?.fcst?.find(x => x.t.slice(11, 13) === hhmm(t).slice(0, 2))?.level || CITY?.level;
+const levelNow = () => LIVE && CITY ? CITY.level : levelAt(T);
+const minFor = lv => ['붐빔', '약간 붐빔'].includes(lv) ? 1 : 3;
+const alertMin = () => minFor(levelNow());
+// 시나리오 이벤트 문구: 그 시각의 사당역 혼잡도로 알림 기준을 계산해 붙인다(시계를 옮겨도 패널과 같은 값)
+const evMsg = e => e.alert && !e.live ? `${e.m} → ${minFor(levelAt(e.t))}분 기준 넘어 사장님 폰 알림 (사당역 ${levelAt(e.t) || '—'})` : e.m;
 function drawCity() {
   if (!CITY) return; const h = hhmm(T).slice(0, 2), f = CITY.fcst.find(x => x.t.slice(11, 13) === h);
   const mx = Math.max(...CITY.fcst.map(x => x.max));
   const asOf = CITY.time.slice(11, 16);
   $('#city').innerHTML = `<div class="city-heading"><b>사당역 혼잡도</b><span class="data-badge ${LIVE && CITY.live ? 'realtime-badge' : ''}">${LIVE && CITY.live ? '실시간 · ' : ''}${asOf} 기준</span>${CITY.live ? '' : ' <small>(저장본)</small>'}</div>
-    지금 <span class="lv" style="color:${LVC[CITY.level]}">${CITY.level}</span> ${(CITY.min / 1e4).toFixed(1)}~${(CITY.max / 1e4).toFixed(1)}만 명<br>
+    ${LIVE || !f ? '지금' : hhmm(T) + ' 시뮬레이션 시각'} <span class="lv" style="color:${LVC[(LIVE || !f ? CITY : f).level]}">${(LIVE || !f ? CITY : f).level}</span> ${((LIVE || !f ? CITY : f).min / 1e4).toFixed(1)}~${((LIVE || !f ? CITY : f).max / 1e4).toFixed(1)}만 명${LIVE || !f ? '' : ` <small>(실제 지금 ${CITY.level})</small>`}<br>
     <small>${f ? `오늘 ${h}시 예측: <b style="color:${LVC[f.level]}">${f.level}</b> ${(f.min / 1e4).toFixed(1)}~${(f.max / 1e4).toFixed(1)}만` : '예측 범위 밖'}</small>
     <div class="bars">${CITY.fcst.map(x => `<i class="${x.t.slice(11, 13) === h ? 'now' : ''}" style="height:${Math.round(100 * x.max / mx)}%;background:${LVC[x.level]}"></i>`).join('')}</div>
     <div class="hrs">${CITY.fcst.map(x => `<span>${x.t.slice(11, 13)}</span>`).join('')}</div>
@@ -209,23 +214,23 @@ const sname = id => role === 'gu' ? '사당로30길 업소 1곳' : S[id].name;
 function evLabel(e) { return `${e.s === '*' ? '전체' : sname(e.s)} · ${KLABEL[e.k]}`; }
 function compliance(t) { // 운영 시간(분) 중 정상 비율, 이탈 건수와 자진 시정 건수
   let tot = 0, bad = 0; for (let x = 30; x <= Math.min(t, 360); x += 2) { const st = statusAt(x); for (const v of Object.values(st)) { if (v === 'closed' || v === 'prep') continue; tot++; if (v === 'out' || v === 'block') bad++; } }
-  const ev = EVENTS.filter(e => e.t <= t && e.s !== '*'); const viol = ev.filter(e => e.k === 'out' || e.k === 'block').length;
+  const ev = EVENTS.filter(e => e.t <= t && e.s !== '*'); const viol = ev.filter(e => (e.k === 'out' || e.k === 'block') && !e.cont).length; // 같은 이탈의 후속 단계는 한 번만 센다
   const self = ev.filter((e, i) => e.k === 'fix' && /시정|확보/.test(e.m)).length;
   return { rate: tot ? Math.round(1000 * (1 - bad / tot)) / 10 : null, viol, self }; }
 function feedItem(e) {
   const li = document.createElement('li'); li.className = e.k; li.tabIndex = 0;
-  li.innerHTML = `<b>${e.live ? e.at : hhmm(e.t)}</b> ${e.live ? '<span class="live">실시간</span> 사당역' : evLabel(e)}<small>${e.m}${e.cam ? ' · 눌러서 카메라 판정 보기' : ''}</small>`;
+  li.innerHTML = `<b>${e.live ? e.at : hhmm(e.t)}</b> ${e.live ? '<span class="live">실시간</span> 사당역' : evLabel(e)}<small>${evMsg(e)}${e.cam ? ' · 눌러서 카메라 판정 보기' : ''}</small>`;
   li.onclick = li.onkeydown = ev => { if (ev.type === 'keydown' && ev.key !== 'Enter') return; if (role === 'gu') return anonNote(); e.cam ? openCam(e) : e.s !== '*' && openStore(e.s); };
   return li;
 }
 function toast(e) {
-  const d = document.createElement('div'); d.className = 'toast ' + e.k; d.innerHTML = `🔔 <b>${e.live ? e.at : hhmm(e.t)}</b> ${e.live ? '<span class="live">실시간</span>' : evLabel(e)} — ${e.m}`;
+  const d = document.createElement('div'); d.className = 'toast ' + e.k; d.innerHTML = `🔔 <b>${e.live ? e.at : hhmm(e.t)}</b> ${e.live ? '<span class="live">실시간</span>' : evLabel(e)} — ${evMsg(e)}`;
   d.onclick = () => { if (role === 'gu') { anonNote(); d.remove(); return; } e.cam ? openCam(e) : e.s !== '*' && openStore(e.s); d.remove(); };
   $('#toasts').prepend(d); setTimeout(() => d.remove(), 6000);
   if (e.s !== '*' && role !== 'gu') map.panTo([S[e.s].lat, S[e.s].lon], { animate: true });
 }
 function rebuild() {
-  $('#feed').innerHTML = ''; fired = 0;
+  $('#feed').innerHTML = ''; fired = 0; $('#toasts').innerHTML = ''; frame.h = null;
   for (const e of EVENTS) { if (e.t > T) break; fired++; if (visible(e)) $('#feed').prepend(feedItem(e)); }
   LIVE_EV.slice().reverse().forEach(e => $('#feed').prepend(feedItem(e)));
   paintPins(); rebuildChain();
@@ -234,10 +239,14 @@ function rebuild() {
 // ---------- 해시 체인 ----------
 let chain = [], anchor = null, tampered = false, phone = [];
 const sha = async s => [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s)))].map(b => b.toString(16).padStart(2, '0')).join('');
+let chainGen = 0;
 async function rebuildChain() {
-  const recs = EVENTS.filter(e => e.t <= T && e.s !== '*').map(e => ({ t: hhmm(e.t), store: e.s, kind: e.k, note: e.m }));
-  let prev = '0'.repeat(64); chain = [];
-  for (const r of recs) { const h = await sha(prev + JSON.stringify(r)); chain.push({ r, h, prev }); prev = h; }
+  const gen = ++chainGen;
+  const recs = EVENTS.filter(e => e.t <= T && e.s !== '*').map(e => ({ t: hhmm(e.t), store: e.s, kind: e.k, note: evMsg(e) }));
+  let prev = '0'.repeat(64); const next = [];
+  for (const r of recs) { const h = await sha(prev + JSON.stringify(r)); next.push({ r, h, prev }); prev = h; }
+  if (gen !== chainGen) return; // 시계를 빠르게 끌면 이전 계산이 늦게 끝나 체인을 섞던 문제 방지
+  chain = next;
   anchor = chain.length ? chain.at(-1).h : null; phone = chain.map(c => c.h); tampered = false; drawChain();
 }
 function drawChain(bad = -1) {
