@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>나이트로그 · 사당1동 달빛야장 밤 지도</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <div class="brand"><b>나이트로그</b> <span>사당1동 달빛야장 · 금요일 밤</span></div>
+  <div class="roles" role="tablist" aria-label="보는 사람">
+    <button data-role="gu" class="on" role="tab">구청·협의체</button>
+    <button data-role="owner" role="tab">B포차 사장님</button>
+    <button data-role="resident" role="tab">주민</button>
+  </div>
+</header>
+<main>
+  <section id="mapwrap">
+    <div id="map" aria-label="사당1동 먹자골목 지도"></div>
+    <canvas id="walkers" aria-hidden="true"></canvas>
+    <div class="legend" aria-label="범례">
+      <span><i class="dot ok"></i>정상</span><span><i class="dot out"></i>구역 이탈</span><span><i class="dot block"></i>보행로 막힘</span><span><i class="dot gap"></i>기록 공백</span><span><i class="dot closed"></i>철수 완료</span><span><i class="dot walker"></i>보행자(생활인구 비례)</span><span><i class="dot rest"></i>실제 인허가 음식점</span>
+    </div>
+    <div class="clock">
+      <button id="play" aria-label="재생/일시정지">❚❚</button>
+      <div class="time"><b id="clock">18:00</b><small id="pop"></small></div>
+      <input id="slider" type="range" min="0" max="600" value="0" aria-label="시각 (18시~04시)">
+      <select id="speed" aria-label="재생 속도"><option value="2">느리게</option><option value="6" selected>보통</option><option value="15">빠르게</option></select>
+    </div>
+    <div class="note">A~H 가게·사건은 시뮬레이션입니다. 실제 데이터: 사당역 실시간 혼잡도(서울시 실시간 도시데이터), 음식점 위치(일반음식점 인허가 정보), 보행자 수(사당제1동 금·토 생활인구), 지도(OSM).</div>
+  </section>
+  <aside id="side">
+    <div id="city" class="city"></div>
+    <div class="kpis" id="kpis"></div>
+    <h2 id="feedTitle">실시간 이벤트</h2>
+    <p class="hint">이벤트를 누르면 그 순간의 카메라 판정을 직접 확인할 수 있어요.</p>
+    <ol id="feed" aria-live="polite"></ol>
+    <h2>고칠 수 없는 기록 <button id="tamper" class="small">기록 한 줄 고쳐 보기</button> <button id="verify" class="small">검증</button></h2>
+    <ol id="chain"></ol>
+  </aside>
+</main>
+
+<div id="toasts" aria-live="assertive"></div>
+
+<dialog id="cam">
+  <div class="camhead"><b id="camTitle"></b><button id="camClose" aria-label="닫기">✕</button></div>
+  <div class="camgrid">
+    <div class="stage">
+      <div class="vbox"><video id="vid" muted loop playsinline autoplay></video>
+      <canvas id="ov"></canvas></div>
+      <div class="stagehint">초록 선(허가 구역)의 꼭짓점을 끌어 보세요 · 빨간 띠 = 보도 2m 보행 확보 구역</div>
+    </div>
+    <div class="judge">
+      <div id="verdict" class="verdict"></div>
+      <ul id="items"></ul>
+      <div class="phone" aria-label="사장님 휴대폰 알림">
+        <div class="ph-top">사장님 휴대폰</div>
+        <div id="phoneMsg" class="ph-msg"></div>
+      </div>
+      <p class="tiny">영상은 기기 안에서 판정 후 바로 지우고, 숫자만 남깁니다. 판정은 의자 바닥 접지점(박스 아래 가운데)이 선 안인지로 합니다. 인식: YOLOv8m(사전 계산), 영상: Pexels 무료 라이선스.</p>
+    </div>
+  </div>
+</dialog>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

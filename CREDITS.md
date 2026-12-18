@@ -1,0 +1,47 @@
+# 영상 출처 (YouTube, CC BY — 출처 표기 필수)
+- 8-Y_sS16laQ 「야장의 메카!! 서울 종로3가 포장마차…」 — 잡솨 — CC BY — https://youtu.be/8-Y_sS16laQ
+- KgOyKxGNoPA 「감성 리필!!!서울 종로 야외포장마차…」 — 잡솨 — CC BY
+- gMoBHjxqC_I 「종로 갈매기거리 서대포집에서 한 잔」 — 잡솨 — CC BY
+- ULcjMUCNK3A 「을지로 노가리골목 만선호프」 — 푸드투어FoodTour — CC BY — https://youtu.be/ULcjMUCNK3A
+- 3ZRC5OUtLLM 「을지로3가 노가리골목 OB베어」 — 푸드투어FoodTour — CC BY
+- RyY4F-FmXQw 「Chinatown's Mott Street Restaurants Get Car-free Street Dining」 — Streetfilms — CC BY — https://youtu.be/RyY4F-FmXQw
+- 9sVRJTeW4Tk 「세계에서 가장 멋진 동네 1위, 종로3가」 — Wander with Peter — CC BY
+## 고정 시점 후보 (YouTube CC BY)
+- Eof_2en-A84 「North Reading Apple Festival - 09/18/2021 - Timelapse」 — NORCAM — CC BY — https://youtu.be/Eof_2en-A84 → sample/fixed_festival_tables.mp4
+- hXwOUx0hDgM 「Timelapse dia 26 • Folio Festival 2017」 — ÓBIDOS TV — CC BY — https://youtu.be/hXwOUx0hDgM → sample/fixed_stall_setup.mp4
+- 6q-Ta_9UJg8 「People Watching Camera Hollywood Land…」 — billisa — CC BY (광장 고정캠, 테이블 없음)
+- FDy5qwKP1L8 「[4K] 성수동 카페거리 대림창고 타임랩스」 — 4K Korea Walker Holic — CC BY (이동 촬영, 테이블 없음)
+## 한국 야장 고정 시점 (12/18 추가)
+- vOUsBpD3G2Q 「을지로 노·맥 축제 타임랩스(time lapse)」 — 서울중구청 — 2019-05-11 업로드 — YouTube 표준 라이선스(CC 아님, 사용 전 중구청 허락 필요) — https://youtu.be/vOUsBpD3G2Q → sample/nogari_fixed_junggu.mp4 (1080p, 1분 50초)
+- CC BY 야장 영상 25개(브이로그·PD수첩 등)를 카메라 정지 구간 자동 스캔 → 고정 구간 129개 모두 인터뷰·음식 클로즈업, 야장 거리 고정샷 없음
+## Pexels (Pexels 라이선스: 무료·수정 허용·출처 표기 선택, 단독 재판매 금지)
+- 40806778 「Vibrant Nightlife Street Scene in Seoul」 https://www.pexels.com/video/vibrant-nightlife-street-scene-in-seoul-40806778/ → sample/pexels_korea_pocha_fixed.mp4 (고정 카메라, 인도 위 빨간 플라스틱 의자 야장)
+- 40806776 「Vibrant Night Life at Korean Street Food Market」 https://www.pexels.com/video/vibrant-night-life-at-korean-street-food-market-40806776/ → sample/pexels_korea_pocha_fixed2.mp4
+- 40806775 「Vibrant Seoul Night Market Street Scene」 (같은 촬영자 시리즈)
+- 32214386·32214387 「Busy Alley(way) in Seoul's Jongno District」 (높은 곳 고정, 골목 보행 — 관리자/보행 접근성 화면용)
+
+## 12/18 추가 탐색 (videos/more, 저화질 확인용, 비CC는 참고용)
+- A3BTIUeMaeo 「Restaurant Patio Time Lapse」 — Evolve Video Solutions — 표준 라이선스 — 미국 야외 테라스 고정캠, 빈 테이블→만석
+- TtszJdvcxpk 「[투데이 매거진] 노가리 굽는 냄새 솔솔」 — MBC 2018 — 표준 — 0:30~0:38 노가리골목 위에서 내려다본 만석 장면(짧음)
+- _onUmwOeMOA 「주택가 불법 야장」 — 채널A — 표준 — 0:16~0:18, 0:26~0:30 멀리서 고정으로 찍은 야간 야장(블러 있음)
+- 9sVRJTeW4Tk (기존 CC BY) — 1:53~2:20 종로3가 포차거리 고정에 가까운 와이드샷(낮, 자막 있음)
+
+## 12/18 추가 탐색 2 (yj/b3·b4, pexels 재검사)
+- Pexels 40806777 「Vibrant Night Scene at Asian Street Food Market」 https://www.pexels.com/video/vibrant-night-scene-at-asian-street-food-market-40806777/ — Pexels 라이선스 — 고정(첫·끝 프레임 이동 0px), 밤, 가게 앞 빨간 플라스틱 의자 → sample/pexels_korea_pocha_fixed3.mp4 (4K, 10초)
+- 받아 둔 Pexels 30개 고정 여부 측정: 완전 고정은 40806775~778 시리즈뿐(+17417856 카페 앞, 37735557 해외 시장). 32214386/7은 고정이지만 테이블 없음(보행)
+- YouTube 무료/CC 10개(b3: 을지로·종로·인사동 royalty-free 등), 비CC 7개(b4: 만선호프 야경, 달빛야장 홍보, 한강달빛야시장 타임랩스 등) → 고정 야장 구간 없음. 한강달빛야시장 타임랩스(nitq28XIolM)는 드론 이동, 중구청 노맥 타임랩스도 미세 이동(틸트시프트 효과)
+## Pexels 추가 (12/18, Pexels 라이선스 — 공개 시연 사용 가능)
+- 40806777 (40806778과 같은 촬영자) 한국 포차 골목 밤, 고정, 빨간 플라스틱 의자 — https://www.pexels.com/download/video/40806777/ → sample/pexels_korea_pocha_fixed3.mp4 (구역 크롭 시 의자 10/10프레임 검출)
+- 27739609 「A crowded street with people eating and drinking」 고정, 보도 위 테이블·의자 다수(해외) → sample/pexels_street_tables_fixed.mp4 (프레임당 0~4개 검출)
+- 5794586 「A Man Arranging Chairs and Tables」 고정, 푸드트럭 앞 의자·테이블을 놓는 장면(설치/철수 시연) → sample/pexels_chairs_setup_fixed.mp4 (프레임당 3~5개 검출)
+- 29233121 「Vibrant Urban Street Scene in Seoul」 고정, 서울 보행로(관리자·보행 접근성 화면용) → sample/pexels_seoul_street_fixed.mp4
+- 32214385 「Vibrant Alleyway Scene in Seoul's Jongno District」 고층 고정, 종로 골목 보행 → sample/pexels_jongno_alley_high.mp4
+## 야간 추가 탐색 (12/18 오후, Pexels 후보 약 60개 자동 선별: 밝기·고정·의자 검출)
+- 38553806 「Bustling Nightlife in Asian Street Dining Scene」 — 밤, 고정, 가게 앞 보도에 테이블·의자 나옴(세로 7초) → sample/pexels_asia_night_sidewalk_tables.mp4
+- 나머지(유럽 테라스 6010309·5108689 등)는 사유지 테라스·근접샷이라 '선 넘음' 예시로 부적합. 인접 ID 시리즈(385538xx, 305768xx)도 무관.
+
+## 1차 URL 체험 페이지 (web/, 12/18)
+- 지도: © OpenStreetMap contributors (ODbL), Leaflet (BSD-2), 도로 형상 Overpass API
+- 보행자 수: 서울 생활인구 행정동 OA-23016 사당제1동 금·토 시간대 평균(2026.11)
+- 샘플 영상: Pexels 40806778·40806777·40806776 (Pexels License)
+- 인식: Ultralytics YOLOv8m (AGPL-3.0) — 저장소 공개 + AGPL 표기 필요
