@@ -41,7 +41,7 @@
 - 나머지(유럽 테라스 6010309·5108689 등)는 사유지 테라스·근접샷이라 '선 넘음' 예시로 부적합. 인접 ID 시리즈(385538xx, 305768xx)도 무관.
 
 ## 1차 URL 체험 페이지 (web/, 12/18)
-- 지도: © OpenStreetMap contributors (ODbL), Leaflet (BSD-2), 도로 형상 Overpass API
+- 지도: © OpenStreetMap contributors (ODbL), Leaflet (BSD-2), 도로·건물 형상 Overpass API
 - 보행자 수: 서울 생활인구 행정동 OA-23016 사당제1동 금·토 시간대 평균(2026.11)
 - 샘플 영상: Pexels 40806778·40806777·40806776 (Pexels License)
 - 인식: Ultralytics YOLOv8m (AGPL-3.0) — 저장소 공개 + AGPL 표기 필요
