@@ -181,3 +181,62 @@ body.vj #cards, body.vj #tools, body.vj #heading, body.vj #privacy { opacity:0; 
 /* 고품질 렌더 카드 제거 → 카드 5장 */
 body.monitor #cards { grid-template-columns:repeat(5,minmax(0,1fr)) }
 @media(max-width:1130px) { body.monitor #cards { grid-template-columns:repeat(5,minmax(180px,1fr)) } }
+
+/* 영상 HUD 정리 */
+#vjCount { display:flex; gap:14px } #vjCount span { display:flex; flex-direction:column; color:#9fb0c6; font-size:11px } #vjCount b { font-size:26px; font-weight:600; color:#fff; line-height:1.1 }
+#vjState { color:#9fb0c6; font-size:11px }
+#vjLog li:nth-child(n+4) { display:none }
+.vjBtns { display:flex; gap:6px; flex-wrap:wrap } .vjBtns .lens { padding:7px 12px; border-radius:20px; font-size:12px; text-decoration:none; color:#fff }
+#vjHud details.vjNote summary { cursor:pointer; color:#c4d0e3 }
+/* 관제 카드 정리: 위치·알림 카드는 지도와 겹쳐서 숨김 → 3장 */
+body.monitor #location, body.monitor #metric { display:none }
+body.monitor #cards { grid-template-columns:repeat(3,minmax(0,330px)) }
+@media(max-width:1130px) { body.monitor #cards { grid-template-columns:repeat(3,minmax(220px,1fr)) } }
+
+/* 사장님 폰 알림 (영상 판정 마지막 장면) */
+#vjPhone { position:absolute; left:28px; bottom:28px; width:250px; height:470px; padding:18px 14px; border-radius:38px; background:linear-gradient(160deg,#1d2a3c,#0a0f17); border:7px solid #20242b; box-shadow:0 24px 60px #000a, 0 0 0 1px #ffffff22; color:#fff; transform:translateY(130%); opacity:0; transition:transform .8s cubic-bezier(.2,.8,.2,1), opacity .5s; z-index:2; font-family:inherit }
+#vjPhone.on { transform:none; opacity:1 }
+#vjPhone .ph-notch { width:80px; height:20px; border-radius:12px; background:#000; margin:0 auto 18px }
+#vjPhone .ph-time { text-align:center; font-size:52px; font-weight:300; line-height:1; letter-spacing:-.03em }
+#vjPhone .ph-date { text-align:center; font-size:11px; color:#c4d0e3; margin:6px 0 22px }
+#vjPhone .ph-card { background:#ffffffe6; color:#111; border-radius:16px; padding:11px 13px; font-size:12px; line-height:1.45; animation:none }
+#vjPhone.on .ph-card { animation:phpop .5s .7s both }
+#vjPhone .ph-card b { display:block; font-size:13px; margin:3px 0 }
+#vjPhone .ph-card p { margin:0 } #vjPhone .ph-app { font-size:10px; color:#666 } #vjPhone .ph-meta { margin-top:5px !important; font-size:10px; color:#777 }
+@keyframes phpop { from { transform:scale(.9); opacity:0 } to { transform:none; opacity:1 } }
+@media (max-width:800px) { #vjPhone { left:auto; right:10px; top:70px; bottom:auto; width:190px; height:auto; padding-bottom:18px; border-radius:28px } #vjPhone .ph-time { font-size:36px } }
+
+/* ── 실영상 판정 오른쪽 패널(12/19 개편) ── */
+#vjHud { right:22px; top:84px; width:318px; padding:16px 16px 12px; gap:10px; background:linear-gradient(180deg,#141b26d9,#0b1018e6); backdrop-filter:blur(20px) saturate(1.2); border:1px solid #ffffff1f; border-radius:22px; box-shadow:0 20px 50px #0008; opacity:0; transform:translateY(8px); transition:opacity .5s .4s, transform .5s .4s }
+#vj.live #vjHud { opacity:1; transform:none }
+#vjHud .vjHead { display:flex; align-items:center; gap:8px; font-size:12px; color:#c4d0e3 }
+#vjHud .vjLive { display:inline-flex; align-items:center; gap:5px; padding:2px 8px; border-radius:20px; background:#ff4d5a22; color:#ff8a92; font-weight:700; font-size:10px; letter-spacing:.08em }
+#vjHud .vjLive i { width:6px; height:6px; border-radius:50%; background:#ff4d5a; animation:vjblink 1.2s infinite }
+@keyframes vjblink { 50% { opacity:.25 } }
+#vjHud .vjCam { flex:1; font-weight:600; color:#e8eef7 }
+#vjHud .vjX { width:28px; height:28px; border-radius:50%; border:1px solid #ffffff26; background:#ffffff10; color:#e8eef7; cursor:pointer; font-size:12px; padding:0 }
+#vjHud .vjX:hover { background:#ffffff26 }
+#vjHud h2 { font-size:20px; font-weight:600; letter-spacing:-.01em; margin:0 }
+#vjHud .vjSrc { font-size:11px; color:#ffcf86; margin-top:-6px }
+#vjStatus { padding:9px 12px; border-radius:12px; font-size:13px; font-weight:600; background:#ffffff0f; color:#c4d0e3; transition:background .3s,color .3s }
+#vjStatus.ok { background:#3ddc8420; color:#6ff0a6 }
+#vjStatus.out { background:#ffb64824; color:#ffc875 }
+#vjStatus.alert { background:#ff5a63; color:#fff }
+#vjCount { display:grid; grid-template-columns:repeat(3,1fr); gap:0; padding:4px 0; border-top:1px solid #ffffff14; border-bottom:1px solid #ffffff14 }
+#vjCount span { display:flex; flex-direction:column; align-items:flex-start; padding:8px 10px; color:#8d9bb0; font-size:11px }
+#vjCount span + span { border-left:1px solid #ffffff14 }
+#vjCount b { font-size:30px; font-weight:500; color:#fff; line-height:1.1; font-variant-numeric:tabular-nums }
+#vjCount .out { color:#ff6b72 } #vjCount .ok { color:#4fe394 }
+#vjHold { --p:0; height:4px; border-radius:4px; background:#ffffff14; overflow:hidden; margin-top:-4px }
+#vjHold i { display:block; height:100%; width:calc(var(--p) * 100%); background:linear-gradient(90deg,#ffb648,#ff5a63); transition:width .15s linear }
+#vjHud .vjSec { font-size:11px; color:#8d9bb0; letter-spacing:.04em }
+#vjLog { gap:0; margin-top:-4px }
+#vjLog li { position:relative; padding:6px 0 6px 16px; background:none !important; border-radius:0; color:#d6deea; font-size:12px; line-height:1.4 }
+#vjLog li::before { content:''; position:absolute; left:3px; top:12px; width:6px; height:6px; border-radius:50%; background:#6b7a90 }
+#vjLog li:not(:last-child)::after { content:''; position:absolute; left:5.5px; top:20px; bottom:-6px; width:1px; background:#ffffff1a }
+#vjLog li.out::before { background:#ffb648 } #vjLog li.alert::before { background:#ff5a63; box-shadow:0 0 0 3px #ff5a6340 } #vjLog li.ok::before { background:#3ddc84 }
+#vjLog li.alert { color:#ff9aa0; font-weight:600 }
+#vjLog li time { display:block; font-size:10px; color:#7d8ba0; margin:0 }
+#vjHud .vjFoot { font-size:10px; color:#7d8ba0 } #vjHud #vjState { font-size:10px; color:#7d8ba0 }
+#vjHud .vjNote { font-size:11px }
+@media (max-width:800px) { #vjHud { left:10px; right:10px; top:auto; bottom:10px; width:auto; max-height:calc(100% - 330px) } #vjCount b { font-size:22px } }

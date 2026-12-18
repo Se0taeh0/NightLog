@@ -432,3 +432,6 @@ input[type=range]::-webkit-slider-thumb {appearance:none;width:11px;height:11px;
   #sceneSelect {max-width:43%}
   .station {display:flex;flex-direction:column}
 }
+
+/* 관리자 → 3D 시연 진입 (시연 동선) */
+.camlink.gulink{background:#ffd54a;color:#0b0f17;font-weight:700;border-color:transparent}

@@ -124,3 +124,7 @@ body.ownerphone #chain,body.ownerphone #tamper,body.ownerphone #tamperAll,body.o
 #osd{position:absolute;inset:0;pointer-events:none;font:600 13px/1.2 ui-monospace,Menlo,monospace;color:#fff;text-shadow:0 0 3px #000,0 0 2px #000}
 #osd span{position:absolute}#osd .osd-c{left:10px;top:8px}#osd .osd-t{right:10px;top:8px}
 #osd .osd-b{left:10px;bottom:8px;font-size:11px;color:#ffdf6b}
+
+.gulink{background:#ffd54a}
+.camlink.gulink+.camlink{margin-left:8px}
+.intro-actions .introGu{display:inline-block;padding:8px 14px;border-radius:10px;background:#3ddc84;color:#0b0f17;font-weight:700;text-decoration:none;margin-right:6px}

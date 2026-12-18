@@ -26,7 +26,7 @@ export function icon(name) {
 }
 export function timeline(monitor = false) {
   $('header').innerHTML = `
-    <a class="brand" title="2D 지도" href="index.html">${icon('moon')}나이트로그</a>
+    <a class="brand" title="2D 지도" href="index.html">${icon('moon')}나이트로그<span class="demoTag">3D 시연</span></a>
     <details id="modes">
       <summary><span></span>${icon('down')}</summary>
       <nav class="popover">
