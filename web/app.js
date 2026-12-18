@@ -76,7 +76,7 @@ async function loadCity() {
   drawTraffic(); drawCity(); liveEvents();
 }
 // 도로 소통(실시간 도시데이터 도로 링크)
-const trafficLayer = L.layerGroup().addTo(map), exitLayer = L.layerGroup().addTo(map);
+const trafficLayer = L.layerGroup(), exitLayer = L.layerGroup(); // 첫 화면에서는 숨김(야장과 무관)
 const TRC = { '원활': '#3ddc84', '서행': '#ffd166', '정체': '#ff4d4f' };
 function drawTraffic() {
   trafficLayer.clearLayers(); exitLayer.clearLayers();
@@ -91,9 +91,6 @@ function liveEvents() {
     const e = { t: T, s: '*', k, m, live: true, at: `${pad(now.getHours())}:${pad(now.getMinutes())}` }; LIVE_EV.unshift(e); $('#feed').prepend(feedItem(e)); toast(e); };
   if (['붐빔', '약간 붐빔'].includes(CITY.level)) add('cg' + CITY.time, 'block', `사당역 ${CITY.level} (${CITY.min}~${CITY.max}명) → 이탈 알림 기준 3분 → 1분으로 바꿈`);
   if (CITY.weather?.pcpType && CITY.weather.pcpType !== '없음') add('rain' + CITY.weather.time, 'warn', `${CITY.weather.pcpType} — 야장 사장님들께 기물 정리 안내`);
-  CITY.dst?.forEach(d => add('dst' + d.time, 'warn', `재난문자: ${d.msg.slice(0, 40)}…`));
-  const food = CITY.cmrcl?.food?.reduce((a, x) => a + (x.cnt || 0), 0);
-  add('cm' + CITY.cmrcl?.time, 'fix', `실시간 상권: 음식·음료 결제 ${food}건/10분 · 전체 '${CITY.cmrcl?.level}'`);
 }
 let LIVE_EV = [];
 // 이탈 알림 기준(분) — 사당역이 붐비면(실시간/예측) 3분 → 1분으로 실제로 바뀐다
@@ -107,16 +104,14 @@ function drawCity() {
     <small>${f ? `오늘 ${h}시 예측: <b style="color:${LVC[f.level]}">${f.level}</b> ${(f.min / 1e4).toFixed(1)}~${(f.max / 1e4).toFixed(1)}만` : '예측 범위 밖'}</small>
     <div class="bars">${CITY.fcst.map(x => `<i class="${x.t.slice(11, 13) === h ? 'now' : ''}" style="height:${Math.round(100 * x.max / mx)}%;background:${LVC[x.level]}"></i>`).join('')}</div>
     <div class="hrs">${CITY.fcst.map(x => `<span>${x.t.slice(11, 13)}</span>`).join('')}</div>
-    <div class="live-grid">
-      <div><small>🚇 지하철 하차(10분)</small><b>${CITY.sub?.off10 ?? '—'}명</b></div>
-      <div><small>🚌 버스 하차(10분)</small><b>${CITY.bus?.off10 ?? '—'}명</b></div>
-      <div><small>🍺 음식·음료 결제</small><b>${CITY.cmrcl?.food?.reduce((a, x) => a + (x.cnt || 0), 0) ?? '—'}건 <i>${CITY.cmrcl?.level ?? ''}</i></b></div>
-      <div><small>🌡 날씨</small><b>${CITY.weather?.temp ?? '—'}℃ ${CITY.weather?.pcpType === '없음' ? '맑음' : CITY.weather?.pcpType ?? ''}</b></div>
-      <div><small>🚗 주변 도로</small><b>${CITY.traffic?.idx ?? '—'} ${CITY.traffic?.spd ?? ''}km/h</b></div>
-      <div><small>📢 재난문자</small><b>${CITY.dst?.length ? CITY.dst.length + '건' : '없음'}</b></div>
-    </div>
     <div class="alertmin">이탈 알림 기준 <b>${alertMin()}분</b> <small>(사당역 ${levelNow() || '—'} → ${alertMin() === 1 ? '붐벼서 짧게' : '보통 기준'})</small></div>
-    <small>서울시 실시간 도시데이터(사당역) · 음식점 점 ${RESTN ? RESTN.pts.length : ''}곳 = 일반음식점 인허가 정보</small>`;
+    <details class="src"><summary>데이터 출처 · 그 밖의 실시간 값</summary>
+      <ul>
+        <li>사당역 혼잡도·예측: 서울시 실시간 도시데이터 (${CITY.time.slice(11)})</li>
+        <li>가게 위치 후보(보라 점 ${RESTN ? RESTN.pts.length : ''}곳): 일반음식점 인허가 정보</li>
+        <li>보행 점 개수: 사당제1동 생활인구(금·토 시간대 평균) — 움직임은 연출</li>
+        <li>지하철 하차 ${CITY.sub?.off10 ?? '—'}명·버스 하차 ${CITY.bus?.off10 ?? '—'}명(10분), 음식·음료 결제 ${CITY.cmrcl?.food?.reduce((a, x) => a + (x.cnt || 0), 0) ?? '—'}건, ${CITY.weather?.temp ?? '—'}℃ ${CITY.weather?.pcpType ?? ''}, 재난문자 ${CITY.dst?.length || 0}건</li>
+      </ul></details>`;
 }
 setInterval(loadCity, 300000);
 const blockLine = L.polyline([], { color: '#ff9f1c', weight: 7, opacity: 0.85 }).addTo(map);

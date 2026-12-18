@@ -73,3 +73,5 @@ dialog::backdrop{background:#000a}
 body.anon .pinlabel{display:none}
 .camlink{margin-left:auto;padding:6px 12px;border-radius:16px;background:#3ddc84;color:#0b0f17;font-weight:700;text-decoration:none;font-size:13px;white-space:nowrap}
 .alertmin{margin:6px 0 2px;font-size:12px}.alertmin b{color:#ffd166;font-size:14px}
+
+details.src{margin-top:8px;font-size:11px;color:#9aa3b2}details.src summary{cursor:pointer}details.src ul{margin:4px 0 0;padding-left:16px}
