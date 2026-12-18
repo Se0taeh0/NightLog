@@ -108,7 +108,7 @@ header #deskBtn {background:transparent;border-color:var(--rim)}
 /* 지도 시계와 영상 컨트롤 */
 .slider {padding:0 20px;background:#11161d;border-top:1px solid var(--edge);white-space:nowrap}
 #speedBtn {border:1px solid var(--rim);font:600 14px var(--mono);padding:0;width:33px;height:28px;color:#cbd6e2;margin-left:-5px}
-#clock {font:bold 21px var(--mono);letter-spacing:0}
+#clock {font:bold 18px var(--mono);letter-spacing:0}
 #play,#stagePlay {width:30px;height:32px;padding:0;font:bold 14px var(--mono)}
 #play {border:1px solid var(--rim)}
 .station {color:var(--mut);font-size:12px}
@@ -497,7 +497,7 @@ header.row {height:72px;padding:0 22px;background:transparent;border-bottom:0}
 .slider {background:transparent;border-top:1px solid var(--edge);padding:0 18px;gap:10px}
 #play {border:1px solid var(--line);background:var(--soft);border-radius:50%;width:36px;height:36px}
 #speedBtn {border:1px solid var(--line);background:var(--soft);border-radius:999px;width:40px;height:32px;font-family:inherit}
-#clock {font-weight:300;font-size:24px;line-height:1;font-family:inherit;letter-spacing:-.02em}
+#clock {font-weight:300;font-size:18px;line-height:1;font-family:inherit;font-variant-numeric:tabular-nums;letter-spacing:-.02em}
 #liveBtn {border-color:var(--line);background:var(--soft);padding:6px 12px}
 #liveBtn.on {background:#3ddc84;border-color:#3ddc84;color:#0b0f17}
 input[type=range]::-webkit-slider-runnable-track {height:3px;border-radius:3px;background:#ffffff30}
