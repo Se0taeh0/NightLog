@@ -84,6 +84,11 @@ header #deskBtn {background:transparent;border-color:var(--rim)}
 .pole svg {fill:currentColor}
 .pinlabel,.pole b {position:absolute;left:calc(100% + 5px);top:50%;transform:translateY(-50%);white-space:nowrap;color:white;font:bold 13px "Malgun Gothic",sans-serif;background:#0f141ced;padding:3px 6px;border-radius:3px}
 .pinlabel.left {left:auto;right:calc(100% + 5px)}
+.landmark {display:inline-block;transform:translate(-50%,-50%);pointer-events:none;white-space:nowrap;font:600 11px/1 "Malgun Gothic",sans-serif;color:#8fa1b5;letter-spacing:-.02em;text-shadow:0 1px 3px #090d12}
+.landmark.road {color:#7a8da3;font-size:11px;letter-spacing:.04em}
+.landmark.station {display:inline-flex;align-items:center;gap:5px;padding:3px 7px;border-radius:10px;background:#121a24e0;border:1px solid #2b3a4b;color:#c7d4e3}
+.landmark.station i {display:inline-grid;place-items:center;width:14px;height:14px;border-radius:50%;font:bold 9px var(--mono);font-style:normal;color:#0b1118;background:#59c98a}
+.landmark.station i.l4 {background:#5aa9e6}
 .meter {background:var(--p);border:1px solid var(--rim);font-size:13px;letter-spacing:0}
 .zoom {position:absolute;z-index:1010;top:20px;right:20px;background:#141c26;border:1px solid var(--rim);border-radius:5px}
 .zoom button,.zoom summary {display:grid;place-items:center;padding:0;width:38px;height:39px;color:#d9e0ea;font-size:20px}

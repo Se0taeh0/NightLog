@@ -153,6 +153,14 @@ function drawRoads() {
     if(width>8) L.polyline(r.g,{...style,weight:1,color:'#526174',dashArray:'6 6'}).addTo(streetsOnly);
   }
 }
+// 무상호 지도에서도 위치 맥락이 잡히도록 핵심 도로·역 출구 지명 3곳만 조용히 표시한다.
+for(const [pos,cls,html] of [
+  [[37.48108,126.98082],'landmark road','사당로30길'],
+  [[37.47965,126.98182],'landmark road','동작대로'],
+  [[37.47792,126.98152],'landmark station','<i>2</i><i class="l4">4</i>사당역 10번출구']
+]) {
+  L.marker(pos,{interactive:false,keyboard:false,pane:'overlayPane',icon:L.divIcon({className:'',iconSize:null,html:`<span class="${cls}">${html}</span>`})}).addTo(map);
+}
 $('#home').onclick=fit;
 $('#plus').onclick=()=>map.zoomIn(.5);
 $('#minus').onclick=()=>map.zoomOut(.5);
@@ -292,7 +300,7 @@ async function startData() {
   [CITY,SDOT,TRAINS,SALES,POP,RESTN,ROADS]=await Promise.all(files.map(f=>readJSON('data/'+f+'.json')));
   ROADS ||= [];
   drawRoads();
-  for(const [lat,lon] of RESTN?.pts||[]) L.circleMarker([lat,lon],{radius:2.7,color:'#ba9de6',stroke:false,fillOpacity:.72,interactive:false}).addTo(layers.restaurants);
+  for(const [lat,lon] of RESTN?.pts||[]) L.circleMarker([lat,lon],{radius:2.3,color:'#efc073',stroke:false,fillOpacity:.45,interactive:false}).addTo(layers.restaurants);
   scheduleAlerts();
   noiseMap();trafficMap();refresh();
   if(localStatic) return;
