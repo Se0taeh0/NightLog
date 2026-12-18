@@ -37,7 +37,7 @@ let netBase = 0;
 $('#camBtn').onclick = async () => {
   try {
     if (DEMO) { // 시연: 카메라 대신 포차 밤 영상을 끝없는 카메라처럼 넣는다
-      vid.src = 'media/pocha1.mp4'; vid.loop = true; await vid.play();
+      vid.src = 'media/pocha1.mp4?v=fb1'; vid.loop = true; await vid.play();
       stream = { getVideoTracks: () => [{ readyState: 'live' }] };
     } else {
       $('#net').textContent = '카메라 권한을 요청합니다…';
