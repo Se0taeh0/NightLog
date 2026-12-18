@@ -322,6 +322,21 @@ const Geo = (() => {
     node.textContent = text;
     return node;
   }
+  // drawCity가 매시간 내용을 교체하므로 기존 노드를 다시 연결한다.
+  const sections = {};
+  let expanded = false;
+  function sources() {
+    const details = $('#city details.src');
+    if (!details) return;
+    if (sections.summary) details.before(sections.summary);
+    for (const node of [sections.noise,sections.sales,sections.trains]) if (node) details.append(node);
+    if (!details.ontoggle) {
+      details.open = expanded;
+      details.ontoggle = () => { if (details.isConnected) expanded = details.open; };
+    }
+  }
+  // 파일을 기다리는 사이 구청으로 전환했다면 판정 창을 열지 않는다.
+  const canOpen = () => !document.body.classList.contains('anon');
   async function noise(map) {
     const sensors = d => d?.sensors?.filter(s => Number.isFinite(s.noise_avg)) || [];
     let data = await read('/api/sdot');
@@ -330,8 +345,12 @@ const Geo = (() => {
     const rows = sensors(data);
     if (!rows.length) return;
     const panel = el('section','');
-    panel.className = 'city localData';
-    panel.append(el('b','골목 배경 소음(개별 업소 측정 아님)'));
+    panel.className = 'localData';
+    const values = rows.map(s=>s.noise_avg);
+    const range = [...new Set([Math.min(...values),Math.max(...values)])].join('~');
+    sections.summary = el('div','골목 배경 소음(개별 업소 측정 아님) · '+range+' dB');
+    sections.summary.className = 'noiseSummary';
+    panel.append(el('b','S-DoT 골목 배경 소음'));
     for (const s of rows) {
       const name = streets[s.serial] || s.dong || s.serial;
       const label = name+' · '+s.noise_avg+' dB';
@@ -348,7 +367,9 @@ const Geo = (() => {
     }
     const times = [...new Set(rows.map(s => s.time || data.time))].join(' / ');
     panel.append(el('small','S-DoT · '+times+' · '+(live?'실시간':'저장본')));
-    $('#city').after(panel);
+    sections.noise = panel;
+    sources();
+    return panel;
   }
   function salesRows(industries) {
     const pub = industries.filter(r=>r.code==='CS100009');
@@ -361,7 +382,7 @@ const Geo = (() => {
     const data = await read('data/night_sales_snapshot.json');
     if (!data?.industries?.length) return;
     const panel = el('section','');
-    panel.className = 'city localData';
+    panel.className = 'localData';
     const table = el('table','');
     const sums = salesRows(data.industries);
     const rows = [['단위 원','21~24시','00~06시'],['호프-간이주점',...sums[0]],['전체 외식업',...sums[1]]];
@@ -370,10 +391,28 @@ const Geo = (() => {
       cells.forEach((v,j) => tr.append(el(i && j ? 'td':'th',v?.toLocaleString('ko-KR') ?? '—')));
       table.append(tr);
     });
-    panel.append(el('b','사당1동 먹자골목 밤 매출'),el('small',data.time+' 추정 · 상권 단위'),table,
+    const headline = Number.isFinite(data.night_share_pub)
+      ? '호프·간이주점 매출의 '+(data.night_share_pub*100).toFixed(1)+'%가 21~06시('+data.time+' 추정)'
+      : '밤 매출('+data.time+' 추정)';
+    panel.append(el('b',headline),el('small','사당1동 먹자골목 · 상권 단위'),table,
       el('small','개별 점포나 특정 밤의 실적이 아닙니다. 시간대별 결측은 합계에서 제외했습니다.'));
-    $('.kpis').before(panel);
+    sections.sales = panel;
+    sources();
+    return panel;
   }
-  return {load,mount,draw,project,distance,measure,scenario,judge,pixelCm,noise,sales,salesRows};
+  async function trains() {
+    const data = await read('data/last_train_snapshot.json');
+    if (!data?.trains?.length) return;
+    const times = ['내선','외선','상행','하행'].map((dir,i) =>
+      data.trains.find(t=>t.dow==='평일' && t.line===(i<2?'2호선':'4호선') && t.dir===dir)?.last);
+    if (!times.every(Boolean)) return;
+    const [a,b,c,d] = times;
+    const line = el('div',`${data.station}역 2호선 막차 ${a}(내선)·${b}(외선), 4호선 ${c}·${d} — 평일 시간표 기준`);
+    line.className = 'localData';
+    sections.trains = line;
+    sources();
+    return line;
+  }
+  return {load,mount,draw,project,distance,measure,scenario,judge,pixelCm,noise,sales,salesRows,trains,sources,canOpen};
 })();
 if (typeof module !== 'undefined') module.exports = Geo;
