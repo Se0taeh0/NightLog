@@ -11,7 +11,7 @@ const NAME = { chair: '의자', table: '테이블', bench: '벤치' };
 
 let model = null, stream = null, base = null, items = [], res = [], blind = null, music = false, lastDb = null, lastFlat = null;
 const N = () => +$('#nSel').value;
-const step = NL.tracker(N);
+const step = NL.tracker(N), stepMic = NL.tracker(N); // 소리는 카메라 없이도 판정되게 따로 센다
 
 // ---------- 줄: 끝점=기울기, 가운데=평행 이동. 한 번 그으면 이 기기에 기억(재세팅 없음) ----------
 const saved = JSON.parse(localStorage.getItem('nl-lines') || 'null');
@@ -82,7 +82,7 @@ async function detectLoop() {
     $('#kDiff').textContent = base ? Math.round(NL.hamming(cur.hash, base.hash) * 100) + '%' : '—';
     res = NL.judgeItems(items, lines.zone, lines.walk);
     const bad = res.filter(o => o.v !== 'ok'), kind = bad.some(o => o.v === 'block') ? 'block' : bad.length ? 'out' : null;
-    for (const e of step(Date.now(), { bad: kind, nBad: bad.length, nItems: items.length, blind, music })) onEvent(e);
+    for (const e of step(Date.now(), { bad: kind, nBad: bad.length, nItems: items.length, blind, music: false })) onEvent(e);
     showVerdict(bad);
     const extra = performance.getEntriesByType('resource').length - netBase;
     $('#net').textContent = `모델을 받은 뒤 네트워크 요청 ${extra}건 · 영상·소리 업로드 0바이트 (개발자도구 네트워크 탭에서 확인해 보세요)`;
@@ -108,6 +108,7 @@ function listen() {
   // 음이 뚜렷(평탄도 낮음)하고 충분히 큰 순간이 최근 2초 중 70% 이상 → 음악으로 본다. 말소리는 쉬는 틈이 있어 대개 여기서 걸러진다
   recent.push(lastDb > -50 && lastFlat < 0.25); if (recent.length > 20) recent.shift();
   music = recent.length === 20 && recent.filter(Boolean).length >= 14;
+  for (const e of stepMic(Date.now(), { bad: null, nBad: 0, nItems: 0, blind: null, music })) onEvent(e);
   $('#kDb').textContent = lastDb.toFixed(0);
   $('#music').className = 'music' + (music ? ' on' : '');
   $('#music').firstChild.textContent = `음악 감지: ${music ? '🎵 음악 성분 있음' : '없음'} · 평탄도 ${lastFlat.toFixed(2)} `;
