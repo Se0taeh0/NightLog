@@ -1,4 +1,4 @@
-// 나이트로그 1차 투표용 체험 페이지 — 사당1동 밤 지도 + 이벤트 + 카메라 판정 + 해시 체인
+// 사당1동 공간 관제. desk.js와 공유하는 전역은 일반 스크립트에 유지한다.
 const $ = s => document.querySelector(s);
 const pad = n => String(n).padStart(2, '0');
 const hhmm = t => { const m = (18 * 60 + Math.floor(t)) % 1440; return pad(Math.floor(m / 60)) + ':' + pad(m % 60); };
@@ -6,51 +6,40 @@ const hhmm = t => { const m = (18 * 60 + Math.floor(t)) % 1440; return pad(Math.
 // ---------- 가상 가게 (위치는 실제 사당로30길 위) ----------
 const ROAD30 = [[37.477257,126.980648],[37.478353,126.980695],[37.479025,126.980725],[37.47982,126.980761],[37.48059,126.980795],[37.481191,126.980822]];
 function lonAt(lat){ for(let i=0;i<ROAD30.length-1;i++){const [a,b]=[ROAD30[i],ROAD30[i+1]]; if(lat>=a[0]&&lat<=b[0]) return a[1]+(b[1]-a[1])*(lat-a[0])/(b[0]-a[0]);} return ROAD30.at(-1)[1]; }
-const STORES = 'A호프 B포차 C치킨 D호프 E포차 F이자카야 G포차 H전집'.split(' ').map((name, i) => {
-  const lat = 37.4777 + i * 0.00045, side = i % 2 ? 1 : -1;
-  return { id: name[0], name, lat, lon: lonAt(lat) + side * 0.00012, side };
-});
-const S = Object.fromEntries(STORES.map(s => [s.id, s]));
 
-// ---------- 카메라 장면: 골목 점포별 허가 구역은 geo.json에서 읽는다 ----------
-// mode: ok(모두 안쪽) / tight(협약 면적대로 그어 일부가 넘음) / walk(보행 확보선이 의자 위) / zero(마감 후)
-const ALLEY_CREDIT = '전봇대 고정 CCTV 시뮬레이션 · 사당 먹자골목 (합성 이미지 · YOLOv8l-worldv2 실인식)';
-const simCredit = store => `가상 3D 골목 · ${store} (Blender 4.3 · YOLOv8 실시간 추적)`;
-const CREDIT = { pocha1: 'Pexels 40806778 (Pexels License)', pocha2: 'Pexels 40806777 (Pexels License)', izakaya: 'Pexels 30422969 · 일본 (Pexels License)', haeundae: 'YouTube 준준이 「해운대 노포횟집 타임랩스」 youtu.be/qsF85SNN0aM · 부산 (출처 표기 인용)',
-  sim_pocha_out: simCredit('사당 실내포차'), sim_pocha_fix: simCredit('사당 실내포차'),
-  sim_hof_block: simCredit('을지로 노가리 황금생맥'), sim_hof_fix: simCredit('을지로 노가리 황금생맥'),
-  sim_iza_out: simCredit('을지로3가 저녁꼬치'), sim_iza_fix: simCredit('을지로3가 저녁꼬치'),
-  sim_tent_out: simCredit('전통 천막 한밤포차'), sim_tent_fix: simCredit('전통 천막 한밤포차'),
-  sim_late: '가상 3D 골목 · 을지 포장마차 마감 후 (Blender 4.3 · YOLOv8 실인식)',
-  alley_pocha_out: ALLEY_CREDIT, alley_pocha_fix: ALLEY_CREDIT, alley_hof_block: ALLEY_CREDIT,
-  alley_hof_fix: ALLEY_CREDIT, alley_iza_out: ALLEY_CREDIT, alley_iza_fix: ALLEY_CREDIT,
-  alley_tent_out: ALLEY_CREDIT, alley_tent_fix: ALLEY_CREDIT, alley_late: ALLEY_CREDIT };
-const XR = { pocha1: [0.45, 0.9], pocha2: [0.4, 0.95] };
-const stableItems = (m, v) => { const xr = XR[v] || [0, 1]; return m.registered.filter(r => r.c !== 'person' && r.hits.length >= Math.max(3, m.frames.length * 0.25) && (r.b[0] + r.b[2]) / 2 >= xr[0] && (r.b[0] + r.b[2]) / 2 <= xr[1]); };
-function sceneLines(m, mode, v) {
-  const it = stableItems(m, v), feet = it.map(r => r.b[3]).sort((x, y) => x - y), tops = it.map(r => r.b[1]);
-  const x0 = Math.max(0, Math.min(...it.map(r => r.b[0])) - 0.08), x1 = Math.min(1, Math.max(...it.map(r => r.b[2])) + 0.08);
-  const H = y => [[x0, y], [x1, y]], ymax = feet.at(-1), k = Math.max(1, Math.ceil(feet.length * 2 / 3));
-  let gi = -1; for (let i = 1; i < feet.length; i++) if (feet[i] - feet[i - 1] > 0.004 && (gi < 0 || Math.abs(i - k) < Math.abs(gi - k))) gi = i;
-  const mid = gi > 0 ? (feet[gi - 1] + feet[gi]) / 2 : feet[0] - 0.008;
-  if (mode === 'tight') return { zone: H(mid), walk: H(Math.min(.99, ymax + 0.09)) };
-  if (mode === 'walk') return { zone: H(Math.min(.99, ymax + 0.03)), walk: H(mid) };
-  if (mode === 'zero') return { zone: H(Math.max(0.01, Math.min(...tops) - 0.04)), walk: H(Math.min(.99, ymax + 0.09)) };
-  return { zone: H(Math.min(.98, ymax + 0.03)), walk: H(Math.min(.99, ymax + 0.09)) };
-}
+// 가상 점포를 전봇대 시야의 좌우 두 쌍과 시야 밖 네 곳으로 배치한다.
+const NAMES = { B:'사당포차', D:'황금생맥', F:'저녁꼬치', G:'한밤포차' };
+const IDS = Object.keys(NAMES);
+const STORES = 'A호프 B포차 C치킨 D호프 E포차 F이자카야 G포차 H전집'.split(' ').map((name,i) => {
+  const lat = [37.4777,37.47891,37.48085,37.4788,37.48046,37.47973,37.47986,37.47784][i];
+  const side = 'ABCG'.includes(name[0]) ? -1 : 1;
+  return { id:name[0], name, lat, lon:lonAt(lat)+side*(NAMES[name[0]] ? .00022 : .00052), side };
+});
+const S = Object.fromEntries(STORES.map(s => [s.id,s]));
+const q = new URLSearchParams(location.search);
+let role = q.has('desk') ? 'gu' : ['owner','gu'].includes(q.get('role')) ? q.get('role') : 'council';
+const clamp = (v,min,max) => Math.max(min,Math.min(max,v));
+let T = q.has('t') ? clamp(Math.floor(Number(q.get('t'))||0),0,600) : 223;
+let playing = false, LIVE = q.has('live') && !q.has('t');
+let CITY, SDOT, SALES, TRAINS, RESTN;
+const kst = () => new Date(Date.now()+9*3600000).toISOString();
+const timeLabel = () => LIVE ? kst().slice(11,16) : hhmm(T);
+const forecast = t => CITY?.fcst?.find(x => x.t.slice(11,13)===hhmm(t).slice(0,2));
+const cityNow = () => LIVE ? CITY : forecast(T) || CITY;
+const delayFor = level => ['붐빔','약간 붐빔'].includes(level) ? 1 : 3;
+const alertMin = () => delayFor(cityNow()?.level);
+
 // ---------- 금요일 밤 시나리오 (분: 18:00 기준) ----------
 const EVENTS = [
-  { t: 30,  s: '*', k: 'fix',    m: '8곳 야장 시작 · 방범 CCTV 4대 허가선 기준 확인' },
+  { t: 30,  s: '*', k: 'fix',    m: '8곳 야장 시작 · 방범 CCTV 허가선 기준 확인' },
   { t: 223, s: 'B', k: 'out',    m: '의자가 허가선 밖 · 기록 시작', cam: { v: 'alley_pocha_out', mode: 'ok' } },
-  { t: 233, s: 'B', k: 'out',    cont: true, push: true, m: '허가선 밖 10분째 → 사장님 폰 알림', pm: '의자가 허가선 밖에 10분째 있어요. 지금 들이면 \'자진 시정\'으로 남아요.' },
-  { t: 236, s: 'B', k: 'fix',    m: '자진 시정 — 알림 3분 만에 안으로 (총 13분)', pm: '안으로 들인 것 확인했어요. 자진 시정으로 기록됐어요.', push: true, cam: { v: 'alley_pocha_fix', mode: 'ok' } },
+  { t: 227, s: 'B', k: 'fix',    m: '자진 시정 — 4분 만에 안으로', pm: '안으로 들인 것 확인했어요. 자진 시정으로 기록됐어요.', push: true, cam: { v: 'alley_pocha_fix', mode: 'ok' } },
   { t: 270, s: 'D', k: 'block',  m: '보도 2m 보행 확보 구역에 의자 · 통행 방해', cam: { v: 'alley_hof_block', mode: 'ok' } },
-  { t: 280, s: 'D', k: 'block',  cont: true, push: true, m: '보행로 막힘 10분째 → 사장님 폰 알림' },
-  { t: 283, s: 'D', k: 'fix',    m: '보행로 다시 확보 — 알림 3분 만에 (총 13분)', cam: { v: 'alley_hof_fix', mode: 'ok' } },
+  { t: 283, s: 'D', k: 'fix',    m: '13분 만에 보행로 다시 확보', cam: { v: 'alley_hof_fix', mode: 'ok' } },
   { t: 310, s: 'F', k: 'gap',    m: 'CCTV 화각 가림(화물차 정차) → 기록 공백 시작' },
   { t: 314, s: 'F', k: 'fix',    m: '기록 재개 · 공백 4분은 리포트에 그대로 표시' },
   { t: 322, s: 'F', k: 'out',    m: '테이블·의자 일부가 허가선 밖 (손님 몰림)', cam: { v: 'alley_iza_out', mode: 'ok' } },
-  { t: 329, s: 'F', k: 'fix',    m: '자진 시정 — 7분 만에 안으로 (10분 전이라 알림 없이)', cam: { v: 'alley_iza_fix', mode: 'ok' } },
+  { t: 329, s: 'F', k: 'fix',    m: '자진 시정 — 7분 만에 안으로', cam: { v: 'alley_iza_fix', mode: 'ok' } },
   { t: 350, s: '*', k: 'warn',   m: '마감 10분 전 알림 → 8곳 사장님 폰', pm: '자정 마감 10분 전이에요. 밖 기물 정리를 시작해 주세요.' },
   { t: 368, s: 'B', k: 'closed', m: '철수 완료 00:08 · 구역 안 기물 0', pm: '00:08 철수 완료로 기록됐어요. 오늘 밤 소명 리포트가 준비됐어요.' },
   { t: 372, s: 'A', k: 'closed', m: '철수 완료 00:12' },
@@ -60,90 +49,140 @@ const EVENTS = [
   { t: 384, s: 'D', k: 'closed', m: '철수 완료 00:24' },
   { t: 390, s: 'H', k: 'closed', m: '철수 완료 00:30' },
   { t: 396, s: 'E', k: 'closed', m: '철수 완료 00:36 (지연 36분 기록)' },
-  { t: 397, s: 'G', k: 'out',    m: '의자가 허가선 밖 · 기록 시작', cam: { v: 'alley_tent_out', mode: 'ok' } },
-  { t: 407, s: 'G', k: 'out',    cont: true, push: true, m: '허가선 밖 10분째 → 사장님 폰 알림' },
-  { t: 417, s: 'G', k: 'out',    cont: true, m: '알림 뒤 10분 더 미시정(총 20분) → 상인회 자체 조치 1단계(협의체가 사장님께 연락)', cam: { v: 'alley_tent_out', mode: 'ok' } },
-  { t: 431, s: 'G', k: 'closed', m: '철수 완료 01:11' },
+  { t: 412, s: 'G', k: 'out',    m: '의자가 허가선 밖 · 기록 시작', cam: { v: 'alley_tent_out', mode: 'ok' } },
+  { t: 422, s: 'G', k: 'out',    cont: true, m: '10분간 미시정 → 상인회 자체 조치 1단계(협의체가 사장님께 연락)' },
+  { t: 431, s: 'G', k: 'closed', m: '철수 완료 01:11', cam: { v:'alley_tent_fix', mode:'ok' } },
   { t: 445, s: 'F', k: 'closed', m: '철수 완료 01:25' },
 ];
-EVENTS.sort((a, b) => a.t - b.t); // 시각 순 보장(statusAt·frame이 순서에 의존)
+
+const baseEvents = [...EVENTS];
+function scheduleAlerts() {
+  EVENTS.splice(0,EVENTS.length,...baseEvents);
+  for (const e of baseEvents.filter(e=>e.cam && !e.cont && ['out','block'].includes(e.k))) {
+    const delay = delayFor((forecast(e.t)||CITY)?.level);
+    const issue = e.k==='block' ? '보행로 침범' : '허가선 이탈';
+    EVENTS.push({s:e.s,t:e.t+delay,k:e.k,cont:true,push:true,
+      m:`${issue} ${delay}분 지속 → 사장님 폰 알림`, pm:`${issue} ${delay}분째입니다. 안으로 옮겨 주세요.`});
+  }
+  EVENTS.sort((a,b)=>a.t-b.t);
+}
+scheduleAlerts();
 const KLABEL = { out: '구역 이탈', block: '보행로 막힘', gap: '기록 공백', closed: '철수', fix: '정상', warn: '알림' };
 
-// ---------- 지도 ----------
-const map = L.map('map', { zoomControl: false, attributionControl: true }).setView([37.4792, 126.98075], 18);
-L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, className: 'darktiles', attribution: '© OpenStreetMap contributors' }).addTo(map);
-L.control.zoom({ position: 'topright' }).addTo(map);
-Geo.noise(map); Geo.sales(); Geo.trains();
-const markers = {}, zones = {};
-STORES.forEach(s => {
-  const dl = 0.00004, l0 = s.lon - s.side * 0.00004, l1 = s.lon + s.side * 0.00003;
-  zones[s.id] = L.rectangle([[s.lat - dl, Math.min(l0, l1)], [s.lat + dl, Math.max(l0, l1)]], { color: '#3ddc84', weight: 1, dashArray: '3 3', fillOpacity: 0.08 }).addTo(map);
-  const icon = L.divIcon({ className: '', html: `<div class="pin" id="pin-${s.id}"></div><div class="pinlabel">${s.name}</div>`, iconSize: [18, 18], iconAnchor: [9, 9] });
-  markers[s.id] = L.marker([s.lat, s.lon], { icon, keyboard: true, title: s.name }).addTo(map).on('click', () => role === 'gu' ? anonNote() : role === 'owner' ? null : openStore(s.id));
-});
-// 실제 인허가 음식점 위치
-fetch('data/sadang_restaurants.json').then(r => r.json()).then(d => {
-  d.pts.forEach(([la, lo, k]) => L.circleMarker([la, lo], { radius: 2.5, color: '#b48cff', weight: 0, fillOpacity: .7, interactive: false }).addTo(map));
-  RESTN = d;
-});
-let RESTN = null, CITY = null;
-const LVC = { '여유': '#3ddc84', '보통': '#ffd166', '약간 붐빔': '#ff9f1c', '붐빔': '#ff4d4f' };
-async function loadCity() {
-  try { const r = await fetch('/api/citydata'); if (!r.ok) throw 0; CITY = await r.json(); if (!CITY.live) throw 0; }
-  catch { CITY = await (await fetch('data/citydata_snapshot.json')).json(); }
-  drawTraffic(); drawCity(); liveEvents();
-}
-// 도로 소통(실시간 도시데이터 도로 링크)
-const trafficLayer = L.layerGroup(), exitLayer = L.layerGroup(); // 첫 화면에서는 숨김(야장과 무관)
-const TRC = { '원활': '#3ddc84', '서행': '#ffd166', '정체': '#ff4d4f' };
-function drawTraffic() {
-  trafficLayer.clearLayers(); exitLayer.clearLayers();
-  CITY.traffic?.links?.forEach(l => l.g.length > 1 && L.polyline(l.g, { color: TRC[l.idx] || '#888', weight: 4, opacity: .55, interactive: true })
-    .bindTooltip(`${l.road} ${l.idx} ${l.spd}km/h (실시간)`).addTo(trafficLayer));
-  CITY.exits?.forEach(e => L.circleMarker([e.lat, e.lon], { radius: 5, color: '#4c8dff', weight: 2, fillOpacity: .2 }).bindTooltip(e.name + ' — 여기서 사람이 나와요').addTo(exitLayer));
-}
-// 실시간 값으로 만드는 이벤트(실제 데이터 기반)
-let liveShown = new Set();
-function liveEvents() {
-  const add = (key, k, m) => { if (liveShown.has(key)) return; liveShown.add(key); const now = new Date();
-    const e = { t: T, s: '*', k, m, live: true, at: `${pad(now.getHours())}:${pad(now.getMinutes())}` }; LIVE_EV.unshift(e); $('#feed').prepend(feedItem(e)); toast(e); };
-  if (['붐빔', '약간 붐빔'].includes(CITY.level)) add('cg' + CITY.time, 'warn', `사당역 ${CITY.level} (${CITY.min}~${CITY.max}명) → 손님 몰림 대비 사장님들께 미리 안내`);
-  if (CITY.weather?.pcpType && CITY.weather.pcpType !== '없음') add('rain' + CITY.weather.time, 'warn', `${CITY.weather.pcpType} — 야장 사장님들께 기물 정리 안내`);
-}
-let LIVE_EV = [];
-// 이탈 알림 기준(분) — 허가선 밖·보행로 막힘이 10분 이어지면 사장님 폰으로 알림
-const levelAt = t => CITY?.fcst?.find(x => x.t.slice(11, 13) === hhmm(t).slice(0, 2))?.level || CITY?.level;
-const levelNow = () => LIVE && CITY ? CITY.level : levelAt(T);
-const ALERT_MIN = 10, minFor = () => ALERT_MIN;
-const alertMin = () => minFor(levelNow());
-// 시나리오 이벤트 문구: 그 시각의 사당역 혼잡도로 알림 기준을 계산해 붙인다(시계를 옮겨도 패널과 같은 값)
-const evMsg = e => e.m;
-function drawCity() {
-  if (!CITY) return; const h = hhmm(T).slice(0, 2), f = CITY.fcst.find(x => x.t.slice(11, 13) === h);
-  const mx = Math.max(...CITY.fcst.map(x => x.max));
-  const asOf = CITY.time.slice(11, 16);
-  $('#city').innerHTML = `<div class="city-heading"><b>사당역 혼잡도</b><span class="data-badge ${LIVE && CITY.live ? 'realtime-badge' : ''}">${LIVE && CITY.live ? '실시간 · ' : ''}${asOf} 기준</span>${CITY.live ? '' : ' <small>(저장본)</small>'}</div>
-    ${LIVE || !f ? '지금' : hhmm(T) + ' 시뮬레이션 시각'} <span class="lv" style="color:${LVC[(LIVE || !f ? CITY : f).level]}">${(LIVE || !f ? CITY : f).level}</span> ${((LIVE || !f ? CITY : f).min / 1e4).toFixed(1)}~${((LIVE || !f ? CITY : f).max / 1e4).toFixed(1)}만 명${LIVE || !f ? '' : ` <small>(실제 지금 ${CITY.level})</small>`}<br>
-    <small>${f ? `오늘 ${h}시 예측: <b style="color:${LVC[f.level]}">${f.level}</b> ${(f.min / 1e4).toFixed(1)}~${(f.max / 1e4).toFixed(1)}만` : '예측 범위 밖'}</small>
-    <div class="bars">${CITY.fcst.map(x => `<i class="${x.t.slice(11, 13) === h ? 'now' : ''}" style="height:${Math.round(100 * x.max / mx)}%;background:${LVC[x.level]}"></i>`).join('')}</div>
-    <div class="hrs">${CITY.fcst.map(x => `<span>${x.t.slice(11, 13)}</span>`).join('')}</div>
-    <div class="alertmin">이탈 알림 기준 <b>${alertMin()}분</b> <small>(허가선 밖·보행로 막힘이 10분 넘으면 사장님 폰으로)</small></div>
-    <details class="src"><summary>데이터 출처 · 그 밖의 실시간 값</summary>
-      <ul>
-        <li>사당역 혼잡도·예측: 서울시 실시간 도시데이터 (${CITY.time.slice(11)})</li>
-        <li>가게 위치 후보(보라 점 ${RESTN ? RESTN.pts.length : ''}곳): 일반음식점 인허가 정보</li>
-        <li>보행 점 개수: 사당제1동 생활인구(금·토 시간대 평균) — 움직임은 연출</li>
-        <li>지하철 하차 ${CITY.sub?.off10 ?? '—'}명·버스 하차 ${CITY.bus?.off10 ?? '—'}명(10분), 음식·음료 결제 ${CITY.cmrcl?.food?.reduce((a, x) => a + (x.cnt || 0), 0) ?? '—'}건, ${CITY.weather?.temp ?? '—'}℃ ${CITY.weather?.pcpType ?? ''}, 재난문자 ${CITY.dst?.length || 0}건</li>
-      </ul></details>`;
-  Geo.sources();
-}
-setInterval(loadCity, 300000);
-const blockLine = L.polyline([], { color: '#ff9f1c', weight: 7, opacity: 0.85 }).addTo(map);
 
+function statusAt(t) {
+  const st = Object.fromEntries(STORES.map(s => [s.id, t >= 30 ? 'ok' : 'prep']));
+  for (const e of EVENTS) { if (e.t > t) break; const ids = e.s === '*' ? [] : [e.s];
+    for (const id of ids) st[id] = e.k === 'fix' ? 'ok' : e.k; }
+  return st;
+}
+
+function compliance(t) {
+  let total=0, bad=0;
+  for (let x=30;x<Math.min(t,360);x++) {
+    for (const v of Object.values(statusAt(x))) {
+      if (['closed','prep','gap'].includes(v)) continue;
+      total++;
+      if (v==='out'||v==='block') bad++;
+    }
+  }
+  const events=EVENTS.filter(e=>e.t<=t && e.s!=='*');
+  return {rate:total ? Math.round(1000*(1-bad/total))/10 : null,
+    self:events.filter(e=>e.k==='fix' && e.cam).length,
+    viol:events.filter(e=>['out','block'].includes(e.k) && !e.cont).length};
+}
+const gapMinutesAt = t => clamp(Math.floor(t)-310,0,4);
+const closedCountAt = t => Object.values(statusAt(t)).filter(v=>v==='closed').length;
+const visible = id => role==='council' || (role==='owner' && id==='B');
+function note(message) {
+  const box=$('#toasts');
+  box.textContent=message;
+  clearTimeout(note.timer);
+  note.timer=setTimeout(()=>box.textContent='',3600);
+}
+function anonNote() { note('구청에는 골목 집계만 공개합니다. 동의한 업소의 기록은 민원 처리에서 확인할 수 있습니다.'); }
+
+// Leaflet의 지도 좌표와 보행 점을 같은 축척으로 그린다.
+const map=L.map('map',{zoomControl:false,zoomSnap:.1,zoomDelta:.5,maxZoom:19});
+const coords=s=>[s.lat,s.lon];
+function fit() {
+  map.fitBounds(STORES.map(coords),{paddingTopLeft:[36,75],paddingBottomRight:[36,82],maxZoom:18,animate:false});
+}
+fit();
+const tiles=L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{
+  maxZoom:19,className:'darktiles',attribution:'© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
+});
+// 래스터 타일에 포함된 실제 상호도 구청에는 노출하지 않는다.
+const streetsOnly=L.layerGroup();
+streetsOnly.getAttribution=tiles.getAttribution.bind(tiles);
+map.createPane('roads').style.zIndex=250;
+function chooseBase() {
+  const anon=role==='gu';
+  (anon?tiles:streetsOnly).remove();
+  (anon?streetsOnly:tiles).addTo(map);
+}
+function drawRoads() {
+  const style={pane:'roads',interactive:false,opacity:1};
+  for(const r of ROADS) {
+    const main=r.n==='사당로30길';
+    const width=main?26:({primary:35,tertiary:17,residential:11,service:7})[r.h]||3;
+    L.polyline(r.g,{...style,weight:width,color:main?'#2d4156':'#25303e'}).addTo(streetsOnly);
+    if(width>8) L.polyline(r.g,{...style,weight:1,color:'#526174',dashArray:'6 6'}).addTo(streetsOnly);
+  }
+}
+$('#home').onclick=fit;
+$('#plus').onclick=()=>map.zoomIn(.5);
+$('#minus').onclick=()=>map.zoomOut(.5);
+const layers={};
+for (const id of ['restaurants','noise','fov','traffic']) {
+  const check=$('#'+id), layer=layers[id]=L.layerGroup();
+  check.onchange=()=>{ if(check.checked) layer.addTo(map); else layer.remove();
+    if(id==='noise') $('.slip').hidden=!check.checked;
+  };
+  check.onchange();
+}
+const pole=[37.47824,lonAt(37.47824)];
+const arc=Array.from({length:41},(_,i)=>{
+  const a=(i-20)*.024;
+  return [pole[0]+.00194*Math.cos(a),pole[1]+.00244*Math.sin(a)];
+});
+L.polygon([pole,...arc],{color:'#c1d6ed',dashArray:'6 5',weight:1.4,fillOpacity:.14,interactive:false}).addTo(layers.fov);
+L.marker(pole,{interactive:false,keyboard:false,icon:L.divIcon({className:'pole',iconSize:[32,32],
+  html:'<svg class="icon"><use href="#camera"/></svg><b>전봇대 01</b>'})}).addTo(layers.fov);
+const markers=new Map();
+const colors={ok:'#66c397',out:'#ed7166',late:'#ed7166',block:'#efb755',gap:'#b59adc',closed:'#7cabe7',unknown:'#ccd4de',prep:'#9facbd',empty:'#9facbd'};
+function makePins() {
+  for(const marker of markers.values()) marker.remove();
+  markers.clear();
+  for(const s of STORES) {
+    const named=visible(s.id), inView=!!NAMES[s.id], label=NAMES[s.id]||s.name;
+    const icon=L.divIcon({className:'shop',iconSize:[28,28],html:
+      `<div class="pin${named&&inView?'':' outside'}">${named?s.id:''}</div>`+
+      (named&&inView?`<span class="pinlabel ${s.side<0?'left':''}">${label}</span>`:'')});
+    const marker=L.marker(coords(s),{icon,title:named?label:''}).addTo(map);
+    marker.getElement().setAttribute('aria-label',named?label:'익명 점포');
+    marker.on('click',()=>{
+      if(role==='gu') return anonNote();
+      if(!visible(s.id)) return note('다른 점포의 정보는 비공개입니다.');
+      if(!inView) return note(label+' · 전봇대 01 시야 밖');
+      selectStore(s.id);
+    });
+    markers.set(s.id,marker);
+  }
+}
+function paintPins() {
+  const st=statusAt(T);
+  for(const [id,m] of markers) {
+    if(!visible(id) || !NAMES[id]) continue;
+    const v=['closed','gap','prep'].includes(st[id]) ? st[id] : scene?.zones.find(z=>z.id===id)?.status || st[id];
+    m.getElement().style.setProperty('--status',colors[v]);
+    m.getElement().classList.toggle('selected',focusId===id);
+  }
+}
 // ---------- 생활인구 → 보행자 수 ----------
 let POP = null, ROADS = [];
 const popAt = t => { if (!POP) return null; const h = (18 + Math.floor(t / 60)) % 24, h2 = (h + 1) % 24, f = (t % 60) / 60;
-  const a = POP[h] || POP[4], b = POP[h2] || POP[4]; return { fs: a.fri_sat + (b.fri_sat - a.fri_sat) * f, base: POP[4].fri_sat }; };
+  if (!POP[h]) return null; const a = POP[h], b = POP[h2] || POP[4]; return { fs: a.fri_sat + (b.fri_sat - a.fri_sat) * f, base: POP[4].fri_sat }; };
 const cv = $('#walkers'), ctx = cv.getContext('2d');
 let walkers = [];
 function resize() { const r = cv.getBoundingClientRect(), d = devicePixelRatio || 1; cv.width = r.width * d; cv.height = r.height * d; ctx.setTransform(d, 0, 0, d, 0, 0); }
@@ -165,281 +204,626 @@ function stepWalker(w, dt) {
   a = g[w.seg]; b = g[w.seg + 1]; return [a[0] + (b[0] - a[0]) * w.f, a[1] + (b[1] - a[1]) * w.f];
 }
 
-// ---------- 시계 ----------
-let T = 200, playing = true, last = performance.now(), fired = 0, LIVE = false, spawnAcc = 0;
-const nowT = () => { const d = new Date(Date.now() + (9 * 60 + new Date().getTimezoneOffset()) * 60000); let m = d.getHours() * 60 + d.getMinutes() - 18 * 60; if (m < -360) m += 1440; return m; };
-function setLive(on) { LIVE = on; $('#liveBtn').classList.toggle('on', on); document.body.classList.toggle('livemode', on);
-  if (on) { playing = false; $('#play').textContent = '▶'; T = Math.max(0, Math.min(600, nowT())); slider.value = T; rebuild(); loadCity(); } drawCity(); }
-const slider = $('#slider'), speedSel = $('#speed');
-$('#liveBtn').onclick = () => setLive(!LIVE);
-$('#play').onclick = () => { if (LIVE) setLive(false); playing = !playing; $('#play').textContent = playing ? '❚❚' : '▶'; };
-slider.oninput = () => { if (LIVE) setLive(false); T = +slider.value; rebuild(); };
 
-const intro = $('#intro'), introKey = 'nightlog-intro-dismissed';
-try { intro.hidden = localStorage.getItem(introKey) === '1'; } catch { intro.hidden = false; }
-function dismissIntro() {
-  intro.hidden = true;
-  try { localStorage.setItem(introKey, '1'); } catch { /* 저장이 막혀도 이번 화면에서는 닫는다. */ }
+new ResizeObserver(()=>{map.invalidateSize();resize();}).observe($('#mapwrap'));
+$('#pedestrians').onchange=()=>cv.hidden=!$('#pedestrians').checked;
+let spawnAcc=0;
+function walk(dt) {
+  if(!ROADS.length || cv.hidden) return;
+  const p=popAt(T);
+  const target=LIVE && CITY ? Math.min(650,Math.round((CITY.min+CITY.max)/80)) :
+    p ? Math.round(650*p.fs/Math.max(...Object.values(POP).map(v=>v.fri_sat))) : 0;
+  while(walkers.length<target) walkers.push(newWalker(LIVE&&Math.random()<.5));
+  walkers.length=target;
+  if(LIVE && CITY) {
+    spawnAcc+=dt*((CITY.sub?.off10||0)+(CITY.bus?.off10||0))*.015/1000;
+    while(spawnAcc>=1 && walkers.length) {spawnAcc--;walkers[Math.floor(Math.random()*target)]=newWalker(true);}
+  }
+  ctx.clearRect(0,0,cv.width,cv.height);
+  for(const w of walkers) {
+    const pt=map.latLngToContainerPoint(stepWalker(w,dt));
+    ctx.beginPath();ctx.fillStyle=w.born?'#afc8ee':'#dbe4eea6';ctx.arc(pt.x,pt.y,1.65,0,7);ctx.fill();
+  }
 }
-$('#introClose').onclick = dismissIntro;
-$('#introScene').onclick = async () => {
-  const event = EVENTS.find(e => hhmm(e.t) === '21:43' && e.cam);
-  if (!event) return;
-  setLive(false); playing = false; $('#play').textContent = '▶';
-  T = event.t; slider.value = T; $('#clock').textContent = hhmm(T);
-  document.querySelector('[data-role="council"]').click();
-  await openCam(event);
-  dismissIntro();
+
+// 열린데이터. 원문 객체를 보관해 구청 리포트에도 그대로 넘긴다.
+async function readJSON(path) {
+  try {
+    const res=await fetch(path,{signal:AbortSignal.timeout(5000)});
+    if(res.ok) return await res.json();
+  } catch { /* 저장본 또는 빈 상태로 표시 */ }
+  return null;
+}
+const streets={OC3CL200118:'남부순환로257가길',V02Q1940194:'동작대로13길'};
+const street=s=>streets[s.serial]||s.dong||'인근 센서';
+const range=nums=>[...new Set([Math.min(...nums),Math.max(...nums)])].join('~');
+const sensors=()=>SDOT?.sensors?.filter(s=>Number.isFinite(s.noise_avg))||[];
+const source=d=>d?.live?'실시간':'저장본';
+const node=(tag,value)=>{const el=document.createElement(tag);el.textContent=value;return el;};
+function noiseMap() {
+  layers.noise.clearLayers();
+  $('#sensors').replaceChildren();
+  for(const s of sensors()) {
+    const btn=node('button',street(s));
+    btn.append(node('b',s.noise_avg+' dB'));
+    $('#sensors').append(btn);
+    if(!Number.isFinite(s.lat)||!Number.isFinite(s.lon)) {btn.disabled=true;continue;}
+    const pos=[s.lat,s.lon];
+    L.marker(pos,{icon:L.divIcon({className:'meter',iconSize:[72,28],html:'▥　'+s.noise_avg+' dB'})})
+      .bindTooltip(node('span',street(s))).addTo(layers.noise);
+    btn.onclick=()=>map.setView(pos,18);
+  }
+  const values=Object.values(SDOT?.baseline?.by_hour||{});
+  $('#baseline').textContent=values.length?'기준선 '+range(values)+' dB':'기준선 자료 없음';
+}
+function trafficMap() {
+  layers.traffic.clearLayers();
+  for(const link of CITY?.traffic?.links||[]) {
+    if(link.g?.length>1) L.polyline(link.g,{weight:4,opacity:.8,color:({'원활':colors.ok,'서행':colors.block,'정체':colors.out})[link.idx]||colors.empty})
+      .bindTooltip(node('span',`${link.road} ${link.idx} ${link.spd}km/h · ${source(CITY)}`)).addTo(layers.traffic);
+  }
+  EXIT_SPOTS=(CITY?.exits||[]).map(e=>nearestOnRoads(e.lat,e.lon)).filter(Boolean);
+}
+async function fetchSources() {
+  const [city,sdot]=await Promise.all(['citydata','sdot'].map(k=>readJSON('/api/'+k)));
+  if(city?.live && city.level) {CITY=city;trafficMap();scheduleAlerts();}
+  if(sdot?.live && sdot.sensors?.length) {SDOT={...sdot,baseline:sdot.baseline||SDOT?.baseline};noiseMap();}
+  refresh();
+}
+async function startData() {
+  const files=['citydata_snapshot','sdot_snapshot','last_train_snapshot','night_sales_snapshot','sadang_pop','sadang_restaurants','roads_lite'];
+  [CITY,SDOT,TRAINS,SALES,POP,RESTN,ROADS]=await Promise.all(files.map(f=>readJSON('data/'+f+'.json')));
+  ROADS ||= [];
+  drawRoads();
+  for(const [lat,lon] of RESTN?.pts||[]) L.circleMarker([lat,lon],{radius:2.7,color:'#ba9de6',stroke:false,fillOpacity:.72,interactive:false}).addTo(layers.restaurants);
+  scheduleAlerts();
+  noiseMap();trafficMap();refresh();
+  await fetchSources();
+  setInterval(fetchSources,300000);
+}
+function stamp(d) {
+  if(!d) return '자료 없음';
+  const fetched=d.fetched?.endsWith('Z')?new Date(Date.parse(d.fetched)+9*3600000).toISOString().slice(0,16).replace('T',' '):d.fetched;
+  return [source(d),d.time,fetched&&fetched+' 수집'].filter(Boolean).join(' · ');
+}
+function renderData() {
+  const c=cityNow(), p=popAt(T), count=p?Math.round(p.fs).toLocaleString('ko-KR')+'명':'—';
+  $('#cityLv').textContent=c?.level||'—';
+  $('#cityLv').style.color=alertMin()===1?colors.block:colors.ok;
+  $('#cityRange').textContent=c?`${(c.min/10000).toFixed(1)}~${(c.max/10000).toFixed(1)}만 명`:'';
+  $('#pop').textContent=LIVE && CITY ? `${source(CITY)} · 사당역 10분 하차 ${(CITY.sub?.off10||0)+(CITY.bus?.off10||0)}명 · 보행 점은 연출` :
+    `사당제1동 생활인구 ${count} · 금·토 시간대 평균 보간 · 보행 점은 연출`;
+  if(role==='gu') return;
+  const train=(line,dir)=>TRAINS?.trains?.find(t=>t.line===line+'호선'&&t.dir===dir&&t.dow==='평일')?.last||'—';
+  const rows=sensors(), values=rows.map(s=>s.noise_avg);
+  const data=[
+    ['혼잡도',c?.level,`${source(CITY)}${c!==CITY?' 예측':''} · 이탈 알림 ${alertMin()===1?'3분 → 1분 자동 단축':'기본 3분'}`,'서울시 실시간 도시데이터 · OA-21285',stamp(CITY)],
+    ['생활인구',count,'금·토 00~03시 단속 공백 보강','서울 생활인구 행정동 · OA-23016','저장본 · 2026년 11월 금·토 평균'],
+    ['평일 막차',`2호선 ${train(2,'내선')} · ${train(2,'외선')}`,`4호선 ${train(4,'상행')} · ${train(4,'하행')} 이후 철수 확인`,TRAINS?.source,stamp(TRAINS)],
+    ['거리 소음',values.length?range(values)+' dB':'—',rows.map(s=>street(s)+' '+s.noise_avg).join(' · ')+' · 개별 업소 측정 아님',SDOT?.source,stamp(SDOT)],
+    ['추정매출',SALES?`야간 ${(SALES.night_share_pub*100).toFixed(1)}%`:'—','호프·간이주점 21~06시 · 분기 상권 추정',SALES?.source,stamp(SALES)],
+    ['일반음식점 인허가',RESTN?.pts?RESTN.pts.length+'곳':'—','사당1동 주변 실위치와 관제 대상 대조',RESTN?.source,stamp(RESTN)]
+  ];
+  const grid=$('.sources'), sheet=$('#citations');
+  grid.replaceChildren();sheet.replaceChildren();
+  for(const [label,value,explain,origin,date] of data) {
+    const cell=node('div',''),row=node('p','');
+    cell.append(node('b',label),node('strong',value||'—'),node('small',explain));
+    row.append(node('b',label),node('span',origin||'—'),node('small',date));
+    grid.append(cell);sheet.append(row);
+  }
+}
+function renderDistrict() {
+  if(role!=='gu') return;
+  const comp=compliance(T);
+  const state={
+    timeLabel:timeLabel(),dateLabel:'2026년 12월 18일 금요일',live:LIVE,storeCount:STORES.length,
+    complianceRate:comp.rate,selfFixed:comp.self,violations:comp.viol,gapMinutes:gapMinutesAt(T),
+    closedCount:closedCountAt(T),pop:POP,city:CITY,sdot:SDOT,sales:SALES,trains:TRAINS,
+    alertMin:alertMin(),alertBaseMin:3,chainOk:!tampered&&lastVerifyOk,chainCount:chain.length,
+    chainHash:anchor?anchor.slice(0,4)+'…'+anchor.slice(-4):'—'
+  };
+  const root=$('#districtReport');
+  if(window.DistrictReport?.render) window.DistrictReport.render(root,state);
+  else root.textContent=`사당1동 익명 집계 · 준수율 ${comp.rate??'—'}% · 자진 시정 ${comp.self}건 · 철수 ${state.closedCount}곳`;
+}
+
+// 메인 CCTV는 Geo의 수학 함수만 사용한다. 민원 다이얼로그의 Geo.mount 상태와 분리한다.
+const video=$('#stageVid'), canvas=$('#stageOv'), context=canvas.getContext('2d');
+const sceneSelect=$('#sceneSelect'), seek=$('#stageSeek');
+const labels={ok:'정상',out:'이탈',block:'침범',unknown:'경계',late:'마감 잔류',empty:'대상 없음'};
+let scene=null, focusId=null, sceneKey='', sceneGen=0, held=null;
+const clips=()=>EVENTS.filter(e=>e.cam && visible(e.s));
+const normal={t:0,s:'B',k:'fix',cam:{v:'alley_pocha_fix',mode:'ok'}};
+function buildCards() {
+  sceneSelect.replaceChildren();
+  for(const e of clips()) {
+    const title=e.cam.closed?'마감 후 잔류':NAMES[e.s]+' '+({fix:'자진 시정',closed:'철수',block:'보행로 침범',out:'이탈'})[e.k];
+    sceneSelect.add(new Option(hhmm(e.t)+' '+title,e.cam.v));
+  }
+  $('.tags').replaceChildren();
+  if(role==='gu') return;
+  for(const id of IDS) {
+    const b=document.createElement('button');
+    if(!visible(id)) {b.disabled=true;b.textContent='타 점포 비공개';}
+    else {
+      b.dataset.store=id;
+      b.innerHTML=`<b><i>${id}</i>${NAMES[id]}</b><span>분석 중</span><strong></strong>`;
+      b.onclick=()=>selectStore(focusId===id?null:id);
+    }
+    $('.tags').append(b);
+  }
+}
+function selectStore(id) {
+  if(role==='gu') return;
+  focusId=role==='owner'?'B':id;
+  held=null;
+  $('#all').disabled=role==='owner';
+  $('#all').classList.toggle('on',!focusId);
+  $('#focus').classList.toggle('on',!!focusId);
+  canvas.classList.toggle('editing',!!focusId);
+  for(const card of $('.tags').children) card.setAttribute('aria-pressed',String(card.dataset.store===focusId));
+  syncInputs();
+  drawStage(true);
+  paintPins();
+}
+$('#all').onclick=()=>selectStore(null);
+$('#focus').onclick=()=>selectStore(focusId||scene?.g.default_store||'B');
+sceneSelect.onchange=()=>{
+  const e=clips().find(e=>e.cam.v===sceneSelect.value);
+  if(e) jump(e);
 };
+function stopStage() {
+  sceneGen++;scene=null;sceneKey='';held=null;
+  video.onloadedmetadata=null;video.onerror=null;
+  video.pause();video.removeAttribute('src');video.load();
+  canvas.width=0;
+  $('#storeDetailBar').hidden=true;
+  for(const id of ['preview','precision','stageTime','stageNote']) $('#'+id).textContent='';
+}
+async function loadScene() {
+  if(role==='gu') return;
+  const current=clips().findLast(e=>e.t<=T);
+  const e=current||normal, key=current?e.cam.v:'before';
+  if(sceneKey===key) return;
+  stopStage();
+  const gen=sceneGen;
+  sceneKey=key;
+  sceneSelect.querySelector('option[value="before"]')?.remove();
+  if(!current) sceneSelect.add(new Option('첫 사건 전 · 정상 예시','before',false,true),0);
+  sceneSelect.value=key;
+  $('#stageNote').hidden=false;
+  $('#stageNote').textContent='영상 불러오는 중';
+  for(const b of document.querySelectorAll('.tags [data-store]')) {
+    b.querySelector('span').textContent='분석 중';
+    b.querySelector('strong').textContent='';
+  }
+  try {
+    const next=await Geo.load(e,async()=>null);
+    if(gen!==sceneGen||role==='gu') return;
+    if(!next.zones) throw Error('판정 데이터 없음');
+    scene=next;
+    seek.max=scene.m.frames.length-1;
+    video.onloadedmetadata=()=>{
+      if(gen!==sceneGen) return;
+      // 첫 컷은 변화 전, 중간 컷부터 선택한 사건의 실제 장면이다.
+      video.currentTime=Math.floor(scene.m.frames.length/2)/scene.m.fps;
+      $('#stageNote').hidden=!!current;
+      $('#stageNote').textContent=current?'':'첫 사건 전 · 정상 예시';
+      if(current) video.play().catch(()=>{});
+      else video.pause();
+      drawStage(true);
+    };
+    video.onerror=()=>{if(gen===sceneGen){$('#stageNote').hidden=false;$('#stageNote').textContent='영상 재생 불가';}};
+    video.src='media/'+e.cam.v+'.mp4';
+    selectStore(focusId);
+  } catch {
+    if(gen===sceneGen) {$('#stageNote').textContent='판정 자료를 불러올 수 없습니다.';sceneKey='';}
+  }
+}
+const fmt=s=>pad(Math.floor(s/60))+':'+(s%60).toFixed(1).padStart(4,'0');
+video.onplay=video.onpause=()=>$('#stagePlay').textContent=video.paused?'▶':'Ⅱ';
+$('#stagePlay').onclick=()=>{if(scene) video.paused?video.play().catch(()=>{}):video.pause();};
+seek.oninput=()=>{if(scene){video.pause();video.currentTime=+seek.value/scene.m.fps;drawStage(true);}};
+function judgeFrame(index) {
+  const {g,m,e,zones}=scene;
+  for(const z of zones) z.items=[];
+  for(const item of m.frames[index]) {
+    if(item.c==='person') continue;
+    const p=item.foot||[(item.b[0]+item.b[2])/2,item.b[3]];
+    const q=Geo.project(g.H_img2ground,p);
+    if(!q || !Geo.measure(p,g.ground_poly).inside) continue;
+    const z=zones.find(({assign_bounds_m:[l,b,r,t]})=>q[0]>=l&&q[0]<=r&&q[1]>=b&&q[1]<=t);
+    if(z&&visible(z.id)) z.items.push(item);
+  }
+  const pixels=[];
+  for(const z of zones) {
+    if(!visible(z.id)) continue;
+    z.items.sort((a,b)=>a.id-b.id);
+    z.results=Geo.judge({...z,g,e}).map((o,i)=>{
+      const {inside,cm}=Geo.measure(o.q,z.zone);
+      pixels.push(Geo.pixelCm(g,o.p,o.q,1));
+      return {...o,item:z.items[i],cm:inside?-cm:cm};
+    });
+    z.status=['late','block','out','unknown','ok'].find(v=>z.results.some(o=>o.v===v))||'empty';
+    const peak=z.results.length?Math.max(...z.results.map(o=>o.cm)):null;
+    const b=$('.tags [data-store="'+z.id+'"]');
+    b.style.setProperty('--status',colors[z.status]);
+    b.querySelector('span').textContent=labels[z.status];
+    b.querySelector('strong').textContent=peak===null?'—':signed(peak)+' cm';
+    if(z.id===focusId) {
+      const item=z.results.filter(o=>o.v===z.status).sort((a,b)=>b.cm-a.cm)[0];
+      const action=['late','block','out'].includes(z.status)?' · 안으로 옮겨 주세요.':'';
+      const summary=item?.label.replace(/ \(±\d+cm\)/,'')||'판정 대상 없음';
+      $('#preview').textContent=`🔔 나이트로그 [${z.short}] ${summary}${action}`;
+    }
+  }
+  pixels.sort((a,b)=>a-b);
+  const i=Math.floor(pixels.length/2), median=pixels.length%2?pixels[i]:(pixels[i-1]+pixels[i])/2;
+  $('#precision').textContent=(Number.isFinite(median)?'1px ≈ '+median.toFixed(1)+'cm':'거리 미산정')+' · 축척 ±'+g.scale.uncertainty_pct+'%';
+  paintPins();
+}
+const signed=n=>(n>0?'+':'')+n;
+function drawStage(force=false) {
+  if(!scene||role==='gu'||video.readyState<1) return;
+  const {m,g,zones}=scene, index=Math.min(m.frames.length-1,Math.floor(video.currentTime*m.fps));
+  const w=canvas.clientWidth,h=canvas.clientHeight,d=devicePixelRatio||1;
+  if(!w||!h) return;
+  const tc=fmt(video.currentTime)+' / '+fmt(video.duration);
+  if($('#stageTime').textContent!==tc) $('#stageTime').textContent=tc;
+  if(!force&&scene.frame===index&&canvas.width===Math.round(w*d)&&canvas.height===Math.round(h*d)) return;
+  scene.frame=index;seek.value=index;
+  judgeFrame(index);
+  canvas.width=Math.round(w*d);canvas.height=Math.round(h*d);
+  const c=context;
+  c.scale(d,d);c.lineJoin='round';
+  const xy=([x,y])=>[x*w,y*h];
+  const project=p=>xy(Geo.project(g.H_ground2img,p));
+  const dot=([x,y],color,r)=>{
+    c.beginPath();c.arc(x,y,r,0,7);c.fillStyle=color;c.fill();c.strokeStyle='#101720';c.lineWidth=1.2;c.stroke();
+  };
+  const path=(points,stroke,fill)=>{
+    c.beginPath();
+    points.map(project).forEach(([x,y],i)=>i?c.lineTo(x,y):c.moveTo(x,y));
+    if(fill) {c.closePath();c.fillStyle=fill;c.fill();}
+    c.strokeStyle=stroke;c.lineWidth=1.6;c.stroke();
+  };
+  const badges=[];
+  for(const z of zones) {
+    if(!visible(z.id)) continue;
+    const active=focusId===z.id;
+    c.globalAlpha=focusId && !active ? .22 : 1;
+    path(z.zone,'#58dc92','#58dc921c');
+    c.setLineDash([7,5]);path(z.walk,'#ff796b');c.setLineDash([]);
+    if(focusId&&!active) continue;
+    for(const o of z.results) {
+      const color=colors[o.v];
+      dot(xy(o.p),color,3);
+      if(o.v==='ok'&&!active) continue;
+      const [x,y,r,b]=o.item.b;
+      c.strokeStyle=color;c.lineWidth=1.6;
+      c.strokeRect(x*w,y*h,(r-x)*w,(b-y)*h);
+      if(o.v!=='ok'||active) badges.push({x:(z.store_side==='left'?r:x)*w,y:(y+b)*h/2,
+        dir:z.store_side==='left'?1:-1,color,text:`${active?o.num:z.id} ${signed(o.cm)}cm`,priority:o.v!=='ok'});
+    }
+  }
+  c.globalAlpha=1;
+  const taken=[], size=w<480?10:12, height=size+8;
+  c.font=`bold ${size}px Consolas,monospace`;c.textBaseline='middle';c.textAlign='center';
+  for(const tag of badges.sort((a,b)=>b.priority-a.priority)) {
+    const {x,y,dir,color,text}=tag,bw=c.measureText(text).width+12;
+    let left,top,found=false;
+    for(const direction of [dir,-dir]) {
+      left=clamp(direction===1?x+12:x-12-bw,2,w-bw-2);
+      for(let step=0;step<32;step++) {
+        top=y-height/2+Math.ceil(step/2)*(step%2?1:-1)*(height+3);
+        if(top<1||top+height>h-1||taken.some(t=>Math.abs(t.y-top)<height+2&&left<t.x+t.w+2&&left+bw+2>t.x)) continue;
+        found=true;break;
+      }
+      if(found) break;
+    }
+    if(!found) continue;
+    taken.push({x:left,y:top,w:bw});
+    c.strokeStyle=color;c.beginPath();c.moveTo(x,y);c.lineTo(left+bw/2,top+height/2);c.stroke();
+    c.fillStyle=color;c.fillRect(left,top,bw,height);c.fillStyle='#101720';c.fillText(text,left+bw/2,top+height/2);
+  }
+  if(focusId) focused().zone.forEach(p=>dot(project(p),'#58dc92',5));
+}
+const focused=()=>scene?.zones.find(z=>z.id===focusId);
+function syncInputs() {
+  const z=focused();
+  $('#storeDetailBar').hidden=!z;
+  if(!z) return;
+  $('#depth').value=z.edited?'':Number(z.depth.toFixed(2));
+  $('#depth').placeholder='직접';
+  $('#clearance').value=Number(z.clear.toFixed(2));
+}
+for(const input of [$('#depth'),$('#clearance')]) {
+  input.oninput=()=>{
+    const z=focused();
+    if(!z||!input.validity.valid||!Number.isFinite(input.valueAsNumber)) return;
+    const depth=input.id==='depth';
+    const next=Geo.scenario({zone:z},scene.e.cam.mode,depth?input.valueAsNumber:z.depth,depth?z.clear:input.valueAsNumber);
+    Object.assign(z,depth?{...next,edited:false}:{walk:next.walk,clear:next.clear});
+    drawStage(true);
+  };
+  input.onchange=syncInputs;
+}
+$('#resetZone').onclick=()=>{
+  const z=focused();
+  if(z) {Object.assign(z,Geo.scenario({zone:z},scene.e.cam.mode),{edited:false});syncInputs();drawStage(true);}
+};
+function pointer(ev) {
+  const r=canvas.getBoundingClientRect();
+  return [(ev.clientX-r.left)/r.width,(ev.clientY-r.top)/r.height];
+}
+canvas.onpointerdown=ev=>{
+  const z=focused();
+  if(!z) return;
+  const [x,y]=pointer(ev);
+  const ds=z.zone.map(p=>{
+    const [a,b]=Geo.project(scene.g.H_ground2img,p);
+    return Math.hypot((a-x)*canvas.clientWidth,(b-y)*canvas.clientHeight);
+  });
+  if(Math.min(...ds)>18) return;
+  held={id:ev.pointerId,index:ds.indexOf(Math.min(...ds))};
+  canvas.setPointerCapture(ev.pointerId);ev.preventDefault();
+};
+canvas.onpointermove=ev=>{
+  if(held?.id!==ev.pointerId) return;
+  const z=focused(),p=Geo.project(scene.g.H_img2ground,pointer(ev));
+  const [l,b,r,t]=scene.g.bev_extent_m;
+  if(!p||p[0]<l||p[1]<b||p[0]>r||p[1]>t) return;
+  const poly=z.zone.slice();poly[held.index]=p;
+  const turns=poly.map(([x,y],i)=>{
+    const [a,b]=poly[(i+1)%4],[u,v]=poly[(i+2)%4];
+    return (a-x)*(v-y)-(b-y)*(u-x);
+  });
+  if(turns.some(n=>n*turns[0]<=0)) return;
+  z.zone=poly;z.edited=true;syncInputs();drawStage(true);
+};
+canvas.onlostpointercapture=()=>held=null;
 
-let role = 'gu';
-document.body.dataset.role = role;
-document.querySelectorAll('.roles button').forEach(b => b.onclick = () => {
-  document.querySelectorAll('.roles button').forEach(x => x.classList.toggle('on', x === b)); role = b.dataset.role;
-  document.body.dataset.role = role; document.body.classList.toggle('anon', role === 'gu'); document.body.classList.toggle('ownerphone', role === 'owner'); if (role === 'owner' && $('#cam').open) $('#cam').close(); rebuild();
-});
-const visible = e => role === 'owner' ? (e.s === 'B' && (e.push || e.k === 'closed')) || (e.s === '*' && e.k === 'warn') : true; // 사장님은 화면 대신 폰 알림만
-
-function statusAt(t) {
-  const st = Object.fromEntries(STORES.map(s => [s.id, t >= 30 ? 'ok' : 'prep']));
-  for (const e of EVENTS) { if (e.t > t) break; const ids = e.s === '*' ? [] : [e.s];
-    for (const id of ids) st[id] = e.k === 'fix' ? 'ok' : e.k; }
-  return st;
-}
-const COLORS = { prep: '#3a4256', ok: '#3ddc84', out: '#ff4d4f', block: '#ff9f1c', gap: '#8a94a6', closed: '#4c8dff' };
-function paintPins() {
-  const st = statusAt(T);
-  STORES.forEach(s => { const el = document.getElementById('pin-' + s.id); if (!el) return;
-    const c = st[s.id]; el.style.background = COLORS[c]; el.classList.toggle('pulse', c === 'out' || c === 'block');
-    zones[s.id].setStyle({ color: c === 'out' ? '#ff4d4f' : '#3ddc84' }); });
-  const d = S.D; blockLine.setLatLngs(st.D === 'block' ? [[d.lat - 0.00006, lonAt(d.lat)], [d.lat + 0.00006, lonAt(d.lat)]] : []);
-  // KPI
-  const vals = Object.values(st), n = k => vals.filter(v => v === k).length;
-  let html;
-  if (role === 'gu') { const c = compliance(T); html = [[c.rate == null ? '—' : c.rate + '%', '골목 준수율'], [c.self + '/' + c.viol, '자진 시정 / 이탈'], [n('closed') + '/8', '철수 완료']]; }
-  else if (role === 'council') html = [[n('prep') ? '영업 전' : n('ok') + n('out') + n('block') + n('gap'), n('prep') ? '18:30 야장 시작' : '운영 중'], [n('out') + n('block'), '지금 확인 필요'], [n('closed') + '/8', '철수 완료']];
-  else if (role === 'owner') html = [[{ prep: '영업 전', ok: '정상', out: '이탈', closed: '철수', block: '막힘', gap: '공백' }[st.B], 'B포차 지금'], [T >= 236 ? '13분' : T >= 223 ? '진행 중' : '0분', '오늘 이탈 시간'], [T >= 368 ? '00:08' : '—', '철수 시각']];
-  $('#kpis').innerHTML = html.map(([b, s]) => `<div class="kpi"><b>${b}</b><span>${s}</span></div>`).join('');
-  $('#feedTitle').textContent = { gu: '골목 현황 (구청 — 업소 익명)', council: '실시간 이벤트 (상인회 협의체)', owner: 'B포차 사장님 휴대폰 알림' }[role];
-}
-
-// ---------- 이벤트 피드·토스트 ----------
-// 구청 화면은 업소를 특정하지 않는다 — 숫자만
-const ANON = { A: '업소 1', B: '업소 2', C: '업소 3', D: '업소 4', E: '업소 5', F: '업소 6', G: '업소 7', H: '업소 8' };
-const sname = id => role === 'gu' ? '사당로30길 업소 1곳' : S[id].name;
-function evLabel(e) { return `${e.s === '*' ? '전체' : sname(e.s)} · ${KLABEL[e.k]}`; }
-function compliance(t) { // 운영 시간(분) 중 정상 비율, 이탈 건수와 자진 시정 건수
-  let tot = 0, bad = 0; for (let x = 30; x <= Math.min(t, 360); x += 2) { const st = statusAt(x); for (const v of Object.values(st)) { if (v === 'closed' || v === 'prep') continue; tot++; if (v === 'out' || v === 'block') bad++; } }
-  const ev = EVENTS.filter(e => e.t <= t && e.s !== '*'); const viol = ev.filter(e => (e.k === 'out' || e.k === 'block') && !e.cont).length; // 같은 이탈의 후속 단계는 한 번만 센다
-  const self = ev.filter((e, i) => e.k === 'fix' && /시정|확보/.test(e.m)).length;
-  return { rate: tot ? Math.round(1000 * (1 - bad / tot)) / 10 : null, viol, self }; }
-function pushItem(e) {
-  const li = document.createElement('li'); li.className = 'push ' + e.k;
-  li.innerHTML = `<div class="ph"><span>🌙 나이트로그</span><span>${e.live ? e.at : hhmm(e.t)}</span></div>${e.pm || evMsg(e).replace(' → 사장님 폰 알림', '. 지금 들이면 \'자진 시정\'으로 남아요.')}${e.k === 'closed' ? '<button class="small" onclick="document.querySelector(\'#report\').click()">리포트 보기</button>' : ''}`;
-  return li;
-}
-function feedItem(e) {
-  if (role === 'owner') return pushItem(e);
-  const li = document.createElement('li'); li.className = e.k; li.tabIndex = 0;
-  li.innerHTML = `<b>${e.live ? e.at : hhmm(e.t)}</b> ${e.live ? '<span class="live">실시간</span> 사당역' : evLabel(e)}<small>${evMsg(e)}${e.cam ? ' · 눌러서 CCTV 판정 보기' : ''}</small>`;
-  li.onclick = li.onkeydown = ev => { if (ev.type === 'keydown' && ev.key !== 'Enter') return; if (role === 'gu') return anonNote(); e.cam ? openCam(e) : e.s !== '*' && openStore(e.s); };
-  return li;
-}
-function toast(e) {
-  if (role === 'owner' && !visible(e)) return;
-  const d = document.createElement('div'); d.className = 'toast ' + e.k; d.innerHTML = `🔔 <b>${e.live ? e.at : hhmm(e.t)}</b> ${e.live ? '<span class="live">실시간</span>' : evLabel(e)} — ${evMsg(e)}`;
-  d.onclick = () => { if (role === 'owner') { d.remove(); return; } if (role === 'gu') { anonNote(); d.remove(); return; } e.cam ? openCam(e) : e.s !== '*' && openStore(e.s); d.remove(); };
-  $('#toasts').prepend(d); setTimeout(() => d.remove(), 6000);
-  if (e.s !== '*' && role !== 'gu') map.panTo([S[e.s].lat, S[e.s].lon], { animate: true });
-}
-function rebuild() {
-  $('#feed').innerHTML = ''; fired = 0; $('#toasts').innerHTML = ''; frame.h = null;
-  for (const e of EVENTS) { if (e.t > T) break; fired++; if (visible(e)) $('#feed').prepend(feedItem(e)); }
-  LIVE_EV.slice().reverse().forEach(e => $('#feed').prepend(feedItem(e)));
-  paintPins(); rebuildChain();
-}
-
-// ---------- 해시 체인 ----------
-let chain = [], anchor = null, tampered = false, phone = [];
+// 시연용 서버 기록과 폰 사본을 분리한다. 역할 전환은 검증 상태를 초기화하지 않는다.
+let chain=[],phone=[],anchor=null,tampered=false,lastVerifyOk=true,badIndex=-1,chainGen=0,recordKey='';
 const sha = async s => [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s)))].map(b => b.toString(16).padStart(2, '0')).join('');
-let chainGen = 0;
-async function rebuildChain() {
-  const gen = ++chainGen;
-  const recs = EVENTS.filter(e => e.t <= T && e.s !== '*').map(e => ({ t: hhmm(e.t), store: e.s, kind: e.k, note: evMsg(e) }));
-  let prev = '0'.repeat(64); const next = [];
-  for (const r of recs) { const h = await sha(prev + JSON.stringify(r)); next.push({ r, h, prev }); prev = h; }
-  if (gen !== chainGen) return; // 시계를 빠르게 끌면 이전 계산이 늦게 끝나 체인을 섞던 문제 방지
-  chain = next;
-  anchor = chain.length ? chain.at(-1).h : null; phone = chain.map(c => c.h); tampered = false; drawChain();
+const zero='0'.repeat(64);
+async function hashes(records) {
+  let prev=zero;
+  const next=[];
+  for(const r of records) {
+    const h=await sha(prev+JSON.stringify(r));
+    next.push({r,prev,h});prev=h;
+  }
+  return next;
 }
-function drawChain(bad = -1) {
-  $('#chain').innerHTML = chain.slice().reverse().map((c, ri) => { const i = chain.length - 1 - ri;
-    return `<li class="${bad >= 0 && i >= bad ? 'bad' : ''}">${c.r.t} ${role === 'gu' ? '업소' : c.r.store} ${KLABEL[c.r.kind]} · ${c.h.slice(0, 10)}…${bad === i ? ' ← 여기서 어긋남' : ''}</li>`; }).join('')
-    + (anchor ? `<li>사장님 폰에 줄마다 받아 둔 사본: 마지막 ${anchor.slice(0, 10)}…</li>` : '');
+async function syncChain() {
+  const records=EVENTS.filter(e=>e.t<=T&&e.s!=='*').map(e=>({t:hhmm(e.t),store:e.s,kind:e.k,note:e.m}));
+  const key=JSON.stringify(records);
+  if(key===recordKey) return;
+  recordKey=key;
+  const gen=++chainGen;
+  if(!crypto.subtle) {lastVerifyOk=false;drawChain();return;}
+  const next=await hashes(records);
+  if(gen!==chainGen) return;
+  chain=next;phone=next.map(c=>c.h);anchor=phone.at(-1)||null;
+  badIndex=-1;tampered=false;lastVerifyOk=true;
+  drawChain();renderDistrict();
 }
-function tamperRec(full) {
-  const i = chain.findIndex(c => c.r.kind === 'out'); if (i < 0) { toast({ t: T, s: '*', k: 'warn', m: '아직 고칠 이탈 기록이 없어요. 시계를 21:43 뒤로 옮겨 보세요.' }); return null; }
-  chain[i].r = { ...chain[i].r, kind: 'fix', note: '(서버에서 몰래 수정) 이상 없음' }; tampered = true; return i; }
-$('#tamper').onclick = () => { const i = tamperRec(false); if (i == null) return; drawChain();
-  toast({ t: T, s: '*', k: 'warn', m: `${chain[i].r.t} 이탈 기록을 '정상'으로 바꿨어요(해시는 그대로). [검증]을 눌러 보세요.` }); };
-$('#tamperAll').onclick = async () => { const i = tamperRec(true); if (i == null) return;
-  let prev = '0'.repeat(64); for (const c of chain) { c.prev = prev; c.h = await sha(prev + JSON.stringify(c.r)); prev = c.h; } anchor = prev; drawChain();
-  toast({ t: T, s: '*', k: 'warn', m: `${chain[i].r.t} 기록을 고치고 서버 해시도 전부 다시 계산했어요. 서버 안에서는 앞뒤가 맞아요. [검증]을 눌러 보세요.` }); };
-$('#verify').onclick = async () => {
-  let prev = '0'.repeat(64), bad = -1;
-  for (let i = 0; i < chain.length; i++) { const h = await sha(prev + JSON.stringify(chain[i].r)); if (bad < 0 && h !== chain[i].h) bad = i; prev = h; }
-  if (bad >= 0) { drawChain(bad); toast({ t: T, s: '*', k: 'out', m: `변조 적발 — ${chain[bad].r.t} 줄에서 해시가 끊겼어요` }); return; }
-  // 서버 체인은 앞뒤가 맞아도, 사장님 폰이 그때그때 받아 둔 사본과 대조
-  const pb = chain.findIndex((c, i) => c.h !== phone[i]);
-  drawChain(pb);
-  toast(pb < 0 ? { t: T, s: '*', k: 'fix', m: '검증 통과 — 서버 기록과 사장님 폰 사본이 같아요' }
-    : { t: T, s: '*', k: 'out', m: `변조 적발 — 서버 체인은 맞지만 사장님 폰 사본과 ${chain[pb].r.t} 줄부터 달라요` });
+function drawChain() {
+  const list=$('#chain');
+  list.replaceChildren();
+  if(role==='gu') return;
+  const state=$('#chainState');
+  state.textContent=!crypto.subtle?'검증 불가':!lastVerifyOk?'변조 적발':tampered?'수정됨 · 검증 필요':chain.length?'사장님 폰 사본 대조 일치':'기록 대기';
+  state.style.color=lastVerifyOk&&!tampered?colors.ok:colors.out;
+  chain.forEach(({r,h},i)=>{
+    if(!visible(r.store)) return;
+    const li=node('li',`${r.t}　${r.store} · ${KLABEL[r.kind]}　${h.slice(0,12)}… ${badIndex===i?'사본 불일치':''}`);
+    if(i===badIndex) li.style.color=colors.out;
+    list.prepend(li);
+  });
+}
+async function tamper(rehash) {
+  if(role!=='council') return;
+  const i=chain.findIndex(c=>c.r.store==='B'&&c.r.t==='21:43');
+  if(i<0) return note('21:43 이후 이탈 기록이 필요합니다.');
+  const gen=++chainGen;
+  chain[i].r={...chain[i].r,kind:'fix',note:'정상으로 수정'};
+  tampered=true;badIndex=-1;
+  if(rehash) {
+    const next=await hashes(chain.map(c=>c.r));
+    if(gen!==chainGen) return;
+    chain=next;anchor=chain.at(-1).h;
+  }
+  drawChain();renderDistrict();
+  if(role==='council') note(rehash?'수정한 서버 기록의 해시를 재계산했습니다. 사본과 대조해 보세요.':'첫 이탈 기록을 정상으로 바꿨습니다. 검증을 눌러 보세요.');
+}
+$('#tamper').onclick=()=>tamper(false);
+$('#tamperAll').onclick=()=>tamper(true);
+$('#verify').onclick=async()=>{
+  if(role==='gu'||!crypto.subtle) return;
+  const gen=chainGen, next=await hashes(chain.map(c=>c.r));
+  if(gen!==chainGen) return;
+  const broken=chain.findIndex((c,i)=>c.h!==next[i].h||c.prev!==next[i].prev);
+  badIndex=broken>=0?broken:chain.findIndex((c,i)=>c.h!==phone[i]);
+  lastVerifyOk=badIndex<0 && phone.length===chain.length && (next.at(-1)?.h||null)===anchor;
+  drawChain();renderDistrict();
+  if(role!=='gu') note(!chain.length?'검증할 기록이 없습니다.':lastVerifyOk?'검증 통과 · 사장님 폰 사본과 일치':broken>=0?'변조 적발 · 해시 연결이 끊겼습니다.':'변조 적발 · 사장님 폰 사본과 다릅니다.');
 };
-$('#report').onclick = () => { const id = role === 'owner' ? 'B' : 'B';
-  const ev = EVENTS.filter(e => e.s === id && e.t <= Math.max(T, 368)), P = popAt(220);
-  const d = { store: S[id].name, date: '금요일 밤(시뮬레이션)', ev: ev.map(e => ({ t: hhmm(e.t), k: KLABEL[e.k], m: e.m })),
-    closed: (ev.find(e => e.k === 'closed') || {}).m || '—', outMin: 4, gapMin: 0, rate: compliance(600).rate,
-    hash: (anchor || '').slice(0, 16), pop: P ? Math.round(P.fs) : null, city: CITY ? `${CITY.level} ${CITY.min}~${CITY.max}명 (${CITY.time})` : '' };
-  open('report.html#' + encodeURIComponent(btoa(unescape(encodeURIComponent(JSON.stringify(d))))), '_blank'); };
+$('#records').onclick=()=>{
+  if(role==='gu') return;
+  const panel=$('#chainPanel');
+  panel.hidden=!panel.hidden;
+  $('#records').setAttribute('aria-expanded',String(!panel.hidden));
+  if(!panel.hidden) panel.scrollIntoView({block:'nearest'});
+};
+$('#report').onclick=()=>{
+  if(role==='gu') return;
+  if(tampered || !lastVerifyOk) return note('무결성을 확인할 수 없어 소명 리포트를 열 수 없습니다.');
+  const events=EVENTS.filter(e=>e.s==='B'&&e.t<=T),p=popAt(220),c=cityNow();
+  const data={store:NAMES.B,date:'금요일 밤(시뮬레이션)',ev:events.map(e=>({t:hhmm(e.t),k:KLABEL[e.k],m:e.m})),
+    closed:events.find(e=>e.k==='closed')?.m||'—',outMin:clamp(T-223,0,4),gapMin:0,rate:compliance(T).rate,
+    hash:(anchor||'').slice(0,16),pop:p?Math.round(p.fs):null,city:c?`${c.level} ${c.min}~${c.max}명 (${c.t||c.time})`:''};
+  const payload=btoa(String.fromCharCode(...new TextEncoder().encode(JSON.stringify(data))));
+  open('report.html#'+encodeURIComponent(payload),'_blank','noopener');
+};
 
-// ---------- 카메라 판정 ----------
-const META = {};
-const dlg = $('#cam'), vid = $('#vid'), ov = $('#ov'), octx = ov.getContext('2d');
-let cam = null, drag = -1;
-async function loadMeta(v) { if (!META[v]) META[v] = await (await fetch('media/' + v + '.json')).json(); return META[v]; }
-const inPoly = (p, poly) => { let c = false; for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) { const [xi, yi] = poly[i], [xj, yj] = poly[j];
-  if ((yi > p[1]) !== (yj > p[1]) && p[0] < (xj - xi) * (p[1] - yi) / (yj - yi) + xi) c = !c; } return c; };
-// 공공 방범 CCTV 1대가 업소 2곳을 비춘다(시연 배치)
-const CCTV_ID = { A: 11, B: 12, C: 12, D: 13, E: 14, F: 14, G: 15, H: 15 };
-const cctvName = id => `사당로30길 방범 CCTV #${CCTV_ID[id] || 10}`;
-let osdBase = 0;
-function drawOsd() {
-  const o = $('#osd'); if (!o || !dlg.open) return;
-  const sec = Math.floor(osdBase + (vid.currentTime || 0)), h = Math.floor(sec / 3600) % 24, mi = Math.floor(sec / 60) % 60, se = sec % 60;
-  o.querySelector('.osd-t').textContent = `2026-12-18 ${pad(h)}:${pad(mi)}:${pad(se)}`;
-  requestAnimationFrame(drawOsd);
+// desk.js는 민원을 선택할 때만 anon을 해제한다. 비동기 로딩 전후에 모두 검사한다.
+const dlg=$('#cam'),vid=$('#vid'),ov=$('#ov');
+let cam=null,camGen=0,wasPlaying=false;
+const deskOpen=()=>document.body.classList.contains('deskopen');
+function mayOpen(e) {
+  if(!Geo.canOpen()||!e?.cam) return false;
+  if(role!=='gu') return visible(e.s);
+  return deskOpen() && !$('#desk')?.hidden && EVENTS.includes(e);
 }
 async function openCam(e) {
-  if (role === 'owner' && e.s !== 'B') return openStore('B');
-  const next = await Geo.load(e, loadMeta), { m } = next;
-  if (dlg.open || !Geo.canOpen() || (role === 'owner' && e.s !== 'B')) return;
-  cam = next.g ? next : { e, m, ...sceneLines(m, e.cam.mode || 'ok', e.cam.v), items: stableItems(m, e.cam.v) };
+  if(!mayOpen(e)) return;
+  const gen=++camGen;
+  const next=await Geo.load(e,async()=>null);
+  if(gen!==camGen||!mayOpen(e)||dlg.open) return;
+  if(role==='gu' && !$('#desk [data-cam="'+e.t+'"]')) return;
+  if(!next.g) return note('판정 자료를 읽을 수 없습니다.');
+  cam=next;
   Geo.mount(cam);
-  $('#camTitle').textContent = `📹 ${cctvName(e.s)} · ${role === 'gu' && !document.body.classList.contains('deskopen') ? '업소 1곳' : S[e.s].name + ' 앞'} · ${hhmm(e.t)} · ${KLABEL[e.k]}`;
-  let osd = $('#osd'); if (!osd) { osd = document.createElement('div'); osd.id = 'osd'; osd.innerHTML = '<span class="osd-c"></span><span class="osd-t"></span><span class="osd-b">● AI 분석 중 · 얼굴 자동 가림 · 영상 저장 안 함</span>'; $('.vbox').append(osd); }
-  osd.querySelector('.osd-c').textContent = `CAM-${CCTV_ID[e.s] || 10} 사당로30길`;
-  const hm = hhmm(e.t).split(':').map(Number); osdBase = ((hm[0] + 24) % 24) * 3600 + hm[1] * 60; requestAnimationFrame(drawOsd);
-  const cr = CREDIT[e.cam.v]; let ce = $('#camCredit'); if (!ce) { ce = document.createElement('div'); ce.id = 'camCredit'; ce.className = 'camcredit'; $('#camTitle').after(ce); } ce.textContent = cr ? '영상 출처: ' + cr : '';
-  vid.src = 'media/' + e.cam.v + '.mp4?v=fb1'; wasPlaying = playing; playing = false; dlg.showModal(); vid.play().catch(() => {});
-  requestAnimationFrame(drawCam);
+  $('#camTitle').textContent=`전봇대 01 · ${S[e.s].name} · ${hhmm(e.t)} · ${KLABEL[e.k]}　 /　 합성 CCTV · YOLOv8l-worldv2`;
+  $('#toasts').textContent='';
+  vid.onloadedmetadata=()=>{
+    if(cam===next) vid.currentTime=Math.floor(next.m.frames.length/2)/next.m.fps;
+  };
+  vid.src='media/'+e.cam.v+'.mp4';
+  wasPlaying=playing;playing=false;
+  dlg.showModal();vid.play().catch(()=>{});
 }
-function anonNote() { const d = document.createElement('div'); d.className = 'toast warn';
-  d.innerHTML = '🔒 구청 화면은 어느 가게인지 보여 주지 않아요. 골목 준수율·이탈 건수만 받습니다. 판정은 관제센터 안 공공 CCTV에서 하고, 업소별 기록은 민원 처리 때만 엽니다. 사장님께는 <b>10분 알림</b>과 <b>소명 리포트</b>가 갑니다.'; $('#toasts').prepend(d); setTimeout(() => d.remove(), 6000); }
-const STORE_VIDEO = {
-  A: 'alley_pocha_fix', B: 'alley_pocha_fix', C: 'alley_hof_fix', D: 'alley_hof_fix',
-  E: 'alley_tent_fix', F: 'alley_iza_fix', G: 'alley_tent_fix', H: 'alley_iza_fix'
-};
-function openStore(id) {
-  if (role === 'owner') id = 'B';
-  const e = [...EVENTS].reverse().find(x => x.s === id && x.cam && x.t <= T);
-  openCam(e || { t: T, s: id, k: 'fix', m: '', cam: { v: STORE_VIDEO[id], mode: 'ok' } });
+function clearCam() {
+  camGen++;cam=null;
+  vid.onloadedmetadata=null;
+  if(dlg.open) dlg.close();
+  vid.pause();vid.removeAttribute('src');vid.load();ov.width=0;
+  for(const id of ['camTitle','verdict','items','phoneMsg','geoTabs','geoNote']) $('#'+id)?.replaceChildren();
 }
-let wasPlaying = true;
-$('#camClose').onclick = () => dlg.close();
-dlg.addEventListener('close', () => { vid.pause(); playing = wasPlaying; last = performance.now(); });
-// 줄의 어느 쪽인가: 가게 쪽(화면 맨 위 기준점과 같은 쪽)이면 true
-const side = (p, [a, b]) => Math.sign((b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0]));
-const storeSide = (p, ln) => side(p, ln) === side([(ln[0][0] + ln[1][0]) / 2, 0], ln);
-function judge() {
-  return cam.items.map(it => { const p = [(it.b[0] + it.b[2]) / 2, it.b[3]];
-    const v = !storeSide(p, cam.walk) ? 'block' : storeSide(p, cam.zone) ? 'ok' : 'out'; return { ...it, p, v }; });
+$('#camClose').onclick=()=>dlg.close();
+dlg.addEventListener('close',()=>{
+  if(!dlg.open && cam) {clearCam();playing=wasPlaying;}
+});
+function watchDesk() {
+  const desk=$('#desk');
+  if(!desk) return;
+  new MutationObserver(()=>{
+    if(!desk.hidden) return;
+    clearCam();
+    desk.querySelector('.dbody').replaceChildren();
+    $('#deskStage').replaceChildren();
+    map.stop();fit();
+  }).observe(desk,{attributes:true,attributeFilter:['hidden']});
 }
-function drawCam() {
-  if (!dlg.open || !cam) return;
-  if (cam.g) { Geo.draw(cam, vid, ov); requestAnimationFrame(drawCam); return; }
-  const r = ov.getBoundingClientRect(), d = devicePixelRatio || 1; if (ov.width !== Math.round(r.width * d)) { ov.width = r.width * d; ov.height = r.height * d; }
-  const W = ov.width, H = ov.height; octx.clearRect(0, 0, W, H);
-  const poly = (pts, stroke, fill) => { octx.beginPath(); pts.forEach(([x, y], i) => i ? octx.lineTo(x * W, y * H) : octx.moveTo(x * W, y * H)); octx.closePath(); octx.fillStyle = fill; octx.fill(); octx.lineWidth = 3 * d; octx.strokeStyle = stroke; octx.stroke(); };
-  const line = (ln, col, label, dash) => { const [[x1, y1], [x2, y2]] = ln;
-    octx.save(); octx.lineCap = 'round'; octx.lineWidth = 9 * d; octx.strokeStyle = '#000a'; octx.beginPath(); octx.moveTo(x1 * W, y1 * H); octx.lineTo(x2 * W, y2 * H); octx.stroke();
-    octx.lineWidth = 5 * d; octx.strokeStyle = col; octx.setLineDash(dash.map(v => v * d)); octx.beginPath(); octx.moveTo(x1 * W, y1 * H); octx.lineTo(x2 * W, y2 * H); octx.stroke(); octx.restore();
-    ln.forEach(([x, y]) => { octx.beginPath(); octx.arc(x * W, y * H, 9 * d, 0, 7); octx.fillStyle = col; octx.fill(); octx.lineWidth = 2 * d; octx.strokeStyle = '#000'; octx.stroke(); });
-    octx.font = `bold ${13 * d}px sans-serif`; octx.fillStyle = col; octx.fillText(label, Math.min(x1, x2) * W + 14 * d, Math.min(y1, y2) * H - 10 * d); };
-  line(cam.walk, '#ff4d4f', '보행 확보선 (넘으면 통행 방해)', [14, 8]); line(cam.zone, '#3ddc84', '허가선', []);
-  // 이번 프레임 원시 인식 결과(얇게)
-  const fi = Math.min(cam.m.frames.length - 1, Math.floor(vid.currentTime * cam.m.fps));
-  octx.lineWidth = 1 * d; octx.strokeStyle = '#ffffff55';
-  (cam.m.frames[fi] || []).forEach(o => { if (o.c === 'person') return; octx.strokeRect(o.b[0] * W, o.b[1] * H, (o.b[2] - o.b[0]) * W, (o.b[3] - o.b[1]) * H); });
-  const res = cam.e.cam.closed ? cam.items.map(it => ({ ...it, p: [(it.b[0] + it.b[2]) / 2, it.b[3]], v: 'late' })) : judge();
-  const col = { ok: '#3ddc84', out: '#ff4d4f', block: '#ff9f1c', late: '#ff4d4f' };
-  res.forEach((o, i) => { octx.lineWidth = 3 * d; octx.strokeStyle = col[o.v]; octx.strokeRect(o.b[0] * W, o.b[1] * H, (o.b[2] - o.b[0]) * W, (o.b[3] - o.b[1]) * H);
-    octx.fillStyle = col[o.v]; octx.beginPath(); octx.arc(o.p[0] * W, o.p[1] * H, 5 * d, 0, 7); octx.fill();
-    octx.font = `${13 * d}px sans-serif`; octx.fillText(res.length > 5 ? `${i + 1}` : `${i + 1}번 ${o.c === 'table' ? '테이블' : '의자'}`, o.b[0] * W, o.b[1] * H - 5 * d); });
-  const bad = res.filter(o => o.v !== 'ok'), V = $('#verdict');
-  if (cam.e.cam.closed) { V.className = 'verdict bad'; V.textContent = `마감 후 기물 ${res.length}개 남음 · 철수 지연`; }
-  else if (!bad.length) { V.className = 'verdict'; V.textContent = '모두 허가 구역 안 · 정상'; }
-  else if (bad.some(o => o.v === 'block')) { V.className = 'verdict warn'; V.textContent = `보행 확보 구역 침범 ${bad.filter(o => o.v === 'block').length}개 · 통행 방해`; }
-  else { V.className = 'verdict bad'; V.textContent = `허가선 밖 ${bad.length}개 · 구역 이탈`; }
-  $('#items').innerHTML = res.map((o, i) => `<li>${o.v === 'ok' ? '🟢' : o.v === 'block' ? '🟠' : '🔴'} ${i + 1}번 ${o.c === 'table' ? '테이블' : '의자'} — ${{ ok: '구역 안', out: '허가선 밖', block: '보도 2m 구역 위', late: '마감 후 남음' }[o.v]}</li>`).join('');
-  $('#phoneMsg').innerHTML = bad.length || cam.e.cam.closed
-    ? `🔔 <b>나이트로그</b><br>${bad.length ? bad.map(o => res.indexOf(o) + 1).join(', ') + '번 기물' : '기물'}가 ${cam.e.cam.closed ? '마감 뒤에도 밖에 있어요' : bad[0].v === 'block' ? '보행로를 막고 있어요' : '허가선 밖에 있어요'}. 지금 들이면 '자진 시정'으로 남아요. (구청보다 먼저 사장님 폰으로 · ${alertMin()}분 이어지면 알림)`
-    : `✅ <b>나이트로그</b><br>모두 구역 안이에요.`;
-  requestAnimationFrame(drawCam);
-}
-const evPt = ev => { const r = ov.getBoundingClientRect(); return [(ev.clientX - r.left) / r.width, (ev.clientY - r.top) / r.height]; };
-// 끝점을 끌면 기울기, 줄 가운데를 끌면 줄 전체가 평행 이동
-let dragLn = null, dragLast = null;
-const distSeg = (p, [a, b], r) => { const ax = a[0] * r.width, ay = a[1] * r.height, bx = b[0] * r.width, by = b[1] * r.height, px = p[0] * r.width, py = p[1] * r.height;
-  const t = Math.max(0, Math.min(1, ((px - ax) * (bx - ax) + (py - ay) * (by - ay)) / ((bx - ax) ** 2 + (by - ay) ** 2 || 1))); return Math.hypot(px - ax - t * (bx - ax), py - ay - t * (by - ay)); };
-ov.addEventListener('pointerdown', ev => { if (!cam) return; const p = evPt(ev), r = ov.getBoundingClientRect(); drag = -1; dragLn = null;
-  for (const ln of [cam.zone, cam.walk]) { const i = ln.findIndex(([x, y]) => Math.hypot((x - p[0]) * r.width, (y - p[1]) * r.height) < 24); if (i >= 0) { dragLn = ln; drag = i; break; } }
-  if (!dragLn) for (const ln of [cam.zone, cam.walk]) if (distSeg(p, ln, r) < 18) { dragLn = ln; drag = 2; break; }
-  if (dragLn) { dragLast = p; ov.setPointerCapture(ev.pointerId); ev.preventDefault(); } });
-ov.addEventListener('pointermove', ev => { if (!dragLn) return; const p = evPt(ev), cl = v => Math.max(0, Math.min(1, v));
-  if (drag === 2) { const dx = p[0] - dragLast[0], dy = p[1] - dragLast[1]; dragLn.forEach(q => { q[0] = cl(q[0] + dx); q[1] = cl(q[1] + dy); }); dragLast = p; }
-  else dragLn[drag] = [cl(p[0]), cl(p[1])]; });
-ov.addEventListener('pointerup', () => { dragLn = null; drag = -1; });
+addEventListener('DOMContentLoaded',watchDesk);
 
-// ---------- 루프 ----------
+function toggleFeed(open) {
+  const drawer=$('#feedDrawer');
+  drawer.inert=!open;
+  $('#feedBtn').setAttribute('aria-expanded',String(open));
+}
+$('#feedBtn').onclick=()=>toggleFeed($('#feedDrawer').inert && role!=='gu');
+$('#feedDrawer button').onclick=()=>toggleFeed(false);
+$('#sourceMenu button').onclick=()=>$('#sourceMenu').open=false;
+document.addEventListener('click',ev=>{
+  for(const root of [$('#layerMenu'),$('#sourceMenu')]) if(!root.contains(ev.target)) root.open=false;
+});
+document.addEventListener('keydown',ev=>{
+  if(ev.key==='Escape') { toggleFeed(false);$('#sourceMenu').open=$('#layerMenu').open=false; }
+});
+function jump(e) {
+  if(role==='gu'||(e.s!=='*'&&!visible(e.s))) return;
+  toggleFeed(false);playing=LIVE=false;
+  T=e.t;
+  if(focusId&&e.s!=='*') focusId=NAMES[e.s]?e.s:null;
+  sceneKey='';refresh();
+}
+function feed() {
+  const list=$('#feed'),inbox=$('#ownerInbox ol');
+  list.replaceChildren();inbox.replaceChildren();
+  $('#ownerInbox').hidden=role!=='owner';
+  if(role==='gu') return;
+  for(const e of EVENTS) {
+    if(e.t>T || (e.s!=='*'&&!visible(e.s))) continue;
+    const li=node('li',''),b=node('button','');
+    b.append(node('time',hhmm(e.t)),node('b',NAMES[e.s]||S[e.s]?.name||'골목'),node('span',e.m));
+    b.onclick=()=>jump(e);li.append(b);list.prepend(li);
+    if(role==='owner' && (e.push||e.pm)) inbox.prepend(node('li',hhmm(e.t)+'　'+(e.pm||e.m)));
+  }
+  if(!list.children.length) list.append(node('li','아직 이벤트가 없습니다.'));
+  if(role==='owner'&&!inbox.children.length) inbox.append(node('li','아직 받은 알림이 없습니다.'));
+}
+function setRole(next) {
+  if(deskOpen()) $('#deskBtn').click();
+  clearCam();stopStage();toggleFeed(false);
+  $('#toasts').textContent='';
+  $('#sourceMenu').open=false;$('#chainPanel').hidden=true;$('#records').setAttribute('aria-expanded','false');
+  role=next;focusId=role==='owner'?'B':null;
+  const anon=role==='gu';
+  // desk.js는 첫 [data-role=gu]의 .on을 읽고 Geo는 body의 owner 값을 읽는다.
+  if(role==='owner') document.body.dataset.role='owner';
+  else delete document.body.dataset.role;
+  document.body.classList.toggle('district',anon);
+  $('.roles [data-role=owner]').textContent=anon?'사장님':'B포차 사장님';
+  if($('#deskBtn')) $('#deskBtn').hidden=!anon;
+  document.body.classList.toggle('anon',anon);
+  for(const b of document.querySelectorAll('.roles button')) {
+    b.classList.toggle('on',b.dataset.role===role);
+    b.setAttribute('aria-selected',String(b.dataset.role===role));
+  }
+  $('#opsView').hidden=anon;$('#guView').hidden=!anon;
+  $('#report').disabled=anon;
+  $('.camlink').hidden=anon;
+  $('#rightCol').scrollTop=0;
+  chooseBase();buildCards();makePins();drawChain();refresh();
+}
+for(const b of document.querySelectorAll('.roles button')) b.onclick=()=>{if(role!==b.dataset.role) setRole(b.dataset.role);};
+
+const slider=$('#slider');
+$('#ticks').innerHTML=Array.from({length:61},(_,i)=>`<path d="M${10*i} 0v${i%6?5:11}"/>`).join('');
+$('#liveBtn').onclick=()=>{LIVE=!LIVE;playing=false;refresh();};
+$('#play').onclick=()=>{LIVE=false;if(T>=600) T=0;playing=!playing;refresh();};
+slider.oninput=()=>{playing=LIVE=false;T=+slider.value;refresh();};
+function clock() {
+  const time=timeLabel();
+  const date=LIVE?kst().slice(0,10).replaceAll('-','.'):T>=360?'2026.12.19':'2026.12.18';
+  $('#hdrClock').textContent=date+'　'+time;
+  $('#clock').textContent=time;
+  $('#liveBtn').classList.toggle('on',LIVE);
+  $('#mode').textContent=LIVE?'현재 시각':'시뮬레이션';
+  $('#play').textContent=playing?'Ⅱ':'▶';
+  slider.value=T;slider.style.setProperty('--t',T/6+'%');
+}
+function refresh() {
+  if(LIVE) {
+    const [h,m]=timeLabel().split(':').map(Number);
+    T=h<5?Math.min(600,(h+6)*60+m):Math.max(0,(h-18)*60+m);
+  }
+  clock();paintPins();renderData();feed();loadScene();syncChain();renderDistrict();
+}
+let last=performance.now(),elapsed=0;
 function frame(now) {
-  const dt = Math.min(100, now - last); last = now;
-  if (playing) { T = Math.min(600, T + dt / 1000 * +speedSel.value); slider.value = T;
-    while (fired < EVENTS.length && EVENTS[fired].t <= T) { const e = EVENTS[fired++]; if (visible(e)) { $('#feed').prepend(feedItem(e)); toast(e); } paintPins(); rebuildChain(); }
-    if (T >= 600) { playing = false; $('#play').textContent = '▶'; } }
-  if (LIVE) { const d = new Date(Date.now() + (9 * 60 + new Date().getTimezoneOffset()) * 60000); $('#clock').textContent = pad(d.getHours()) + ':' + pad(d.getMinutes()); }
-  else $('#clock').textContent = hhmm(T);
-  if (CITY && (frame.h !== hhmm(T).slice(0, 2))) { frame.h = hhmm(T).slice(0, 2); drawCity(); }
-  let target = null;
-  if (LIVE && CITY) {
-    const avg = (CITY.min + CITY.max) / 2, off = (CITY.sub?.off10 || 0) + (CITY.bus?.off10 || 0);
-    $('#pop').textContent = `실시간: 사당역 일대 ${CITY.min.toLocaleString()}~${CITY.max.toLocaleString()}명 · 10분 하차 ${off}명 → 점 개수·출구 유입에 반영`;
-    target = Math.min(650, Math.round(avg / 40));
-    // 하차 인원 비례로 출구에서 새로 나오는 사람 (10분 하차 off명 → 초당 off/600명을 화면 배속 60으로)
-    spawnAcc += dt / 1000 * off / 600 * 60 * 0.15;
-    while (spawnAcc >= 1 && walkers.length) { spawnAcc--; walkers[Math.floor(Math.random() * walkers.length)] = newWalker(true); }
-  } else { const P = popAt(T);
-    if (P) { $('#pop').textContent = `사당제1동 생활인구 ${Math.round(P.fs).toLocaleString()}명 (금·토 ${hhmm(T).slice(0, 2)}시 평균) → 점 개수에 반영`;
-      const hi = Math.max(...Object.values(POP).map(v => v.fri_sat));
-      target = Math.round(500 * P.fs / hi); } }
-  if (target != null) { while (walkers.length < target) walkers.push(newWalker(LIVE && Math.random() < .5)); if (walkers.length > target) walkers.length = target; }
-  ctx.clearRect(0, 0, cv.width, cv.height);
-  if (ROADS.length) { ctx.fillStyle = '#ffe9a8'; ctx.shadowColor = '#ffd166'; ctx.shadowBlur = 6;
-    for (const w of walkers) { const ll = stepWalker(w, dt), pt = map.latLngToContainerPoint(ll); ctx.beginPath(); ctx.fillStyle = w.born ? '#9cc3ff' : '#ffe9a8'; ctx.arc(pt.x, pt.y, 3, 0, 7); ctx.fill(); } ctx.shadowBlur = 0; }
+  const dt=Math.min(100,now-last);last=now;
+  if(playing) {
+    elapsed+=dt*Number($('#speed').value);
+    if(elapsed>=1000) {
+      T=Math.min(600,T+Math.floor(elapsed/1000));elapsed%=1000;
+      if(T===600) playing=false;
+      refresh();
+    }
+  } else if(LIVE && timeLabel()!==$('#clock').textContent) refresh();
+  walk(dt);
+  if(cam&&dlg.open) Geo.draw(cam,vid,ov);
+  else drawStage();
   requestAnimationFrame(frame);
 }
-(async () => {
-  resize();
-  [ROADS, POP] = await Promise.all([fetch('data/roads_lite.json').then(r => r.json()), fetch('data/sadang_pop.json').then(r => r.json())]);
-  map.fitBounds(STORES.map(s => [s.lat, s.lon]), { padding: [70, 70], maxZoom: 18 });
-  const ex0 = await fetch('data/citydata_snapshot.json').then(r => r.json()); EXIT_SPOTS = ex0.exits.map(e => nearestOnRoads(e.lat, e.lon)).filter(Boolean);
-  rebuild(); await loadCity(); requestAnimationFrame(frame);
-  if (new URLSearchParams(location.search).has('live')) setLive(true);
-  // 발표용 바로가기: ?role=council&t=223&cam=1 (t = 18:00부터 분)
-  const q = new URLSearchParams(location.search);
-  if (q.get('role')) document.querySelector(`[data-role="${q.get('role')}"]`)?.click();
-  if (q.has('t')) {
-    intro.hidden = true; setLive(false); playing = false; $('#play').textContent = '▶';
-    slider.value = +q.get('t'); slider.dispatchEvent(new Event('input'));
-    if (q.has('cam')) { const e = [...EVENTS].reverse().find(x => x.cam && x.t <= +q.get('t')); if (e) setTimeout(() => openCam(e), 400); }
-  }
-})();
+setRole(role);
+startData();
+requestAnimationFrame(frame);
+if(q.has('cam') && role!=='gu') {
+  const e=clips().findLast(e=>e.t<=T);
+  if(e) openCam(e);
+}
