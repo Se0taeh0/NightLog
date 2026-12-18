@@ -57,7 +57,7 @@ function build() {
   root.id = 'vj';
   root.innerHTML = `<video muted playsinline loop preload="auto"></video><canvas></canvas>
     <div id="vjDim"></div><div id="vjPhone" aria-live="polite" role="button" tabindex="0" aria-label="사장님 폰 크게 보기"><iframe class="ph-app-frame" title="사장님 앱" loading="lazy"></iframe><div class="ph-notch"></div><div class="ph-time"></div><div class="ph-date">12월 18일 금요일 · <span class="ph-store">B포차</span> 사장님 폰</div>
-      <div class="ph-card"><div class="ph-app">🌙 나이트로그 · 지금</div><b>테이블·의자가 허가선 밖에 있어요</b><p><span class="ph-cam">CCTV-02</span> · 기물 <span class="ph-n"></span>개 · 10분 안에 선 안으로 옮기면 '자진 시정'으로 기록돼요.</p><p class="ph-meta">구청에는 업소 이름 없이 건수만 보여요</p></div></div>
+      <div class="ph-card"><div class="ph-app">🌙 나이트로그 · 지금</div><b>보행자 통행을 위해 테이블·의자를 조금만 안으로 옮겨 주세요</b><p><span class="ph-cam">CCTV-02</span> · 허가선 밖 기물 <span class="ph-n"></span>개 · 선 안으로 정리해 주시면 '자진 시정'으로 기록돼요. 협조 감사합니다 🙏</p><p class="ph-meta">구청에는 업소 이름 없이 건수만 보여요</p></div></div>
     <aside id="vjHud">
       <div class="vjHead"><span class="vjLive"><i></i>LIVE</span><span class="vjCam"></span><button id="vjBack" class="vjX" title="3D 관제로">✕</button></div>
       <h2 class="vjTitle">실영상 판정</h2>
@@ -177,11 +177,11 @@ async function loop() {
       if (out > 0) {
         if (ba() < 1) { setTimeout(loop, 120); return; }
         if (badSince == null) { badSince = now; log(`허가선 밖 기물 ${out}개 감지`, 'out'); }
-        if (!alerted && now - badSince >= HOLD) { alerted = true; log(`3초 지속 → 사장님 알림 발송 · 10분 안에 시정 요청`, 'alert'); showPhone(bad.length); if (new URLSearchParams(location.search).get('phone') === '1') setTimeout(() => expandPhone(true), 1400); }
+        if (!alerted && now - badSince >= HOLD) { alerted = true; log(`3초 지속 → 사장님께 정리 요청 알림 발송`, 'alert'); showPhone(bad.length); if (new URLSearchParams(location.search).get('phone') === '1') setTimeout(() => expandPhone(true), 1400); }
       }
       const holdP = out > 0 && badSince != null ? Math.min(1, (now - badSince) / HOLD) : 0;
       hud('vjHold').style.setProperty('--p', alerted ? 1 : holdP);
-      if (alerted) setStatus('alert', '사장님 알림 발송 · 시정 기한 10분');
+      if (alerted) setStatus('alert', '사장님께 정리 요청 알림 발송');
       else if (out > 0) setStatus('out', `허가선 밖 ${out}개 · ${Math.max(0, Math.ceil((HOLD - (now - (badSince ?? now))) / 1000))}초 뒤 알림`);
       else setStatus('ok', '정상 · 모든 기물이 허가선 안');
       if (out > 0) {} else if (badSince != null && now - badSince > 1500) {
