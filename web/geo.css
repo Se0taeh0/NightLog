@@ -1,4 +1,11 @@
 #geoPanel,.metric .stagehint,.metric .judge .tiny { display:none }
+#geoPlayback:not([hidden]) {
+  display:flex; align-items:center; gap:10px; margin-top:8px; padding:6px 10px;
+  background:#151e2f; border-radius:8px; color:#edf4ff; font-size:12px;
+}
+#geoPlay { width:76px; padding:6px 0; border:1px solid #425574; border-radius:6px; color:inherit; background:#24334a; cursor:pointer }
+#geoSeek { flex:1; min-width:0; accent-color:#3ddc84; cursor:pointer }
+#geoTime { min-width:5ch; text-align:right; font-variant-numeric:tabular-nums }
 .metric #geoPanel {
   display:grid; grid-template-columns:1fr 1fr; gap:14px; align-items:center;
   background:#151e2f; border-radius:10px; margin-top:10px; padding:10px;
