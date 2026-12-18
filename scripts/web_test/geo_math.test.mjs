@@ -157,15 +157,50 @@ draw(virtualMock);
 assert.match(nodes['#geoBasis'].textContent,/YOLOv8l-worldv2/);
 assert.match(nodes['#geoNote'].textContent,/가상 3D 실측 축척/);
 assert.doesNotMatch(nodes['#geoNote'].textContent,/±0%/);
+const moving={...mock('ok'),g:virtualMock.g,m:{fps:4,frames:Array.from({length:16},(_,fi)=>{
+  const fixed=det.registered[0];
+  const chair={...det.registered[1],foot:G.project(g.H_ground2img,[0,fi<4?3:fi<8?2.2:1.6])};
+  if (fi===9) return [chair];
+  return [...(fi<4?[fixed,chair]:[chair,fixed]),{c:'person',id:'P1'}];
+})}};
+draw(moving);
+assert.equal(nodes['#geoPlayback'].hidden,false);
+const initialExtent=[...moving.extent];
+const checkFrame=(frame,expected,pattern)=>{
+  G.draw(moving,{currentTime:frame/4},nodes['#ov']);
+  assert.deepEqual(moving.results.map(o=>o.v),['ok',expected]);
+  assert.match(nodes['#verdict'].textContent,pattern);
+  assert.match(nodes['#phoneMsg'].textContent,pattern);
+  assert.deepEqual(moving.extent,initialExtent);
+  assert.equal(nodes['#geoTime'].textContent,(frame/4).toFixed(2)+'초');
+};
+checkFrame(0,'ok',/정상/);
+document.activeElement=nodes['#geoDepth'];
+document.activeElement.value='1.';
+checkFrame(4,'out',/허가선 밖/);
+assert.equal(document.activeElement.value,'1.');
+document.activeElement=nodes['#geoClear'];
+document.activeElement.value='2.';
+checkFrame(8,'block',/보행로 침범/);
+assert.equal(document.activeElement.value,'2.');
+document.activeElement=null;
+G.draw(moving,{currentTime:2.25},nodes['#ov']);
+assert.match(nodes['#phoneMsg'].textContent,/2번 의자/);
+nodes['#vid'].pause=function(){this.paused=true};
+nodes['#geoSeek'].value=0;
+nodes['#geoSeek'].oninput();
+assert.equal(nodes['#vid'].currentTime,0);
+assert.equal(nodes['#vid'].paused,true);
+assert.match(nodes['#phoneMsg'].textContent,/정상/);
 draw(mock('ok'));
+assert.equal(nodes['#geoPlayback'].hidden,true);
 assert.doesNotMatch(nodes['#geoBasis'].textContent,/가상 3D/);
 
-for (const v of ['sim_ok','sim_out','sim_block','sim_night']) {
+for (const v of ['sim_pocha_out','sim_pocha_fix','sim_hof_block','sim_hof_fix',
+                 'sim_iza_out','sim_iza_fix','sim_tent_out','sim_tent_fix']) {
   const geo='media/'+v+'.geo.json', detection='media/'+v+'.det.json';
-  if (!existsSync(file(geo))) {
-    console.log(v,'pending geo');
-    continue;
-  }
+  assert(existsSync(file('media/'+v+'.mp4')));
+  assert(existsSync(file('media/'+v+'.json')));
   const scene=json(geo);
   assert.equal(scene.scale.method,'virtual-3d');
   const base=G.scenario(scene,'ok');
@@ -175,20 +210,26 @@ for (const v of ['sim_ok','sim_out','sim_block','sim_night']) {
     const q=G.project(scene.H_img2ground,G.project(scene.H_ground2img,p));
     assert(Math.hypot(q[0]-p[0],q[1]-p[1])<1e-4);
   }
-  if (!existsSync(file(detection))) {
-    console.log(v,'geometry passed, pending detections');
-    continue;
-  }
   routes={[geo]:scene,[detection]:json(detection)};
   const c=await G.load({cam:{v,mode:'ok'}},()=>assert.fail(v+' legacy fallback'));
   assert.equal(c.g,scene);
+  assert.equal(c.m.frames.length,16);
+  assert.equal(c.m.fps,4);
   draw(c);
-  const states=c.results.map(o=>o.v);
-  console.log(v,states.join(','));
-  const expected={sim_ok:'ok',sim_out:'out',sim_block:'block',sim_night:'out'};
-  assert(states.includes(expected[v]),v+' expected '+expected[v]);
-  if (v==='sim_ok') assert(!states.some(s=>['out','block'].includes(s)));
-  if (v==='sim_out') {
+  const violation=v.startsWith('sim_hof_')?'block':'out';
+  for (const frame of [0,15]) {
+    G.draw(c,{currentTime:frame/c.m.fps},nodes['#ov']);
+    const normal=(frame===15)===v.endsWith('_fix');
+    const states=c.results.map(o=>o.v);
+    assert.equal(states.length,8,v);
+    assert.equal(states.filter(s=>s==='ok').length,normal?8:6,v);
+    assert.equal(states.filter(s=>s===violation).length,normal?0:2,v);
+    const verdict=normal?/정상/:violation==='block'?/보행로 침범/:/허가선 밖/;
+    assert.match(nodes['#verdict'].textContent,verdict);
+    assert.match(nodes['#phoneMsg'].textContent,verdict);
+    console.log(v,frame,nodes['#verdict'].textContent);
+  }
+  if (v==='sim_tent_out') {
     c.e.cam={v,mode:'zero',closed:true};
     Object.assign(c,G.scenario(scene,'zero'));
     draw(c);

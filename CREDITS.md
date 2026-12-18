@@ -65,5 +65,5 @@
 - haeundae.mp4 = YouTube 준준이 「해운대 노포횟집 타임랩스」 https://youtu.be/qsF85SNN0aM (부산, YouTube 표준 라이선스 — 출처 표기 인용, 9초 구간·무음·1280px 재인코딩). G포차 00:52 장면
 
 ## 3D 가상 골목 카메라 장면 (12/18 저녁, `web/media/sim_*`)
-- 가상 골목 3D 영상(`sim_out`, `sim_ok`, `sim_block`, `sim_night` — `scripts/sim/build_media.py`): Blender 4.3 Cycles(GPL-3.0)로 코드 생성한 전봇대 시점 가상 골목 4종(정상·허가선 이탈·보행로 막힘·야간 다른 시점). 외부 3D 에셋·유료 텍스처 미사용.
-- 기물 인식(`sim_*.det.json`): Ultralytics YOLOv8l-worldv2 (AGPL-3.0) + OpenAI CLIP ViT-B/32 (MIT)로 각 가상 영상을 실제 추론(정답 좌표 미사용). 바닥 변환(`sim_*.geo.json`)은 가상 카메라 실측 호모그래피.
+- 가상 골목 3D 애니메이션 CCTV 4개 점포 8개 영상(`sim_pocha_out/fix`, `sim_hof_block/fix`, `sim_iza_out/fix`, `sim_tent_out/fix` — `scripts/sim/build_stores_12.py`, `build_stores_34.py`): Blender 4.3 Cycles(GPL-3.0)로 코드 생성한 16프레임(4fps) 전봇대·외벽 시점 가상 골목(사당 실내포차 · 을지로 노가리 황금생맥 · 을지로3가 저녁꼬치 · 전통 천막 한밤포차). 외부 3D 에셋·유료 텍스처 미사용.
+- 프레임별 기물 인식(`sim_*.det.json`): Ultralytics YOLOv8l-worldv2 (AGPL-3.0) + OpenAI CLIP ViT-B/32 (MIT)로 매 프레임 실제 추론·추적(정답 좌표 미사용). 바닥 변환(`sim_*.geo.json`)은 가상 카메라 실측 호모그래피.

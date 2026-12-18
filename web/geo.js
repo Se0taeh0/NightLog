@@ -54,7 +54,8 @@ const Geo = (() => {
       const q = project(c.g.H_img2ground,p);
       if (!point(q) || !measure(p,c.g.ground_poly).inside)
         return {p,v:'excluded',label:'이 카메라의 판정 대상 아님(바닥 범위 밖)'};
-      const name = `${++number}번 ${it.c === 'table' ? '테이블' : '의자'}`;
+      const num = c.idOrder?.get(it.id) ?? ++number;
+      const name = `${num}번 ${it.c === 'table' ? '테이블' : '의자'}`;
       const {inside,cm} = measure(q,c.zone);
       const walkDistance = dot(q,c.n)-dot(c.walk[0],c.n);
       const block = c.edge != null ? !inside : walkDistance < -1e-8;
@@ -63,11 +64,11 @@ const Geo = (() => {
       const near = c.zone.some((a,i)=>100*distance(q,a,c.zone[(i+1)%c.zone.length]) <= limit)
         || (c.edge == null && Math.abs(walkDistance)*100 <= limit);
       const length = '약 '+cm+'cm (±'+Math.ceil(error)+'cm)';
-      if (near) return {p,q,name,v:'unknown',label:name+' — 판정 불가(경계 근처) · 허가선까지 '+length};
+      if (near) return {p,q,num,name,v:'unknown',label:name+' — 판정 불가(경계 근처) · 허가선까지 '+length};
       const v = c.e.cam.closed || c.e.cam.mode === 'zero' ? 'late' : block ? 'block' : inside ? 'ok' : 'out';
-      if (v === 'block' && c.edge != null) return {p,q,name,v,label:name+' — 보행로 침범 '+length};
+      if (v === 'block' && c.edge != null) return {p,q,num,name,v,label:name+' — 보행로 침범 '+length};
       const suffix = v === 'late' ? ' · 마감 후 남음' : block ? ' · 보행로 침범' : '';
-      return {p,q,name,v,label:`${name} — 허가선 ${inside?'안':'밖'} ${length}${suffix}`};
+      return {p,q,num,name,v,label:`${name} — 허가선 ${inside?'안':'밖'} ${length}${suffix}`};
     });
   }
 
@@ -81,10 +82,12 @@ const Geo = (() => {
   async function load(e,legacy) {
     const {v,mode} = e.cam;
     const [g,det] = await Promise.all(['geo','det'].map(ext => read('media/'+v+'.'+ext+'.json')));
-    const m = det?.frames?.length && Array.isArray(det.registered) && det.fps > 0 ? det : await legacy(v);
+    const tracked = g?.scale?.method === 'virtual-3d' && det?.frames?.length > 1;
+    const m = det?.frames?.length && (tracked || Array.isArray(det.registered)) && det.fps > 0 ? det : await legacy(v);
     if (det && m === det && ['usable','good'].includes(g?.quality)) {
       // 기존 화면의 프레임 관측 비율을 유지한다. 화면 가로 위치 대신 ground_poly로 대상을 가린다.
-      const items = m.registered.filter(o => o.c !== 'person' && o.hits.length >= Math.ceil(m.frames.length/4));
+      const items = tracked ? m.frames[0].filter(o=>o.c!=='person') :
+        m.registered.filter(o => o.c !== 'person' && o.hits.length >= Math.ceil(m.frames.length/4));
       return {e,m,g,items,...scenario(g,mode)};
     }
     return {e,m};
@@ -190,10 +193,10 @@ const Geo = (() => {
         circle([x,y],color,3);
       }
     });
-    c.results.filter(o=>o.q).forEach(({v},i) => {
+    c.results.filter(o=>o.q).forEach(({v,num},i) => {
       const pos = labels[i];
       circle(pos,colors[v],9);
-      ctx.fillStyle = '#06101e'; ctx.fillText(String(i+1),pos[0],pos[1]+4);
+      ctx.fillStyle = '#06101e'; ctx.fillText(String(num),pos[0],pos[1]+4);
     });
   }
   function update(c) {
@@ -207,7 +210,8 @@ const Geo = (() => {
       '길이는 '+reference+' 가정으로 맞춘 추정값 · 구역 폭 '+c.g.zone.assumed_depth_m+
       'm와 보행 폭 '+c.g.zone.assumed_walk_clear_m+'m는 시연용 가정 · 가게 전면 두 점은 설치 때 한 번 지정';
     const [l,b,r,t] = c.g.bev_extent_m;
-    const all = [...c.zone,...c.walk,...c.results.map(o=>o.q).filter(point)];
+    const all = [...c.zone,...c.walk];
+    if (!virtual(c)) all.push(...c.results.map(o=>o.q).filter(point));
     const xs = all.map(p=>p[0]), ys = all.map(p=>p[1]);
     if (!held) c.extent = [Math.min(l,...xs),Math.min(b,...ys),Math.max(r,...xs),Math.max(t,...ys)];
     const count = v => c.results.filter(o => o.v === v).length;
@@ -241,12 +245,29 @@ const Geo = (() => {
       (c.edge != null ? ', 그 밖은 바로 보행로' : '')+' (시연 설정)'+
       (virtual(c)?' · 가상 3D 실측 축척':Number.isFinite(u)?' · 축척 약 ±'+u+'%':'');
     $('#geoClearLabel').hidden = c.edge != null;
-    $('#geoDepth').value = c.edited ? '' : Number(c.depth.toFixed(2));
-    $('#geoClear').value = Number(c.clear.toFixed(2));
+    if (document.activeElement !== $('#geoDepth')) $('#geoDepth').value = c.edited ? '' : Number(c.depth.toFixed(2));
+    if (document.activeElement !== $('#geoClear')) $('#geoClear').value = Number(c.clear.toFixed(2));
     c.dirty = true;
+  }
+  function setFrame(c,frame) {
+    if (c.m.frames.length > 1) {
+      // 전체 재생 순서로 번호를 한 번 배정해 중간 탐색·가림·재등장에도 유지한다.
+      if (!c.idOrder) {
+        c.idOrder = new Map();
+        for (const items of c.m.frames) for (const o of items) {
+          if (o.c !== 'person' && !c.idOrder.has(o.id)) c.idOrder.set(o.id,c.idOrder.size+1);
+        }
+      }
+      c.items = c.m.frames[frame].filter(o=>o.c!=='person')
+        .sort((a,b)=>c.idOrder.get(a.id)-c.idOrder.get(b.id));
+    }
+    $('#geoSeek').value = frame;
+    $('#geoTime').textContent = (frame/c.m.fps).toFixed(2)+'초';
+    update(c);
   }
   function draw(c,video,canvas) {
     const frame = Math.min(c.m.frames.length-1,Math.floor(video.currentTime*c.m.fps));
+    if (virtual(c) && c.frame !== frame) setFrame(c,frame);
     const size = [canvas.clientWidth,canvas.clientHeight,devicePixelRatio,$('#bev').clientWidth].join('/');
     if (c.dirty || size !== c.size) paint(c,$('#bev'));
     if (c.dirty || size !== c.size || c.frame !== frame) paint(c,canvas,frame);
@@ -291,6 +312,11 @@ const Geo = (() => {
   function mount(c) {
     if (!$('#geoPanel')) {
       $('.stage').insertAdjacentHTML('beforeend',`
+        <div id="geoPlayback" hidden>
+          <button type="button" id="geoPlay">재생</button>
+          <input id="geoSeek" type="range" min="0" step="1" value="0" aria-label="시뮬레이션 프레임">
+          <output id="geoTime" for="geoSeek">0.00초</output>
+        </div>
         <section id="geoPanel">
           <canvas id="bev" aria-label="가게 앞 평면도"></canvas>
           <div><b>가게 앞 · 위에서 본 모습</b>
@@ -307,6 +333,23 @@ const Geo = (() => {
           <div id="geoBasis"></div>
         </section>`);
       bind($('#ov')); bind($('#bev'));
+      const video = $('#vid');
+      const showPlay = () => { $('#geoPlay').textContent = video.paused ? '재생' : '일시정지'; };
+      video.addEventListener('play',showPlay);
+      video.addEventListener('pause',showPlay);
+      video.addEventListener('seeked',() => { if (active && virtual(active)) draw(active,video,$('#ov')); });
+      $('#geoPlay').onclick = () => {
+        if (video.paused) video.play().catch(showPlay);
+        else video.pause();
+      };
+      $('#geoSeek').oninput = () => {
+        if (!active || !virtual(active)) return;
+        const target = Number($('#geoSeek').value);
+        video.pause();
+        video.currentTime = target/active.m.fps;
+        if (active.frame !== target) { setFrame(active,target); active.frame = target; }
+        paint(active,$('#bev')); paint(active,$('#ov'),target);
+      };
       $('#vid').addEventListener('loadedmetadata',() => {
         const video = $('#vid');
         $('#cam').classList.toggle('portraitVideo',video.videoHeight>video.videoWidth);
@@ -332,7 +375,13 @@ const Geo = (() => {
     held = null;
     active = c.g ? c : null;
     $('#cam').classList.toggle('metric',!!active);
-    if (active) update(c);
+    $('#geoPlayback').hidden = !active || !virtual(c);
+    if (active && virtual(c)) {
+      $('#geoSeek').max = c.m.frames.length-1;
+      $('#geoPlay').textContent = $('#vid').paused ? '재생' : '일시정지';
+      c.frame = 0;
+      setFrame(c,0);
+    } else if (active) update(c);
   }
   const streets = {OC3CL200118:'남부순환로257가길', V02Q1940194:'동작대로13길'};
   function el(tag,text) {
