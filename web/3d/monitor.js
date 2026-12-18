@@ -163,7 +163,7 @@ export function drawOverlay(camera,selected,t,select) {
     const e = EVENTS.findLast(e => e.s === s.id && e.t <= t);
     bubble.hidden = false;
     bubble.firstChild.textContent = hhmm(e.t)+' · '+incidentLabel(s);
-    bubble.lastChild.textContent = '시정 기한  '+hhmm(deadline(e));
+    bubble.lastChild.textContent = s.cam?.id === 2 ? '▶ CCTV 영상 판정 보기' : '시정 기한  '+hhmm(deadline(e));
     bubble.onclick = () => select(s);
     const bw = bubble.offsetWidth, bh = bubble.offsetHeight;
     const left = mobile ? 8 : $('#tools').getBoundingClientRect().right+18;

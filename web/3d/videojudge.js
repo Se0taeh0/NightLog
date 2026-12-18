@@ -43,9 +43,9 @@ function build() {
       <div id="vjState">인식 모델을 받는 중… (22MB, 한 번만)</div>
       <div id="vjCount"></div>
       <ol id="vjLog"></ol>
-      <p class="vjNote">테이블·의자만 판정 · 사람은 검출 즉시 버림 · 영상은 이 기기 밖으로 나가지 않음<br>
-      허가선: 왼쪽 = 바닥 노란 점선(점선 끝까지 판정), 오른쪽 = 판정선 · 설치 때 한 번 지정 · 박스 중심으로 판정</p>
-      <button id="vjBack" class="lens">3D 관제로</button>
+      <div class="vjBtns"><a id="vjOwner" class="lens" href="index.html?role=owner&t=240" hidden>사장님 폰 알림 보기 →</a>
+      <button id="vjBack" class="lens">← 3D 관제</button></div>
+      <details class="vjNote"><summary>판정 기준</summary>테이블·의자만 판정(박스 중심) · 사람은 검출 즉시 버림 · 영상은 이 기기 밖으로 나가지 않음 · 초록 점선 = 허가 구역(설치 때 한 번 지정)</details>
     </aside>`;
   $('#board').append(root);
   vid = root.querySelector('video');
@@ -122,14 +122,14 @@ async function loop() {
       history = [...history.slice(-3), { out: bad.length, L: bad.filter(o => o.side === 'L').length, all: judged.length }];
       const med = k => [...history.map(h => h[k])].sort((a, b) => a - b)[Math.floor(history.length / 2)];
       const out = med('out'), left = med('L');
-      hud('vjState').textContent = `YOLOv8s · ${window.NL_BACKEND_VJ} · 2장 ${ms}ms · 업로드 0바이트`;
-      hud('vjCount').innerHTML = `<b>${med('all')}</b> 기물 인식 · 허가선 안 <b class="ok">${med('all') - out}</b> · 밖 <b class="out">${out}</b>`;
+      hud('vjState').textContent = `YOLOv8s 브라우저 추론 · ${ms}ms · 업로드 0바이트`;
+      hud('vjCount').innerHTML = `<span><b class="out">${out}</b>허가선 밖</span><span><b class="ok">${med('all') - out}</b>안</span><span><b>${med('all')}</b>인식</span>`;
       if (vid.currentTime < lastCT) loops++;
       lastCT = vid.currentTime;
       const now = (loops * vid.duration + vid.currentTime) * 1000; // 영상 시간 기준(탭이 느려도 3초 = 영상 3초)
       if (out > 0) {
         if (badSince == null) { badSince = now; log(`허가선 밖 기물 ${out}개 감지 (왼쪽 ${left})`, 'out'); }
-        if (!alerted && now - badSince >= HOLD) { alerted = true; log(`3초 지속 → 사장님 알림 발송 · 10분 안에 시정 요청`, 'alert'); }
+        if (!alerted && now - badSince >= HOLD) { alerted = true; log(`3초 지속 → 사장님 알림 발송 · 10분 안에 시정 요청`, 'alert'); hud('vjOwner').hidden = false; }
       } else if (badSince != null && now - badSince > 1500) {
         if (alerted) log('허가선 안으로 정리됨 → 시정 완료 기록', 'ok');
         badSince = null; alerted = false;
@@ -163,7 +163,6 @@ function draw() {
     ctx.setLineDash([]);
     ctx.font = 'bold 13px sans-serif'; ctx.fillStyle = '#3ddc84';
     const m = P([(sd.line[0][0] * 0.35 + sd.line[1][0] * 0.65), (sd.line[0][1] * 0.35 + sd.line[1][1] * 0.65)]);
-    ctx.fillText(`허가선 · ${sd.basis}`, m[0] + (sd.key === 'L' ? 10 : -150), m[1]);
   }
   for (const it of items) {
     const [x0, y0] = P(it.b), [x1, y1] = P([it.b[2], it.b[3]]), col = it.v === 'ok' ? '#3ddc84' : '#ff6468';
@@ -171,7 +170,7 @@ function draw() {
     ctx.strokeRect(x0, y0, x1 - x0, y1 - y0);
     const [fx, fy] = P(it.p);
     ctx.beginPath(); ctx.arc(fx, fy, 4, 0, 7); ctx.fillStyle = col; ctx.fill();
-    if (it.v === 'out' && w >= 800) { ctx.font = 'bold 12px sans-serif'; ctx.fillStyle = col; ctx.fillText(it.c === 'table' ? '테이블 밖' : '의자 밖', x0, y0 - 4); }
+    if (false) { ctx.font = 'bold 12px sans-serif'; ctx.fillStyle = col; ctx.fillText(it.c === 'table' ? '테이블 밖' : '의자 밖', x0, y0 - 4); }
   }
   ctx.font = 'bold 15px sans-serif'; ctx.fillStyle = '#fff';
   ctx.fillText(`CCTV-02 · 2026-12-18 ${clock(vid)}`, Math.max(ox, 0) + 14, Math.min(h, oy + H * s) - 14);
@@ -186,7 +185,7 @@ export function showVideoJudge(onBack) {
   vid.currentTime = 0;
   vid.play().catch(() => {});
   items = []; history = []; badSince = null; alerted = false; loops = 0; lastCT = 0;
-  hud('vjLog').replaceChildren();
+  hud('vjLog').replaceChildren(); hud('vjOwner').hidden = true;
   log('3D 관제 → CCTV-02 실영상 전환');
   if (!running) { running = true; requestAnimationFrame(draw); }
   loadModel().then(b => { window.NL_BACKEND_VJ = b; if (!looping) loop(); }).catch(e => { hud('vjState').textContent = '모델을 불러오지 못했어요: ' + e.message; });

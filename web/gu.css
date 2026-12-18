@@ -181,3 +181,16 @@ body.vj #cards, body.vj #tools, body.vj #heading, body.vj #privacy { opacity:0; 
 /* 고품질 렌더 카드 제거 → 카드 5장 */
 body.monitor #cards { grid-template-columns:repeat(5,minmax(0,1fr)) }
 @media(max-width:1130px) { body.monitor #cards { grid-template-columns:repeat(5,minmax(180px,1fr)) } }
+
+/* 영상 HUD 정리 */
+#vjCount { display:flex; gap:14px } #vjCount span { display:flex; flex-direction:column; color:#9fb0c6; font-size:11px } #vjCount b { font-size:26px; font-weight:600; color:#fff; line-height:1.1 }
+#vjState { color:#9fb0c6; font-size:11px }
+#vjLog li:nth-child(n+4) { display:none }
+.vjBtns { display:flex; gap:6px; flex-wrap:wrap } .vjBtns .lens { padding:7px 12px; border-radius:20px; font-size:12px; text-decoration:none; color:#fff }
+#vjOwner { background:#ff6468 !important }
+#vjHud details.vjNote summary { cursor:pointer; color:#c4d0e3 }
+/* 관제 카드 정리: 위치·알림 카드는 지도와 겹쳐서 숨김 → 3장 */
+body.monitor #location, body.monitor #metric { display:none }
+body.monitor #cards { grid-template-columns:repeat(3,minmax(0,330px)) }
+@media(max-width:1130px) { body.monitor #cards { grid-template-columns:repeat(3,minmax(220px,1fr)) } }
+#vjOwner[hidden] { display:none !important }
