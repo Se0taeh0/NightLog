@@ -1199,7 +1199,7 @@ async function openCam(e) {
   if(!next.g) return note('판정 자료를 읽을 수 없습니다.');
   cam=next;
   Geo.mount(cam);
-  $('#camTitle').textContent=e.cam.line?`전봇대 01 · ${S[e.s].name} · 21:44 이탈 기록 영상 · 민원 근거　 /　 AI 생성 시뮬레이션 영상 · YOLOv8s`:`전봇대 01 · ${S[e.s].name} · ${hhmm(e.t)} · ${KLABEL[e.k]}　 /　 ${/^pocha\d/.test(e.cam.v)?'실사 영상(Pexels) · 판정 시뮬레이션 · YOLOv8l-worldv2':/^cctv/.test(e.cam.v)?'AI 생성 시뮬레이션 영상 · YOLOv8s':/^alley_live/.test(e.cam.v)?'AI 실사 시뮬레이션 · YOLOv8l-worldv2':'합성 CCTV · YOLOv8l-worldv2'}`;
+  $('#camTitle').textContent=e.cam.line?`전봇대 01 · ${S[e.s].name} · 민원 근거: 21:43 이탈 기록　 /　 AI 생성 시뮬레이션 영상 · YOLOv8s`:`전봇대 01 · ${S[e.s].name} · ${hhmm(e.t)} · ${KLABEL[e.k]}　 /　 ${/^pocha\d/.test(e.cam.v)?'실사 영상(Pexels) · 판정 시뮬레이션 · YOLOv8l-worldv2':/^cctv/.test(e.cam.v)?'AI 생성 시뮬레이션 영상 · YOLOv8s':/^alley_live/.test(e.cam.v)?'AI 실사 시뮬레이션 · YOLOv8l-worldv2':'합성 CCTV · YOLOv8l-worldv2'}`;
   $('#toasts').textContent='';
   vid.onloadedmetadata=()=>{
     if(cam===next) vid.currentTime=e.cam.start ?? Math.floor(next.m.frames.length/2)/next.m.fps;
