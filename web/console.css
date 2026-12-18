@@ -72,25 +72,27 @@ header #deskBtn {background:transparent;border-color:var(--rim)}
 #mapCol {display:grid;grid-template-rows:minmax(0,1fr) 64px;min-width:0;border-right:1px solid var(--edge)}
 #mapwrap {position:relative;isolation:isolate;min-height:0}
 #map,#walkers {position:absolute;inset:0;width:100%;height:100%}
-#map {background:#141c25;font-family:inherit}
-#walkers {z-index:450;pointer-events:none;opacity:.65}
+#map {background:radial-gradient(circle at 46% 52%,#16212f 0%,#0f1620 62%,#0b1017 100%);font-family:inherit}
+#mapwrap:after {content:'';position:absolute;inset:0;pointer-events:none;z-index:460;box-shadow:inset 0 0 64px #060a10cc}
+#walkers {z-index:450;pointer-events:none;opacity:.82}
 #map .leaflet-control-attribution {background:#11161dcc;color:var(--mut);font:10px/15px sans-serif}
 #map .leaflet-control-attribution a {color:var(--mut)}
 .pin,.pole,.meter {display:grid;place-items:center;font:bold 15px var(--mono)}
-.pin,.pole {position:relative;width:100%;height:100%;background:var(--status);border:2px solid #0a1017;border-radius:50%;color:#10151d}
-.pin.outside {width:11px;height:11px;margin:8.5px;background:#778697;border:2px solid #1b2532}
+.pin,.pole {position:relative;width:100%;height:100%;background:var(--status);border:2px solid #090e15;border-radius:50%;color:#0c1118;box-shadow:0 3px 10px #05080d99,0 0 0 1px #ffffff1a}
+.pin.outside {width:10px;height:10px;margin:9px;background:#6b7d91;border:2px solid #121a24;box-shadow:none}
 .shop.alert .pin.outside {background:var(--status)}
 .shop.alert .pin {animation:pinBlink 1.4s ease-in-out infinite}
 .shop.alert .pin:after {content:'';position:absolute;inset:-4px;border-radius:50%;border:2px solid var(--status);pointer-events:none;animation:pinRing 1.4s ease-out infinite}
-.shop.alert .pinlabel {border:1px solid color-mix(in srgb,var(--status) 55%,transparent)}
+.shop.alert .pinlabel {border-color:color-mix(in srgb,var(--status) 58%,#2a3849)}
 @keyframes pinRing {0%{transform:scale(.95);opacity:.95} 100%{transform:scale(1.95);opacity:0}}
 @keyframes pinBlink {0%,100%{filter:brightness(1)} 50%{filter:brightness(1.28)}}
 @keyframes dotBlink {0%,100%{opacity:1;transform:scale(1)} 50%{opacity:.32;transform:scale(.82)}}
 .shop.selected .pin {outline:2px solid #fff;outline-offset:2px}
-.pole {background:#f5f7fa}
-.pole svg {fill:currentColor}
-.pinlabel,.pole b {position:absolute;left:calc(100% + 5px);top:50%;transform:translateY(-50%);white-space:nowrap;color:white;font:bold 13px "Malgun Gothic",sans-serif;background:#0f141ced;padding:3px 6px;border-radius:3px}
-.pinlabel.left {left:auto;right:calc(100% + 5px)}
+.pole {background:#15202d;color:#eef6ff;border:2px solid #71c99c;box-shadow:0 0 0 4px #71c99c26,0 4px 14px #04070cb3}
+.pole svg {fill:currentColor;width:16px;height:16px}
+.pinlabel,.pole b {position:absolute;left:calc(100% + 7px);top:50%;transform:translateY(-50%);white-space:nowrap;color:#eef3f9;font:600 12.5px "Malgun Gothic",sans-serif;background:#0f1620e8;border:1px solid #263445;padding:3px 8px;border-radius:4px;box-shadow:0 3px 10px #05080d99}
+.pinlabel.left {left:auto;right:calc(100% + 7px)}
+.fov-beam {filter:drop-shadow(0 0 8px #71c99c22)}
 .landmark {display:inline-block;transform:translate(-50%,-50%);pointer-events:none;white-space:nowrap;font:600 11px/1 "Malgun Gothic",sans-serif;color:#8fa1b5;letter-spacing:-.02em;text-shadow:0 1px 3px #090d12}
 .landmark.road {color:#7a8da3;font-size:11px;letter-spacing:.04em}
 .landmark.station {display:inline-flex;align-items:center;gap:5px;padding:3px 7px;border-radius:10px;background:#121a24e0;border:1px solid #2b3a4b;color:#c7d4e3}

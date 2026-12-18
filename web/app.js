@@ -113,7 +113,9 @@ fit();
 const osmCredit='© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>';
 const streetsOnly=L.layerGroup();
 streetsOnly.getAttribution=()=>osmCredit;
+map.createPane('buildings').style.zIndex=230;
 map.createPane('roads').style.zIndex=250;
+map.createPane('glow').style.zIndex=270;
 const tileUrl='https://{s}.basemaps.cartocdn.com/dark_nolabels/{z}/{x}/{y}{r}.png';
 const tiles=L.tileLayer(tileUrl,{
   maxZoom:19,subdomains:'abcd',attribution:osmCredit+' © <a href="https://carto.com/attributions">CARTO</a>'
@@ -144,13 +146,33 @@ async function loadBasemap() {
 streetsOnly.addTo(map);
 loadBasemap();
 map.attributionControl.setPrefix(false);
+function drawBuildings(list) {
+  const style={pane:'buildings',interactive:false,color:'#233245',weight:.8,opacity:.7,fillColor:'#16212f',fillOpacity:.92};
+  for(const poly of list||[]) L.polygon(poly,style).addTo(streetsOnly);
+}
 function drawRoads() {
-  const style={pane:'roads',interactive:false,opacity:1};
+  const casing={pane:'roads',interactive:false,opacity:.95,lineCap:'round',lineJoin:'round'};
+  const fill={pane:'roads',interactive:false,opacity:1,lineCap:'round',lineJoin:'round'};
+  // 1) 어두운 도로 외곽선으로 블록 깊이감을 만든다.
   for(const r of ROADS) {
     const main=r.n==='사당로30길';
-    const width=main?21:({primary:28,tertiary:14,residential:9,service:6})[r.h]||3;
-    L.polyline(r.g,{...style,weight:width,color:main?'#2d4156':'#25303e'}).addTo(streetsOnly);
-    if(width>8) L.polyline(r.g,{...style,weight:1,color:'#526174',dashArray:'6 6'}).addTo(streetsOnly);
+    const w=main?22:({primary:30,tertiary:15,residential:10,service:6.5})[r.h]||3.5;
+    L.polyline(r.g,{...casing,weight:w+3.5,color:'#090e14'}).addTo(streetsOnly);
+  }
+  // 2) 위계별 아스팔트 채움과 중앙선, 사당로30길 야장 연석 강조
+  for(const r of ROADS) {
+    const main=r.n==='사당로30길';
+    const major=['primary','tertiary'].includes(r.h);
+    const w=main?22:({primary:30,tertiary:15,residential:10,service:6.5})[r.h]||3.5;
+    const col=main?'#283a50':major?'#223041':'#1b2634';
+    L.polyline(r.g,{...fill,weight:w,color:col}).addTo(streetsOnly);
+    if(main) {
+      L.polyline(r.g,{...fill,weight:17,color:'#d8b35e',opacity:.18}).addTo(streetsOnly);
+      L.polyline(r.g,{...fill,weight:14.5,color:'#27384d',opacity:1}).addTo(streetsOnly);
+      L.polyline(r.g,{...fill,weight:1,color:'#7b95b3',dashArray:'5 7',opacity:.55}).addTo(streetsOnly);
+    } else if(major) {
+      L.polyline(r.g,{...fill,weight:1,color:'#4d627a',dashArray:'7 8',opacity:.45}).addTo(streetsOnly);
+    }
   }
 }
 // 무상호 지도에서도 위치 맥락이 잡히도록 핵심 도로·역 출구 지명 3곳만 조용히 표시한다.
@@ -175,7 +197,14 @@ const arc=Array.from({length:41},(_,i)=>{
   const a=(i-20)*.024;
   return [pole[0]+.00194*Math.cos(a),pole[1]+.00244*Math.sin(a)];
 });
-L.polygon([pole,...arc],{color:'#c1d6ed',dashArray:'6 5',weight:1.4,fillOpacity:.14,interactive:false}).addTo(layers.fov);
+const innerArc=Array.from({length:41},(_,i)=>{
+  const a=(i-20)*.024;
+  return [pole[0]+.00118*Math.cos(a),pole[1]+.00148*Math.sin(a)];
+});
+L.polygon([pole,...arc],{className:'fov-beam',color:'#7fd4aa',opacity:.48,weight:1.2,dashArray:'5 5',fillColor:'#71c99c',fillOpacity:.09,interactive:false}).addTo(layers.fov);
+L.polygon([pole,...innerArc],{stroke:false,fillColor:'#71c99c',fillOpacity:.08,interactive:false}).addTo(layers.fov);
+L.polyline([pole,arc[0]],{color:'#7fd4aa',opacity:.42,weight:1.1,interactive:false}).addTo(layers.fov);
+L.polyline([pole,arc.at(-1)],{color:'#7fd4aa',opacity:.42,weight:1.1,interactive:false}).addTo(layers.fov);
 L.marker(pole,{interactive:false,keyboard:false,icon:L.divIcon({className:'pole',iconSize:[32,32],
   html:'<svg class="icon"><use href="#camera"/></svg><b>전봇대 01</b>'})}).addTo(layers.fov);
 const markers=new Map();
@@ -254,7 +283,8 @@ function walk(dt) {
   ctx.clearRect(0,0,cv.width,cv.height);
   for(const w of walkers) {
     const pt=map.latLngToContainerPoint(stepWalker(w,dt));
-    ctx.beginPath();ctx.fillStyle=w.born?'#afc8ee':'#dbe4eea6';ctx.arc(pt.x,pt.y,1.65,0,7);ctx.fill();
+    ctx.beginPath();ctx.fillStyle=w.born?'#9ac6ff44':'#dbe7f826';ctx.arc(pt.x,pt.y,3.4,0,7);ctx.fill();
+    ctx.beginPath();ctx.fillStyle=w.born?'#c9e0ff':'#e6eefacc';ctx.arc(pt.x,pt.y,1.4,0,7);ctx.fill();
   }
 }
 
@@ -299,11 +329,16 @@ async function fetchSources() {
   refresh();
 }
 async function startData() {
-  const files=['citydata_snapshot','sdot_snapshot','last_train_snapshot','night_sales_snapshot','sadang_pop','sadang_restaurants','roads_lite'];
-  [CITY,SDOT,TRAINS,SALES,POP,RESTN,ROADS]=await Promise.all(files.map(f=>readJSON('data/'+f+'.json')));
+  const files=['citydata_snapshot','sdot_snapshot','last_train_snapshot','night_sales_snapshot','sadang_pop','sadang_restaurants','roads_lite','sadang_buildings'];
+  let BLDGS;
+  [CITY,SDOT,TRAINS,SALES,POP,RESTN,ROADS,BLDGS]=await Promise.all(files.map(f=>readJSON('data/'+f+'.json')));
   ROADS ||= [];
+  drawBuildings(BLDGS);
   drawRoads();
-  for(const [lat,lon] of RESTN?.pts||[]) L.circleMarker([lat,lon],{radius:2.3,color:'#efc073',stroke:false,fillOpacity:.45,interactive:false}).addTo(layers.restaurants);
+  for(const [lat,lon] of RESTN?.pts||[]) {
+    L.circleMarker([lat,lon],{pane:'glow',radius:8.5,fillColor:'#f4b95a',stroke:false,fillOpacity:.075,interactive:false}).addTo(layers.restaurants);
+    L.circleMarker([lat,lon],{pane:'glow',radius:2,fillColor:'#ffd787',stroke:false,fillOpacity:.62,interactive:false}).addTo(layers.restaurants);
+  }
   scheduleAlerts();
   noiseMap();trafficMap();refresh();
   if(localStatic) return;
