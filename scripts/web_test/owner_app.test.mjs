@@ -79,6 +79,7 @@ for(const [id,[cm,duration]] of Object.entries(expected)) {
     assert.equal(decoded.ev.length,6);
     assert.equal(decoded.ev.at(-1).t,app.shops[id].times[2]);
     assert.doesNotMatch(text,forbidden);
+    assert.doesNotMatch(text,/\+\d+cm/);
     for(const alias of aliases) assert.ok(!text.includes(alias));
     for(const [other,shop] of Object.entries(app.shops)) if(other!==id) assert.ok(!text.includes(shop.name));
   });
