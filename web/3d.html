@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<link rel="icon" href="data:,">
+<title>나이트로그 3D — 사당로30길 밤 골목</title>
+<link rel="stylesheet" href="3d/ui.css">
+<script type="importmap">
+{ "imports": { "three": "./3d/vendor/build/three.module.js", "three/addons/": "./3d/vendor/examples/jsm/" } }
+</script>
+</head>
+<body class="street">
+<header></header>
+<main>
+  <section id="board">
+    <canvas id="c"></canvas>
+    <div id="shade"></div>
+    <div id="offline" hidden>기록 공백</div>
+  </section>
+  <h1 id="heading"></h1>
+  <section id="tools" aria-label="가게 검색 및 시점 선택"></section>
+  <div id="privacy"></div>
+  <section id="cards" aria-label="이벤트"></section>
+</main>
+<div id="loading">사당로30길 3D 골목을 불러오는 중…</div>
+<script type="module" src="3d.js"></script>
+</body>
+</html>
