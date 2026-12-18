@@ -30,7 +30,7 @@ function sceneLines(m, mode, v) {
 // ---------- 금요일 밤 시나리오 (분: 18:00 기준) ----------
 const EVENTS = [
   { t: 30,  s: '*', k: 'fix',    m: '8곳 야장 시작 · 설치 기준 화면 확인' },
-  { t: 223, s: 'B', k: 'out',    m: '의자 3개가 허가선 밖 · 3분째', cam: { v: 'pocha1', mode: 'tight' } },
+  { t: 223, s: 'B', k: 'out',    m: '의자가 허가선 밖 · 3분째', cam: { v: 'pocha1', mode: 'tight' } },
   { t: 227, s: 'B', k: 'fix',    m: '자진 시정 — 4분 만에 안으로', cam: { v: 'pocha1', mode: 'ok' } },
   { t: 270, s: 'D', k: 'block',  m: '보도 2m 보행 확보 구역에 의자 · 통행 방해', cam: { v: 'pocha2', mode: 'walk' } },
   { t: 281, s: 'D', k: 'fix',    m: '보행로 다시 확보 (11분)', cam: { v: 'pocha2', mode: 'ok' } },
@@ -56,6 +56,7 @@ const KLABEL = { out: '구역 이탈', block: '보행로 막힘', gap: '기록 �
 const map = L.map('map', { zoomControl: false, attributionControl: true }).setView([37.4792, 126.98075], 18);
 L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, className: 'darktiles', attribution: '© OpenStreetMap contributors' }).addTo(map);
 L.control.zoom({ position: 'topright' }).addTo(map);
+Geo.noise(map); Geo.sales();
 const markers = {}, zones = {};
 STORES.forEach(s => {
   const dl = 0.00004, l0 = s.lon - s.side * 0.00004, l1 = s.lon + s.side * 0.00003;
@@ -238,9 +239,10 @@ async function loadMeta(v) { if (!META[v]) META[v] = await (await fetch('media/'
 const inPoly = (p, poly) => { let c = false; for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) { const [xi, yi] = poly[i], [xj, yj] = poly[j];
   if ((yi > p[1]) !== (yj > p[1]) && p[0] < (xj - xi) * (p[1] - yi) / (yj - yi) + xi) c = !c; } return c; };
 async function openCam(e) {
-  const m = await loadMeta(e.cam.v);
-  const ln = sceneLines(m, e.cam.mode || 'ok', e.cam.v);
-  cam = { e, m, zone: ln.zone, walk: ln.walk, items: stableItems(m, e.cam.v) };
+  const next = await Geo.load(e, loadMeta), { m } = next;
+  if (dlg.open) return;
+  cam = next.g ? next : { e, m, ...sceneLines(m, e.cam.mode || 'ok', e.cam.v), items: stableItems(m, e.cam.v) };
+  Geo.mount(cam);
   $('#camTitle').textContent = `${S[e.s].name} · ${hhmm(e.t)} · ${KLABEL[e.k]}`;
   vid.src = 'media/' + e.cam.v + '.mp4'; wasPlaying = playing; playing = false; dlg.showModal(); vid.play().catch(() => {});
   requestAnimationFrame(drawCam);
@@ -258,6 +260,7 @@ function judge() {
 }
 function drawCam() {
   if (!dlg.open || !cam) return;
+  if (cam.g) { Geo.draw(cam, vid, ov); requestAnimationFrame(drawCam); return; }
   const r = ov.getBoundingClientRect(), d = devicePixelRatio || 1; if (ov.width !== Math.round(r.width * d)) { ov.width = r.width * d; ov.height = r.height * d; }
   const W = ov.width, H = ov.height; octx.clearRect(0, 0, W, H);
   const poly = (pts, stroke, fill) => { octx.beginPath(); pts.forEach(([x, y], i) => i ? octx.lineTo(x * W, y * H) : octx.moveTo(x * W, y * H)); octx.closePath(); octx.fillStyle = fill; octx.fill(); octx.lineWidth = 3 * d; octx.strokeStyle = stroke; octx.stroke(); };

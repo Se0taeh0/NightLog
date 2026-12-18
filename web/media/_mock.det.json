@@ -1,0 +1,9 @@
+{
+  "version":2,"fps":4,
+  "frames":[[{"id":"k1","c":"chair","s":0.91,"b":[0.3,0.38,0.42,0.59],"foot":[0.36,0.5714]}]],
+  "registered":[
+    {"id":"C1","c":"chair","b":[0.3,0.38,0.42,0.59],"foot":[0.36,0.5714],"hits":[0],"static":true},
+    {"id":"C2","c":"chair","b":[0.45,0.45,0.55,0.6472],"foot":[0.5,0.6472],"hits":[0],"static":true},
+    {"id":"T1","c":"table","b":[0.58,0.5,0.8,0.7273],"foot":[0.69,0.7273],"hits":[0],"static":true}
+  ],"model":{"name":"mock","license":"","url":"","prompt":""}
+}
