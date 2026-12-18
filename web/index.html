@@ -50,7 +50,7 @@
     <div class="stage">
       <div class="vbox"><video id="vid" muted loop playsinline autoplay></video>
       <canvas id="ov"></canvas></div>
-      <div class="stagehint">초록 선(허가 구역)의 꼭짓점을 끌어 보세요 · 빨간 띠 = 보도 2m 보행 확보 구역</div>
+      <div class="stagehint">바닥에 그은 줄을 끌어 보세요 — 끝점은 기울기, 가운데는 줄 전체 이동 · 초록 = 허가선, 빨간 점선 = 보행 확보선</div>
     </div>
     <div class="judge">
       <div id="verdict" class="verdict"></div>
@@ -59,7 +59,7 @@
         <div class="ph-top">사장님 휴대폰</div>
         <div id="phoneMsg" class="ph-msg"></div>
       </div>
-      <p class="tiny">영상은 기기 안에서 판정 후 바로 지우고, 숫자만 남깁니다. 판정은 의자 바닥 접지점(박스 아래 가운데)이 선 안인지로 합니다. 인식: YOLOv8m(사전 계산), 영상: Pexels 무료 라이선스.</p>
+      <p class="tiny">영상은 기기 안에서 판정 후 바로 지우고, 숫자만 남깁니다. 판정은 의자 다리가 바닥에 닿는 점(박스 아래 가운데)이 허가선의 가게 쪽에 있는지로 합니다. 인식: YOLOv8m(사전 계산), 영상: Pexels 무료 라이선스.</p>
     </div>
   </div>
 </dialog>

@@ -12,31 +12,31 @@ const STORES = 'A호프 B포차 C치킨 D호프 E포차 F이자카야 G포차 H�
 });
 const S = Object.fromEntries(STORES.map(s => [s.id, s]));
 
-// ---------- 카메라 장면 설정 (영상 좌표 0~1) ----------
-const ZONE_OK  = [[0.50,0.47],[0.75,0.47],[0.75,0.70],[0.50,0.70]];
-const ZONE_OUT = [[0.575,0.47],[0.75,0.47],[0.75,0.70],[0.575,0.70]];
-const WALK1 = [[0.40,0.71],[0.85,0.71],[0.85,0.80],[0.40,0.80]];
-const WALK2 = [[0.40,0.63],[0.85,0.63],[0.85,0.76],[0.40,0.76]];
-const ZONE2 = [[0.50,0.45],[0.75,0.45],[0.75,0.62],[0.50,0.62]];
-
+// ---------- 카메라 장면 설정 (영상 좌표 0~1, 바닥에 긋는 줄 두 개) ----------
+// 허가선: 가게 쪽(화면 위)이 허가 구역. 보행 확보선: 이 줄을 넘으면 보도 2m 침범.
+const L_OK   = [[0.45, 0.680], [1.00, 0.720]];   // 기물 모두 안쪽
+const L_TIGHT= [[0.45, 0.615], [1.00, 0.655]];   // 협약 면적대로 그은 줄 → 의자 일부가 넘음
+const W_OK   = [[0.40, 0.760], [1.00, 0.800]];
+const W_IN   = [[0.45, 0.630], [1.00, 0.670]];   // 보행 확보선이 의자 위를 지남
+const L_ZERO = [[0.45, 0.560], [1.00, 0.560]];   // 마감 후: 허가 구역 0
 // ---------- 금요일 밤 시나리오 (분: 18:00 기준) ----------
 const EVENTS = [
   { t: 30,  s: '*', k: 'fix',    m: '8곳 야장 시작 · 설치 기준 화면 확인' },
-  { t: 223, s: 'B', k: 'out',    m: '2번 의자가 허가선 밖 · 3분째', cam: { v: 'pocha1', zone: ZONE_OUT, walk: WALK1 } },
-  { t: 227, s: 'B', k: 'fix',    m: '자진 시정 — 4분 만에 안으로', cam: { v: 'pocha1', zone: ZONE_OK, walk: WALK1 } },
-  { t: 270, s: 'D', k: 'block',  m: '보도 2m 보행 확보 구역에 의자 · 통행 방해', cam: { v: 'pocha2', zone: ZONE2, walk: WALK2 } },
-  { t: 281, s: 'D', k: 'fix',    m: '보행로 다시 확보 (11분)', cam: { v: 'pocha2', zone: ZONE_OK, walk: WALK1 } },
+  { t: 223, s: 'B', k: 'out',    m: '의자 3개가 허가선 밖 · 3분째', cam: { v: 'pocha1', zone: L_TIGHT, walk: W_OK } },
+  { t: 227, s: 'B', k: 'fix',    m: '자진 시정 — 4분 만에 안으로', cam: { v: 'pocha1', zone: L_OK, walk: W_OK } },
+  { t: 270, s: 'D', k: 'block',  m: '보도 2m 보행 확보 구역에 의자 · 통행 방해', cam: { v: 'pocha2', zone: L_OK, walk: W_IN } },
+  { t: 281, s: 'D', k: 'fix',    m: '보행로 다시 확보 (11분)', cam: { v: 'pocha2', zone: L_OK, walk: W_OK } },
   { t: 310, s: 'F', k: 'gap',    m: '카메라 가림 → 기록 공백 시작' },
   { t: 314, s: 'F', k: 'fix',    m: '기록 재개 · 공백 4분은 리포트에 그대로 표시' },
   { t: 350, s: '*', k: 'warn',   m: '마감 10분 전 알림 → 8곳 사장님 폰' },
   { t: 368, s: 'B', k: 'closed', m: '철수 완료 00:08 · 구역 안 기물 0' },
   { t: 372, s: 'A', k: 'closed', m: '철수 완료 00:12' },
   { t: 376, s: 'C', k: 'closed', m: '철수 완료 00:16' },
-  { t: 380, s: 'E', k: 'out',    m: '마감 후 20분 · 테이블이 아직 밖에 (철수 지연)', cam: { v: 'pocha2', zone: [[0.9,0.9],[0.95,0.9],[0.95,0.95],[0.9,0.95]], walk: WALK1, closed: true } },
+  { t: 380, s: 'E', k: 'out',    m: '마감 후 20분 · 테이블이 아직 밖에 (철수 지연)', cam: { v: 'pocha2', zone: L_ZERO, walk: W_OK, closed: true } },
   { t: 384, s: 'D', k: 'closed', m: '철수 완료 00:24' },
   { t: 390, s: 'H', k: 'closed', m: '철수 완료 00:30' },
   { t: 396, s: 'E', k: 'closed', m: '철수 완료 00:36 (지연 36분 기록)' },
-  { t: 412, s: 'G', k: 'out',    m: '구역 이탈 15분째 미시정 → 구청 확인 대상', cam: { v: 'pocha1', zone: ZONE_OUT, walk: WALK1 } },
+  { t: 412, s: 'G', k: 'out',    m: '구역 이탈 15분째 미시정 → 구청 확인 대상', cam: { v: 'pocha1', zone: L_TIGHT, walk: W_OK } },
   { t: 431, s: 'G', k: 'closed', m: '철수 완료 01:11' },
   { t: 445, s: 'F', k: 'closed', m: '철수 완료 01:25' },
 ];
@@ -190,26 +190,33 @@ const inPoly = (p, poly) => { let c = false; for (let i = 0, j = poly.length - 1
   if ((yi > p[1]) !== (yj > p[1]) && p[0] < (xj - xi) * (p[1] - yi) / (yj - yi) + xi) c = !c; } return c; };
 async function openCam(e) {
   const m = await loadMeta(e.cam.v);
-  cam = { e, m, zone: e.cam.zone.map(p => [...p]), walk: e.cam.walk.map(p => [...p]), items: m.registered.filter(r => r.b[0] > 0.45 && r.b[0] < 0.8) };
+  cam = { e, m, zone: e.cam.zone.map(p => [...p]), walk: e.cam.walk.map(p => [...p]), items: m.registered.filter(r => r.b[0] > 0.45 && r.b[0] < 0.8 && r.c !== 'person') };
   $('#camTitle').textContent = `${S[e.s].name} · ${hhmm(e.t)} · ${KLABEL[e.k]}`;
   vid.src = 'media/' + e.cam.v + '.mp4'; wasPlaying = playing; playing = false; dlg.showModal(); vid.play().catch(() => {});
   requestAnimationFrame(drawCam);
 }
-function openStore(id) { const e = [...EVENTS].reverse().find(x => x.s === id && x.cam && x.t <= T) || { t: T, s: id, k: 'fix', m: '', cam: { v: 'pocha1', zone: ZONE_OK, walk: WALK1 } }; openCam(e); }
+function openStore(id) { const e = [...EVENTS].reverse().find(x => x.s === id && x.cam && x.t <= T) || { t: T, s: id, k: 'fix', m: '', cam: { v: 'pocha1', zone: L_OK, walk: W_OK } }; openCam(e); }
 let wasPlaying = true;
 $('#camClose').onclick = () => dlg.close();
 dlg.addEventListener('close', () => { vid.pause(); playing = wasPlaying; last = performance.now(); });
+// 줄의 어느 쪽인가: 가게 쪽(화면 맨 위 기준점과 같은 쪽)이면 true
+const side = (p, [a, b]) => Math.sign((b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0]));
+const storeSide = (p, ln) => side(p, ln) === side([(ln[0][0] + ln[1][0]) / 2, 0], ln);
 function judge() {
   return cam.items.map(it => { const p = [(it.b[0] + it.b[2]) / 2, it.b[3]];
-    const v = inPoly(p, cam.walk) ? 'block' : inPoly(p, cam.zone) ? 'ok' : 'out'; return { ...it, p, v }; });
+    const v = !storeSide(p, cam.walk) ? 'block' : storeSide(p, cam.zone) ? 'ok' : 'out'; return { ...it, p, v }; });
 }
 function drawCam() {
   if (!dlg.open || !cam) return;
   const r = ov.getBoundingClientRect(), d = devicePixelRatio || 1; if (ov.width !== Math.round(r.width * d)) { ov.width = r.width * d; ov.height = r.height * d; }
   const W = ov.width, H = ov.height; octx.clearRect(0, 0, W, H);
   const poly = (pts, stroke, fill) => { octx.beginPath(); pts.forEach(([x, y], i) => i ? octx.lineTo(x * W, y * H) : octx.moveTo(x * W, y * H)); octx.closePath(); octx.fillStyle = fill; octx.fill(); octx.lineWidth = 3 * d; octx.strokeStyle = stroke; octx.stroke(); };
-  poly(cam.walk, '#ff4d4f', '#ff4d4f22'); poly(cam.zone, '#3ddc84', '#3ddc8418');
-  cam.zone.forEach(([x, y]) => { octx.beginPath(); octx.arc(x * W, y * H, 7 * d, 0, 7); octx.fillStyle = '#3ddc84'; octx.fill(); });
+  const line = (ln, col, label, dash) => { const [[x1, y1], [x2, y2]] = ln;
+    octx.save(); octx.lineCap = 'round'; octx.lineWidth = 9 * d; octx.strokeStyle = '#000a'; octx.beginPath(); octx.moveTo(x1 * W, y1 * H); octx.lineTo(x2 * W, y2 * H); octx.stroke();
+    octx.lineWidth = 5 * d; octx.strokeStyle = col; octx.setLineDash(dash.map(v => v * d)); octx.beginPath(); octx.moveTo(x1 * W, y1 * H); octx.lineTo(x2 * W, y2 * H); octx.stroke(); octx.restore();
+    ln.forEach(([x, y]) => { octx.beginPath(); octx.arc(x * W, y * H, 9 * d, 0, 7); octx.fillStyle = col; octx.fill(); octx.lineWidth = 2 * d; octx.strokeStyle = '#000'; octx.stroke(); });
+    octx.font = `bold ${13 * d}px sans-serif`; octx.fillStyle = col; octx.fillText(label, Math.min(x1, x2) * W + 14 * d, Math.min(y1, y2) * H - 10 * d); };
+  line(cam.walk, '#ff4d4f', '보행 확보선 (넘으면 통행 방해)', [14, 8]); line(cam.zone, '#3ddc84', '허가선', []);
   // 이번 프레임 원시 인식 결과(얇게)
   const fi = Math.min(cam.m.frames.length - 1, Math.floor(vid.currentTime * cam.m.fps));
   octx.lineWidth = 1 * d; octx.strokeStyle = '#ffffff55';
@@ -231,10 +238,18 @@ function drawCam() {
   requestAnimationFrame(drawCam);
 }
 const evPt = ev => { const r = ov.getBoundingClientRect(); return [(ev.clientX - r.left) / r.width, (ev.clientY - r.top) / r.height]; };
-ov.addEventListener('pointerdown', ev => { if (!cam) return; const p = evPt(ev); const r = ov.getBoundingClientRect();
-  drag = cam.zone.findIndex(([x, y]) => Math.hypot((x - p[0]) * r.width, (y - p[1]) * r.height) < 22); if (drag >= 0) ov.setPointerCapture(ev.pointerId); });
-ov.addEventListener('pointermove', ev => { if (drag < 0) return; const p = evPt(ev); cam.zone[drag] = [Math.max(0, Math.min(1, p[0])), Math.max(0, Math.min(1, p[1]))]; });
-ov.addEventListener('pointerup', () => drag = -1);
+// 끝점을 끌면 기울기, 줄 가운데를 끌면 줄 전체가 평행 이동
+let dragLn = null, dragLast = null;
+const distSeg = (p, [a, b], r) => { const ax = a[0] * r.width, ay = a[1] * r.height, bx = b[0] * r.width, by = b[1] * r.height, px = p[0] * r.width, py = p[1] * r.height;
+  const t = Math.max(0, Math.min(1, ((px - ax) * (bx - ax) + (py - ay) * (by - ay)) / ((bx - ax) ** 2 + (by - ay) ** 2 || 1))); return Math.hypot(px - ax - t * (bx - ax), py - ay - t * (by - ay)); };
+ov.addEventListener('pointerdown', ev => { if (!cam) return; const p = evPt(ev), r = ov.getBoundingClientRect(); drag = -1; dragLn = null;
+  for (const ln of [cam.zone, cam.walk]) { const i = ln.findIndex(([x, y]) => Math.hypot((x - p[0]) * r.width, (y - p[1]) * r.height) < 24); if (i >= 0) { dragLn = ln; drag = i; break; } }
+  if (!dragLn) for (const ln of [cam.zone, cam.walk]) if (distSeg(p, ln, r) < 18) { dragLn = ln; drag = 2; break; }
+  if (dragLn) { dragLast = p; ov.setPointerCapture(ev.pointerId); ev.preventDefault(); } });
+ov.addEventListener('pointermove', ev => { if (!dragLn) return; const p = evPt(ev), cl = v => Math.max(0, Math.min(1, v));
+  if (drag === 2) { const dx = p[0] - dragLast[0], dy = p[1] - dragLast[1]; dragLn.forEach(q => { q[0] = cl(q[0] + dx); q[1] = cl(q[1] + dy); }); dragLast = p; }
+  else dragLn[drag] = [cl(p[0]), cl(p[1])]; });
+ov.addEventListener('pointerup', () => { dragLn = null; drag = -1; });
 
 // ---------- 루프 ----------
 function frame(now) {
