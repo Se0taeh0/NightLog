@@ -33,7 +33,7 @@ const alertMin = () => delayFor(cityNow()?.level);
 const EVENTS = [
   { t: 30,  s: '*', k: 'fix',    m: '8곳 야장 시작 · 방범 CCTV 허가선 기준 확인' },
   { t: 223, s: 'B', k: 'out',    m: '의자가 허가선 밖 · 기록 시작', cam: { v: 'alley_live_30s', mode: 'ok', start: 4 } },
-  { t: 227, s: 'B', k: 'fix',    m: '자진 시정 — 4분 만에 안으로', pm: '안으로 들인 것 확인했어요. 자진 시정으로 기록됐어요.', push: true, cam: { v: 'cctv04_desk', mode: 'ok', start: 3 } },
+  { t: 227, s: 'B', k: 'fix',    m: '자진 시정 — 4분 만에 안으로', pm: '안으로 들인 것 확인했어요. 자진 시정으로 기록됐어요.', push: true, cam: { v: 'cctv04_desk', mode: 'ok', start: 3, line: [[862/1280, 165/720], [186/1280, 1]], cap: 160/720 } },
   { t: 270, s: 'D', k: 'block',  m: '보도 2m 보행 확보 구역에 의자 · 통행 방해', cam: { v: 'alley_hof_block', mode: 'ok' } },
   { t: 283, s: 'D', k: 'fix',    m: '13분 만에 보행로 다시 확보', cam: { v: 'alley_live_v5', mode: 'ok' } },
   { t: 310, s: 'F', k: 'gap',    m: 'CCTV 화각 가림(화물차 정차) → 기록 공백 시작' },
@@ -1208,7 +1208,38 @@ async function openCam(e) {
   wasPlaying=playing;playing=false;
   dlg.showModal();vid.play().catch(()=>{});
 }
+// 판정선 1줄 방식(관제실 실영상 판정과 같은 표시): 초록 점선 = 허가선, 박스 중심이 가게 쪽이면 안(초록)·아니면 밖(빨강)
+function lineDraw(c,video,canvas) {
+  const {line:[A,B],cap=0}=c.e.cam, m=c.m;
+  const fi=Math.min(m.frames.length-1,Math.floor(video.currentTime*m.fps));
+  const r=canvas.getBoundingClientRect(), w=r.width, h=r.height, d=devicePixelRatio||1;
+  if(!w||!h) return;
+  if(canvas.width!==Math.round(w*d)){canvas.width=Math.round(w*d);canvas.height=Math.round(h*d);}
+  const ctx=canvas.getContext('2d'); ctx.setTransform(d,0,0,d,0,0); ctx.clearRect(0,0,w,h);
+  const side=p=>(B[0]-A[0])*(p[1]-A[1])-(B[1]-A[1])*(p[0]-A[0]), shop=side([0,0.7])>0;
+  ctx.fillStyle='#3ddc841c'; ctx.beginPath(); ctx.moveTo(A[0]*w,A[1]*h); ctx.lineTo(B[0]*w,B[1]*h); ctx.lineTo(0,h); ctx.lineTo(0,cap*h); ctx.lineTo(A[0]*w,cap*h); ctx.closePath(); ctx.fill();
+  ctx.setLineDash([14,8]); ctx.strokeStyle='#3ddc84'; ctx.lineWidth=3;
+  ctx.beginPath(); ctx.moveTo(A[0]*w,A[1]*h); ctx.lineTo(B[0]*w,B[1]*h); ctx.stroke(); ctx.setLineDash([]);
+  let nin=0,nout=0;
+  for(const o of m.frames[fi]||[]){
+    if(o.c==='person') continue;
+    const p=[(o.b[0]+o.b[2])/2,(o.b[1]+o.b[3])/2];
+    if(p[1]<cap) continue;
+    const ok=(side(p)>0)===shop, col=ok?'#3ddc84':'#ff6468'; ok?nin++:nout++;
+    ctx.strokeStyle=col; ctx.lineWidth=ok?1.5:2.5; ctx.strokeRect(o.b[0]*w,o.b[1]*h,(o.b[2]-o.b[0])*w,(o.b[3]-o.b[1])*h);
+    ctx.beginPath(); ctx.arc(p[0]*w,p[1]*h,4,0,7); ctx.fillStyle=col; ctx.fill();
+  }
+  const key=nin+'/'+nout;
+  if(c.lineKey!==key){
+    c.lineKey=key;
+    const v=$('#verdict'); v.className='verdict'+(nout?' bad':''); v.textContent=nout?`허가선 밖 ${nout}개 · 안 ${nin}개`:`허가선 안 ${nin}개 · 정상`;
+    const li=(t,col)=>{const e=document.createElement('li');e.textContent=t;e.style.color=col;return e;};
+    $('#items').replaceChildren(li(`허가선 밖 ${nout}개`,'#ff6468'),li(`허가선 안 ${nin}개`,'#3ddc84'),li('판정 기준: 바닥 점선(허가선) · 박스 중심','#9fb0c6'));
+    for(const id of ['geoPanel','geoTabs','geoNote']){const e=$('#'+id); if(e) e.style.display='none';}
+  }
+}
 function clearCam() {
+  for(const id of ['geoPanel','geoTabs','geoNote']){const e=$('#'+id); if(e) e.style.display='';}
   camGen++;cam=null;
   vid.onloadedmetadata=null;
   if(dlg.open) dlg.close();
@@ -1359,7 +1390,7 @@ function frame(now) {
     }
   } else if(LIVE && timeLabel()!==$('#clock').textContent) refresh();
   walk(dt);
-  if(cam&&dlg.open) Geo.draw(cam,vid,ov);
+  if(cam&&dlg.open) (cam.e.cam.line ? lineDraw(cam,vid,ov) : Geo.draw(cam,vid,ov));
   else drawStage();
   requestAnimationFrame(frame);
 }
