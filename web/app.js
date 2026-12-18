@@ -17,7 +17,7 @@ const STORES = 'A호프 B포차 C치킨 D호프 E포차 F이자카야 G포차 H�
 });
 const S = Object.fromEntries(STORES.map(s => [s.id,s]));
 const q = new URLSearchParams(location.search);
-let role = q.has('desk') ? 'gu' : ['owner','gu'].includes(q.get('role')) ? q.get('role') : 'council';
+let role = q.has('desk') || q.get('role') === 'gu' ? 'gu' : 'council';
 const clamp = (v,min,max) => Math.max(min,Math.min(max,v));
 let T = q.has('t') ? clamp(Math.floor(Number(q.get('t'))||0),0,600) : 223;
 let playing = false, LIVE = q.has('live') && !q.has('t');
@@ -759,19 +759,16 @@ function jump(e) {
   sceneKey='';refresh();
 }
 function feed() {
-  const list=$('#feed'),inbox=$('#ownerInbox ol');
-  list.replaceChildren();inbox.replaceChildren();
-  $('#ownerInbox').hidden=role!=='owner';
+  const list=$('#feed');
+  list.replaceChildren();
   if(role==='gu') return;
   for(const e of EVENTS) {
     if(e.t>T || (e.s!=='*'&&!visible(e.s))) continue;
     const li=node('li',''),b=node('button','');
     b.append(node('time',hhmm(e.t)),node('b',NAMES[e.s]||S[e.s]?.name||'골목'),node('span',e.m));
     b.onclick=()=>{jump(e);$('.heading').scrollIntoView({block:'nearest'});};li.append(b);list.prepend(li);
-    if(role==='owner' && (e.push||e.pm)) inbox.prepend(node('li',hhmm(e.t)+'　'+(e.pm||e.m)));
   }
   if(!list.children.length) list.append(node('li','아직 이벤트가 없습니다.'));
-  if(role==='owner'&&!inbox.children.length) inbox.append(node('li','아직 받은 알림이 없습니다.'));
 }
 function setRole(next) {
   if(deskOpen()) $('#deskBtn').click();
@@ -784,7 +781,6 @@ function setRole(next) {
   if(role==='owner') document.body.dataset.role='owner';
   else delete document.body.dataset.role;
   document.body.classList.toggle('district',anon);
-  $('.roles [data-role=owner]').textContent=anon?'사장님':'B포차 사장님';
   if($('#deskBtn')) $('#deskBtn').hidden=!anon;
   document.body.classList.toggle('anon',anon);
   for(const b of document.querySelectorAll('.roles button')) {
