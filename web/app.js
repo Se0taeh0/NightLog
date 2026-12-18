@@ -1239,7 +1239,7 @@ function lineDraw(c,video,canvas) {
     const li=(t,col)=>{const e=document.createElement('li');e.textContent=t;e.style.color=col;return e;};
     $('#items').replaceChildren(li(`허가선 밖 ${nout}개`,'#ff6468'),li(`허가선 안 ${nin}개`,'#3ddc84'),li('판정 기준: 바닥 점선(허가선) · 박스 중심','#9fb0c6'));
     for(const id of ['geoPanel','geoTabs','geoNote']){const e=$('#'+id); if(e) e.style.display='none';}
-    const pm=$('#phoneMsg'); if(pm) pm.textContent=nout?`🔔 나이트로그\n보행자 통행을 위해 허가선 밖 테이블·의자 ${nout}개를 안으로 옮겨 주세요. 정리해 주시면 자진 시정으로 기록돼요. 감사합니다 🙏`:'🔔 나이트로그\n모든 테이블·의자가 허가선 안이에요.';
+    const pm=$('#phoneMsg'); if(pm) pm.textContent=nout?`🔔 나이트로그\n보행자 통행을 위해 허가선 밖 테이블·의자 ${nout}개를 안으로 옮겨 주세요. 협조 감사합니다 🙏`:'🔔 나이트로그\n모든 테이블·의자가 허가선 안이에요.';
   }
 }
 function clearCam() {
