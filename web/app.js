@@ -748,7 +748,7 @@ function stopStage() {
 async function loadScene(rows) {
   if(role==='gu') return;
   if(recordOnly?.t!==T) recordOnly=null;
-  const missing=recordOnly||rows.find(r=>!r.end&&!r.target.cam)?.start;
+  const missing=recordOnly||rows.find(r=>!r.end&&!r.target.cam&&!r.target.live)?.start; // 실시간 감지 이벤트는 지금 재생 중인 영상이 근거
   if(missing) {
     const gap=missing.k==='gap', key=(recordOnly?'record:':'missing:')+missing.t;
     if(sceneKey===key) return;

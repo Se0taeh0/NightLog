@@ -66,6 +66,10 @@
   }
   function bestScene(c) {
     const sc = scenes(c), bad = sc.filter(e => e.k === 'out' || e.k === 'block');
+    // 민원 전에 이미 자진 시정됐으면 '정리된 장면'을 보여 준다(④ 관제의 이탈 영상과 겹치지 않게).
+    const lastBad = [...bad].reverse().find(e => e.t <= c.t);
+    const fixed = sc.filter(e => e.k === 'fix' && e.t <= c.t && (!lastBad || e.t > lastBad.t)).at(-1);
+    if (fixed) return fixed;
     return [...bad].reverse().find(e => e.t <= c.t) || bad[0] || sc.at(-1) || null;
   }
   const dlgEl = document.querySelector('#cam');
