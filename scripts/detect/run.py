@@ -182,9 +182,11 @@ def combine(old, raw):
                            prompt=", ".join(PROMPTS)))
 
 
-def save(video, raw):
+def save(video, raw, sam):
+    from foot import refine
     old = json.loads(video.with_suffix(".json").read_text(encoding="utf-8"))
     result = combine(old, raw)
+    refine(video, result, sam)
     video.with_suffix(".det.json").write_text(json.dumps(result, separators=(",", ":")), encoding="utf-8")
 
 
@@ -192,11 +194,12 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("videos", nargs="+", type=Path)
     args = parser.parse_args()
+    from foot import load_sam
     model = load_model()
+    sam = load_sam()
     for video in args.videos:
         start = perf_counter()
         baseline = json.loads(video.with_suffix(".json").read_text(encoding="utf-8"))
         assert baseline["fps"] == 4
-        save(video, infer(model, video, len(baseline["frames"])))
+        save(video, infer(model, video, len(baseline["frames"])), sam)
         print(video.stem, round(perf_counter()-start, 2), "seconds")
-

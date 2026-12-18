@@ -26,6 +26,8 @@ def check(old, new):
     for i, frame in enumerate(frames):
         for obj in frame:
             check_box(obj)
+            x, _, r, b = obj["b"]
+            assert obj["foot"] == [round((x+r)/2, 4), b]
             assert 0 <= obj["s"] <= 1
             track = tracks.setdefault(obj["id"], {})
             assert i not in track
@@ -40,8 +42,13 @@ def check(old, new):
         assert all(type(i) is int and 0 <= i < len(frames) for i in reg["hits"])
         assert list(track) == reg["hits"] and len(track) >= 2
         assert all(o["c"] == reg["c"] for o in track.values())
+        assert reg["foot_src"] in ("mask", "box")
+        assert len(reg["foot_box"]) == 2 and all(0 <= v <= 1 for v in reg["foot_box"])
+        if reg["foot_src"] == "box":
+            assert reg["foot"] == reg["foot_box"]
         for key in ("b", "foot"):
-            for j, value in enumerate(reg[key]):
+            field = "foot_box" if key == "foot" else key
+            for j, value in enumerate(reg[field]):
                 assert abs(value - median(o[key][j] for o in track.values())) <= .000051
 
 
@@ -60,4 +67,3 @@ if __name__ == "__main__":
         old, new = (read(video.with_suffix(s)) for s in (".json", ".det.json"))
         print(video.stem, len(old["frames"]), stats(old), "->", stats(new), flush=True)
         check(old, new)
-
