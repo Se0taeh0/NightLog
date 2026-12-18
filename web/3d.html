@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>나이트로그 3D — 사당로30길 밤 골목</title>
+<style>
+  :root { --bg: #070a12; --fg: #eef1f7; --mut: #9aa3b5; --ok: #3ddc84; --bad: #ff4d4f; --warn: #ff9f1c; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--fg); font-family: -apple-system, "Apple SD Gothic Neo", "Noto Sans KR", system-ui, sans-serif; overflow: hidden; }
+  #c { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+  .bar { position: fixed; left: 12px; right: 12px; top: 10px; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; pointer-events: none; }
+  .bar > * { pointer-events: auto; }
+  .ttl { font-weight: 800; font-size: 15px; background: rgba(10,14,24,.78); padding: 7px 11px; border-radius: 10px; backdrop-filter: blur(6px); }
+  .badge { font-size: 11px; font-weight: 700; color: #111; background: #ffd166; padding: 3px 7px; border-radius: 6px; margin-left: 6px; vertical-align: 2px; }
+  a.btn, button { font: inherit; font-size: 13px; color: var(--fg); background: rgba(20,26,40,.85); border: 1px solid #2a3348; padding: 7px 10px; border-radius: 9px; cursor: pointer; text-decoration: none; }
+  button.on { background: #2b5cff; border-color: #2b5cff; }
+  .views { position: fixed; left: 12px; top: 58px; display: flex; flex-direction: column; gap: 6px; max-height: calc(100% - 190px); overflow-y: auto; }
+  .views b { font-size: 11px; color: var(--mut); margin: 4px 2px 0; }
+  .clock { position: fixed; left: 12px; right: 12px; bottom: 12px; display: flex; gap: 10px; align-items: center; background: rgba(10,14,24,.82); padding: 9px 12px; border-radius: 12px; backdrop-filter: blur(6px); }
+  .clock .t { font-variant-numeric: tabular-nums; font-weight: 800; font-size: 20px; min-width: 62px; }
+  .clock input { flex: 1; accent-color: #2b5cff; }
+  .clock .pop { font-size: 12px; color: var(--mut); min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 34%; }
+  .feed { position: fixed; right: 12px; top: 58px; width: 300px; max-height: calc(100% - 140px); overflow-y: auto; display: flex; flex-direction: column; gap: 6px; }
+  .ev { background: rgba(10,14,24,.85); border-left: 4px solid var(--ok); padding: 7px 10px; border-radius: 8px; font-size: 13px; cursor: pointer; }
+  .ev.out { border-color: var(--bad); } .ev.block { border-color: var(--warn); } .ev.gap { border-color: #888; } .ev.closed { border-color: #4c8dff; } .ev.warn { border-color: #ffd166; }
+  .ev small { color: var(--mut); margin-right: 6px; font-variant-numeric: tabular-nums; }
+  .cctv { position: fixed; inset: 0; pointer-events: none; display: none; }
+  .cctv.on { display: block; }
+  .cctv::before { content: ""; position: absolute; inset: 0; background: repeating-linear-gradient(0deg, rgba(255,255,255,.035) 0 1px, transparent 1px 3px); }
+  .cctv::after { content: ""; position: absolute; inset: 0; box-shadow: inset 0 0 160px rgba(0,0,0,.85); }
+  .cctv .rec { position: absolute; left: 50%; transform: translateX(-50%); top: 62px; font: 700 14px ui-monospace, Menlo, monospace; color: #fff; text-shadow: 0 0 4px #000; background: rgba(0,0,0,.35); padding: 4px 10px; border-radius: 6px; }
+  .cctv .rec i { display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: #ff3b30; margin-right: 6px; animation: blink 1s steps(2) infinite; }
+  .cctv .judge { position: absolute; left: 50%; transform: translateX(-50%); bottom: 82px; font-size: 15px; font-weight: 800; padding: 8px 14px; border-radius: 10px; background: rgba(0,0,0,.6); }
+  @keyframes blink { 50% { opacity: 0; } }
+  .credit { position: fixed; right: 12px; bottom: 70px; font-size: 10.5px; color: #8790a5; text-align: right; max-width: 60%; pointer-events: auto; }
+  .credit a { color: #aab3c8; }
+  .loading { position: fixed; inset: 0; display: grid; place-items: center; font-size: 15px; color: var(--mut); background: var(--bg); z-index: 5; transition: opacity .6s; }
+  .help { font-size: 11.5px; color: var(--mut); background: rgba(10,14,24,.7); padding: 6px 9px; border-radius: 8px; }
+  @media (max-width: 720px) {
+    .feed { top: auto; bottom: 66px; left: 12px; right: 12px; width: auto; max-height: 26%; }
+    .views { flex-direction: row; flex-wrap: wrap; top: 54px; right: 12px; max-height: none; }
+    .views b { display: none; }
+    .credit { bottom: auto; top: 140px; max-width: 70%; }
+    .help { display: none; }
+    .clock .pop { display: none; }
+  }
+</style>
+<script type="importmap">
+{ "imports": { "three": "./3d/vendor/build/three.module.js", "three/addons/": "./3d/vendor/examples/jsm/" } }
+</script>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div class="loading" id="loading">사당로30길 3D 골목을 불러오는 중…</div>
+<div class="bar">
+  <span class="ttl">나이트로그 3D · 사당로30길 밤 골목<span class="badge">재생(시뮬레이션)</span></span>
+  <a class="btn" href="index.html">← 2D 지도</a>
+  <a class="btn" href="live.html">📷 내 카메라로 해 보기</a>
+  <span class="help">끌어서 돌리기 · 휠/두 손가락 확대 · 이벤트를 누르면 그 가게 카메라로</span>
+</div>
+<div class="views" id="views"></div>
+<div class="feed" id="feed"></div>
+<div class="cctv" id="cctv"><div class="rec"><i></i><span id="recTxt"></span></div><div class="judge" id="judge"></div></div>
+<div class="credit">
+  3D 건물·도로·소품 위치: © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a>, Overture Maps (ODbL 1.0) ·
+  가공 데이터: <a href="https://huggingface.co/datasets/ddangkong/dusk-sky-seoul-map" target="_blank" rel="noopener">Seoul Metro 3D Map</a> (ODbL) ·
+  지형: Mapzen/AWS Terrain Tiles · 텍스처·HDRI·의자·테이블·실외기·상자 스캔 모델: <a href="https://polyhaven.com" target="_blank" rel="noopener">Poly Haven</a> (CC0) ·
+  가게 8곳·손님·이벤트는 가상, 보행자 수는 사당제1동 생활인구(서울 열린데이터) 비례
+</div>
+<div class="clock">
+  <button id="play" aria-label="재생/일시정지">❚❚</button>
+  <span class="t" id="t">21:20</span>
+  <input id="slider" type="range" min="0" max="480" step="1" value="200" aria-label="밤 시간">
+  <button id="speed">×3</button>
+  <span class="pop" id="pop"></span>
+</div>
+<script type="module" src="3d.js?v=2"></script>
+</body>
+</html>
