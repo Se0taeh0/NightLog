@@ -14,9 +14,9 @@
 | 화면 | 링크 |
 |---|---|
 | 메인 (지도·타임라인 시뮬레이션) | https://nightlog.donghee.org |
-| 구청 관제실 (CCTV 7대·판정 대기열, 3D) | https://nightlog.donghee.org/gu?t=224&pause=1 |
-| 실영상 판정 (3D → CCTV 영상 전환, YOLOv8 허가 구역 판정) | https://nightlog.donghee.org/gu?t=224&pause=1&view=video |
-| 관제실 7분할 보기 | https://nightlog.donghee.org/gu?t=224&pause=1&mode=grid |
+| 구청 관제실 (CCTV 7대·판정 대기열, 3D) | https://nightlog.donghee.org/gu?t=223&pause=1 |
+| 실영상 판정 (3D → CCTV 영상 전환, YOLOv8 허가 구역 판정) | https://nightlog.donghee.org/gu?t=223&pause=1&view=video |
+| 관제실 7분할 보기 | https://nightlog.donghee.org/gu?t=223&pause=1&mode=grid |
 | 거리 3D (사당로30길) | https://nightlog.donghee.org/3d?t=224&pause=1 |
 | 폰 실시간 판정 데모 (YOLOv8, 브라우저 추론) | https://nightlog.donghee.org/live?demo=1 |
 | 협의체 화면 (CCTV 1 장면) | https://nightlog.donghee.org/?role=council&t=223&cam=1 |
