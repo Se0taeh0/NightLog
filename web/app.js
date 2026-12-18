@@ -410,7 +410,7 @@ railToggle.onclick=()=>{
 function renderRail() {
   if(role!=='council'||rail.hidden) return;
   const c=cityNow(), delay=alertMin(), noise=sensors().map(s=>s.noise_avg);
-  $('#asof').textContent=timeLabel()+' 기준';
+  $('#asof').textContent=liveClock()+' 기준';
   $('#level').textContent=c?.level||'—';
   $('#level').style.color=levelColor(c?.level);
   $('#crowdRange').textContent=crowdRange(c);
@@ -537,6 +537,8 @@ const graceMin=3;
 const storeName=id=>NAMES[id]||S[id].name;
 const queueButton=$('#queueBtn'), queuePanel=$('#queuePanel');
 let queueFilter='전체';
+const liveActive=()=>role==='council'&&!!scene?.liveLog?.length&&!recordOnly&&!LIVE&&T===scene.e.t&&video.readyState>=1;
+const liveClock=()=>liveActive()?hhmm(T)+':'+pad(Math.floor(video.currentTime)):timeLabel();
 function liveFrameEvents() {
   if(role!=='council'||!scene?.liveLog?.length||scene.frame==null||recordOnly||T!==scene.e.t) return [];
   return scene.liveLog.filter(ev=>ev.fi<=scene.frame);
@@ -942,8 +944,16 @@ function drawStage(force=false) {
   // 확대된 표시 픽셀로 그리면 선·폰트·핸들은 CSS 배율만큼 자동으로 역보정된다.
   const w=canvas.clientWidth*crop.k,h=canvas.clientHeight*crop.k,d=devicePixelRatio||1;
   if(!w||!h) return;
-  const tc=fmt(video.currentTime)+' / '+fmt(video.duration);
+  const tc=(liveActive()?liveClock()+' · ':'')+fmt(video.currentTime)+' / '+fmt(video.duration);
   if($('#stageTime').textContent!==tc) $('#stageTime').textContent=tc;
+  if(liveActive()) {
+    const lc=liveClock();
+    if($('#clock').textContent!==lc) {
+      $('#clock').textContent=lc;
+      const asof=$('#asof');
+      if(asof) asof.textContent=lc+' 기준';
+    }
+  }
   if(!force&&scene.frame===index&&canvas.width===Math.round(w*d)&&canvas.height===Math.round(h*d)) return;
   scene.frame=index;seek.value=index;
   judgeFrame(index);
@@ -1320,7 +1330,7 @@ $('#liveBtn').onclick=()=>{elapsed=0;LIVE=!LIVE;playing=false;refresh();};
 $('#play').onclick=()=>{LIVE=false;if(T>=600) T=0;playing=!playing;refresh();};
 slider.oninput=()=>{elapsed=0;playing=LIVE=false;recordOnly=null;T=+slider.value;refresh();};
 function clock() {
-  const time=timeLabel();
+  const time=liveClock();
   $('#clock').textContent=time;
   $('#liveBtn').classList.toggle('on',LIVE);
   $('#play').textContent=playing?'Ⅱ':'▶';
