@@ -75,3 +75,15 @@
 - 바닥 변환(`alley_*.geo.json`): 양측 노란 경계선 직선 피팅 기반 호모그래피(중앙 통로 2.4m, 협약 깊이 1.5m, 보행 확보 폭 2.0m 시연 가정 · 축척 불확실성 ±10% 표기).
 - 프레임별 기물 인식(`alley_*.det.json`): 최종 인코딩된 MP4 104프레임 전체에 Ultralytics YOLOv8l-worldv2 (AGPL-3.0) + OpenAI CLIP ViT-B/32 (MIT)로 실제 추론·추적 수행(정답 좌표 수동 보정 없음, 인물 프라이버시 제외).
 - 24fps 연속 실사 시뮬레이션(`alley_live_v5.*`, 12/19 추가): 동일 전봇대 골목 시작 이미지(`start_v4.jpg`)에서 오픈 웨이트 MiniMax H3 (`Comfy-Org/MiniMax-H3`, RTX 4090 로컬 추론) 2클립 I2V 체이닝으로 생성한 10.29초 24fps 1280×720 연속 실사 영상. 로컬 `YOLOv8l-worldv2` 8fps(83프레임) 실추론에 2단계 ByteTrack 가림 유지 + 적응형 EMA 스무딩 적용(인물 프라이버시 제외).
+
+## 거리 3D·구청 관제실 (web/3d, 3d.html, gu.html)
+- three.js r170 (MIT, © three.js authors) — `web/3d/vendor/` (build, OrbitControls, GLTFLoader, EffectComposer·UnrealBloomPass·GTAO 등 examples/jsm)
+- 건물 형상: Hugging Face 데이터셋 dusk-sky-seoul-map(ddangkong) 사당 조각 4개를 사당로30길 주변만 잘라 `web/3d/sadang.json`으로 변환. 원천은 © OpenStreetMap contributors (ODbL 1.0). 건물 높이 일부는 추정값.
+- 3D 소품 모델(`web/3d/models/`: 모노블럭 의자·야외 테이블 세트·원목 테이블·메탈 스툴·맥주 상자·실외기·분전함), PBR 텍스처(`web/3d/tex/`), 밤 HDRI(`web/3d/hdr/night.hdr`): Poly Haven (CC0) https://polyhaven.com
+- 가게·야장·손님·CCTV 전신주는 three.js 코드로 직접 생성. 상호는 모두 가상(시뮬레이션).
+- 고품질 렌더(`web/3d/isaac/`): NVIDIA Isaac Sim 4.5로 팀이 직접 렌더한 이미지. 사람 캐릭터는 Isaac Sim 기본 에셋.
+- 카카오 로드뷰 캡처는 외관 참고로만 사용했고 저장소·시연에 포함하지 않음.
+
+## 실영상 판정 (gu.html?view=video, web/3d/videojudge.js)
+- `web/media/cctv02.mp4`: Google Gemini 앱으로 팀이 생성한 AI 영상(시뮬레이션). 실제 장소·인물·상호가 아님. 화면 시각 표시는 팀이 다시 씀.
+- 판정 모델: 위 YOLOv8s ONNX(AGPL-3.0)를 브라우저 Web Worker(onnxruntime-web, MIT)에서 실행. 사람 클래스는 버림.
