@@ -7,7 +7,10 @@ const VIDEO = 'media/cctv02.mp4?v=vj1';
 const W = 1280, H = 720;
 const SIDES = [
   { key: 'L', name: '왼쪽 야장', line: [[747 / W, 156 / H], [150 / W, 750 / H]], store: [0, 1], basis: '바닥 노란 점선',
-    cap: [[747 / W, 156 / H], [650 / W, 114 / H]] }, // cap = 판정 범위 끝(이보다 먼 기물은 판정 제외)
+    cap: [[747 / W, 156 / H], [650 / W, 114 / H]], // cap = 판정 범위 끝(이보다 먼 기물은 판정 제외)
+    // 허가 구역(닫힌 다각형): 노란 점선 → 범위 끝 → 가게 전면(간판 아래) → 화면 왼쪽
+    poly: [[150 / W, 750 / H], [747 / W, 156 / H], [650 / W, 114 / H], [650 / W, 101 / H], [0, 92 / H], [0, 750 / H]],
+    edges: [[0, 1], [1, 2], [2, 3], [3, 4]] },
   { key: 'R', name: '오른쪽 야장', line: [[930 / W, 0], [1239 / W, 1]], store: [1, 0.5], basis: '판정선' },
 ];
 const TILES = [[0, 0.18, 0.56, 0.82], [0.44, 0.18, 0.56, 0.82]]; // 의자가 작아서 좌우 두 장으로 잘라 넣는다
@@ -16,6 +19,14 @@ const side = (p, [a, b]) => Math.sign((b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[
 const iou = (a, b) => {
   const x = Math.max(0, Math.min(a[2], b[2]) - Math.max(a[0], b[0])), y = Math.max(0, Math.min(a[3], b[3]) - Math.max(a[1], b[1]));
   return x * y / ((a[2] - a[0]) * (a[3] - a[1]) + (b[2] - b[0]) * (b[3] - b[1]) - x * y + 1e-9);
+};
+const inside = ([x, y], poly) => {
+  let c = false;
+  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+    const [a, b] = poly[i], [p, q] = poly[j];
+    if ((b > y) !== (q > y) && x < (p - a) * (y - b) / (q - b) + a) c = !c;
+  }
+  return c;
 };
 const clock = v => { const s = 34 * 60 + 12 + Math.floor(v.currentTime); return `21:${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`; };
 
@@ -85,7 +96,8 @@ async function detect() {
     const p = [(it.b[0] + it.b[2]) / 2, (it.b[1] + it.b[3]) / 2]; // 판정 기준점 = 박스 중심
     const sd = p[0] < 0.55 ? SIDES[0] : SIDES[1];
     if (sd.cap && side(p, sd.cap) !== side([0.1, 1], sd.cap)) return { ...it, p, side: sd.key, v: 'excluded' };
-    return { ...it, p, side: sd.key, v: side(p, sd.line) === side(sd.store, sd.line) ? 'ok' : 'out' };
+    const ok = sd.poly ? inside(p, sd.poly) : side(p, sd.line) === side(sd.store, sd.line);
+    return { ...it, p, side: sd.key, v: ok ? 'ok' : 'out' };
   });
 }
 
@@ -137,19 +149,20 @@ function draw() {
   const P = ([x, y]) => [ox + x * W * s, oy + y * H * s];
   ctx.lineWidth = 3;
   for (const sd of SIDES) {
-    // 가게 쪽을 옅은 초록으로, 선은 굵게
-    const [a, b] = sd.line.map(P), edge = sd.key === 'L' ? 0 : w;
-    ctx.beginPath(); ctx.moveTo(...a); ctx.lineTo(...b); ctx.lineTo(edge, b[1]); ctx.lineTo(edge, a[1]); ctx.closePath();
-    ctx.fillStyle = '#3ddc8418'; ctx.fill();
-    ctx.setLineDash([14, 8]); ctx.strokeStyle = '#3ddc84'; ctx.beginPath(); ctx.moveTo(...a); ctx.lineTo(...b); ctx.stroke(); ctx.setLineDash([]);
+    // 가게 쪽을 옅은 초록으로, 선은 초록 점선
+    ctx.setLineDash([14, 8]); ctx.strokeStyle = '#3ddc84'; ctx.fillStyle = '#3ddc841f';
+    if (sd.poly) {
+      const q = sd.poly.map(P);
+      ctx.beginPath(); q.forEach((v, i) => i ? ctx.lineTo(...v) : ctx.moveTo(...v)); ctx.closePath(); ctx.fill();
+      for (const [i, j] of sd.edges) { ctx.beginPath(); ctx.moveTo(...q[i]); ctx.lineTo(...q[j]); ctx.stroke(); }
+    } else {
+      const [a, b] = sd.line.map(P), edge = sd.key === 'L' ? 0 : w;
+      ctx.beginPath(); ctx.moveTo(...a); ctx.lineTo(...b); ctx.lineTo(edge, b[1]); ctx.lineTo(edge, a[1]); ctx.closePath(); ctx.fill();
+      ctx.beginPath(); ctx.moveTo(...a); ctx.lineTo(...b); ctx.stroke();
+    }
+    ctx.setLineDash([]);
     ctx.font = 'bold 13px sans-serif'; ctx.fillStyle = '#3ddc84';
     const m = P([(sd.line[0][0] * 0.35 + sd.line[1][0] * 0.65), (sd.line[0][1] * 0.35 + sd.line[1][1] * 0.65)]);
-    if (sd.cap) {
-      const [c0, c1] = sd.cap.map(P);
-      ctx.setLineDash([14, 8]); ctx.strokeStyle = '#3ddc84'; ctx.lineWidth = 3;
-      ctx.beginPath(); ctx.moveTo(...c0); ctx.lineTo(...c1); ctx.stroke(); ctx.setLineDash([]);
-      ctx.fillStyle = '#3ddc84';
-    }
     ctx.fillText(`허가선 · ${sd.basis}`, m[0] + (sd.key === 'L' ? 10 : -150), m[1]);
   }
   for (const it of items) {
