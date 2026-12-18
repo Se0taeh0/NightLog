@@ -435,3 +435,215 @@ input[type=range]::-webkit-slider-thumb {appearance:none;width:11px;height:11px;
 
 /* 관리자 → 3D 시연 진입 (시연 동선) */
 .camlink.gulink{background:#ffd54a;color:#0b0f17;font-weight:700;border-color:transparent}
+
+
+/* ───────── 1번(3D 관제) 톤: 둥근 다크 글래스 (12190430) ───────── */
+:root {
+  --bg:#171a1b; --p:#ffffff0f; --edge:#ffffff14; --rim:#ffffff21; --ink:#fff;
+  --mut:#a8aba9; --g:#3ddc84; --a:#ff9b3f; --r:#ff5746;
+  --glass:linear-gradient(145deg,#38463380,#2a2b2997 65%,#41483f62);
+  --soft:#ffffff0f; --line:#ffffff21; --R:clamp(22px,1.95vw,40px); --r2:18px;
+}
+body {background:radial-gradient(120% 80% at 70% 0%,#232a24 0%,#171a1b 55%) fixed,#171a1b;font-family:"Pretendard","Apple SD Gothic Neo","Malgun Gothic",sans-serif}
+button,select,input,.camlink {border-radius:999px}
+select,input[type=number],.actions button,#resetZone {background:var(--soft);border-color:var(--line)}
+button:hover:not(:disabled),.camlink:hover,select:hover,summary:hover {background:#ffffff1c;color:#fff}
+:focus-visible {outline-color:#c9e3c2}
+
+/* 헤더: 떠 있는 알약 버튼 */
+header.row {height:72px;padding:0 22px;background:transparent;border-bottom:0}
+.brand {font-weight:600}
+.place {border-left:0;padding:5px 14px;border-radius:999px;background:var(--soft);border:1px solid var(--line);color:#d8dbd9;font-size:13px}
+.roles {gap:4px;padding:4px;border-radius:999px;background:var(--soft);border:1px solid var(--line);backdrop-filter:blur(16px)}
+.roles button {height:36px;padding:0 16px;border-radius:999px;font-weight:500;color:var(--mut)}
+.roles button.on,header #deskBtn.on {background:#ffffff26;color:#fff}
+.camlink,header #deskBtn {height:42px;padding:0 16px;border-radius:999px;font-weight:500;background:var(--soft);border:1px solid var(--line);color:#fff}
+.camlink.gulink {background:#ffd54a;color:#0b0f17;border-color:transparent;font-weight:700}
+#queueBtn {height:42px;padding:0 16px;border-color:var(--line);background:var(--soft);font-weight:500}
+#queueBtn[aria-expanded=true] {background:#ffffff26;border-color:#ffffff40}
+#railToggle,#sourceMenu summary {width:42px;height:42px;padding:0;border-radius:50%;background:var(--soft);border:1px solid var(--line)}
+#sourceMenu summary {display:grid}
+.panel {background:#202422e8;border-color:var(--line);border-radius:24px;backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);box-shadow:0 18px 40px #0007}
+#queuePanel {border-radius:24px;overflow:hidden}
+#filters button {background:var(--soft);border-color:var(--line);padding:6px 12px}
+#filters button[aria-pressed=true] {background:#ffffff26;border-color:#ffffff40}
+.record {border-top-color:var(--edge)}
+.record time,.railEvent time,#feed time,.steps time {font-family:inherit;font-weight:500}
+.state {border-radius:999px;padding:2px 9px}
+#queuePanel .export {border-top-color:var(--edge)}
+#citations p {border-top-color:var(--edge)}
+.sheet p {color:#c4c7c5}
+
+/* 레이아웃: 카드가 떠 있는 3단 */
+#console {height:calc(100dvh - 72px);gap:14px;padding:0 14px 14px}
+#mapCol {border-right:0;border-radius:var(--R);overflow:hidden;background:var(--glass);border:1px solid var(--line);isolation:isolate}
+#rightCol {border-radius:var(--R);background:var(--glass);border:1px solid var(--line);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);scrollbar-color:#ffffff30 transparent}
+#rightCol #guView,#guView .dr-root {--dr-bg:transparent;background:transparent}
+#opsView {padding:6px 26px 26px}
+
+/* 지도 */
+#map {background:#141716}
+#map .leaflet-tile-pane {filter:saturate(.35) brightness(.85) contrast(1.05) hue-rotate(40deg)}
+#mapwrap:after {box-shadow:inset 0 0 70px #0d100ecc}
+#map .leaflet-control-attribution {background:#171a1bcc;color:var(--mut);border-radius:999px 0 0 0;padding:0 8px}
+.pinlabel,.pole b {background:#1d211fe6;border:1px solid var(--line);border-radius:999px;padding:4px 10px;font-family:inherit;font-weight:500;backdrop-filter:blur(8px)}
+.pin,.pole {border-color:#171a1b}
+.pole {background:#202523;border-color:#3ddc84;box-shadow:0 0 0 5px #3ddc8426,0 4px 14px #0009}
+.landmark.station {background:#1d211fe6;border-color:var(--line);border-radius:999px;padding:4px 9px}
+.zoom {top:18px;right:18px;background:#22272499;border:1px solid var(--line);border-radius:999px;overflow:hidden;backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px)}
+.zoom button,.zoom summary {width:42px;height:42px;border-radius:0}
+.zoom button+button,.zoom details {border-top:1px solid var(--edge)}
+#layerMenu .panel {border-radius:20px;padding:12px 16px}
+.slider {background:transparent;border-top:1px solid var(--edge);padding:0 18px;gap:10px}
+#play {border:1px solid var(--line);background:var(--soft);border-radius:50%;width:36px;height:36px}
+#speedBtn {border:1px solid var(--line);background:var(--soft);border-radius:999px;width:40px;height:32px;font-family:inherit}
+#clock {font-weight:300;font-size:18px;line-height:1;font-family:inherit;font-variant-numeric:tabular-nums;letter-spacing:-.02em}
+#liveBtn {border-color:var(--line);background:var(--soft);padding:6px 12px}
+#liveBtn.on {background:#3ddc84;border-color:#3ddc84;color:#0b0f17}
+input[type=range]::-webkit-slider-runnable-track {height:3px;border-radius:3px;background:#ffffff30}
+#slider::-webkit-slider-thumb {background:#ff9b3f;border-radius:999px;width:12px;height:12px;margin-top:-5px;box-shadow:0 0 0 4px #ff9b3f33}
+#ticks {stroke:#ffffff40}
+.labels {font-family:inherit}
+
+/* 영상 카드 */
+.heading {height:74px}
+.heading h1 {font-weight:300;font-size:26px;letter-spacing:-.04em}
+#sceneSelect {height:40px;padding:0 34px 0 16px;border-radius:999px;appearance:none;-webkit-appearance:none;background:var(--soft) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%23fff' stroke-width='1.4'/%3E%3C/svg%3E") no-repeat right 14px center;border:1px solid var(--line)}
+#sceneSelect option {background:#202422}
+#stageTime {font-family:inherit;color:var(--mut)}
+.camera {border-radius:24px;background:#0d0f0e;box-shadow:0 14px 34px #0006}
+#zoomReset {background:#1d211fe6;border-color:var(--line)}
+#stageNote {border-radius:14px;background:#1d211fe6}
+.caption {height:60px;gap:10px;color:var(--mut)}
+#stagePlay {width:36px;height:36px;border-radius:50%;background:var(--soft);border:1px solid var(--line)}
+.layer {height:34px;padding:0 14px;border-radius:999px;background:var(--soft);border:1px solid var(--line)}
+.layer[aria-pressed=false] {background:transparent;border-color:var(--edge)}
+.layer i {border-top-color:#3ddc84}
+
+/* 탭: 알약 세그먼트 */
+#tabs {display:inline-flex;gap:4px;padding:4px;margin-top:4px;border:1px solid var(--line);border-radius:999px;background:var(--soft)}
+#tabs button {height:40px;padding:0 20px;border:0;border-radius:999px;font-weight:500;color:var(--mut)}
+#tabs button[aria-selected=true] {background:#ffffff26;color:#fff;border:0}
+#opsView [role=tabpanel] {padding-top:18px}
+
+/* 점포/상세 */
+.tags {gap:10px}
+.tags button {background:var(--soft);border:1px solid var(--line);border-radius:22px;padding:18px}
+.tags button:hover:not(:disabled) {background:#ffffff1a;border-color:#ffffff38}
+.tags button[aria-pressed=true] {background:#ffffff1f}
+.tags i {border-radius:50%;background:#ffffff1f}
+.tags strong {font-family:inherit;font-weight:300;font-size:22px}
+.summary {color:var(--mut)}
+.summary b {font-family:inherit}
+#units i {border-radius:999px;height:6px}
+#storeDetailBar {border:1px solid var(--line);border-radius:24px;background:var(--soft);padding:18px 20px}
+#steps>.row {border-bottom-color:var(--edge)}
+.steps hr {border-top-color:#ffffff30}
+.steps hr.complete {border-color:#3ddc8499}
+.hair {background:#ffffff1f;border-radius:999px}
+.hair i {border-radius:999px}
+.controls input {font-family:inherit;height:34px;padding:0 10px}
+#resetZone {padding:0 14px;height:34px}
+#ownerLocal {height:34px;padding:0 14px;display:inline-flex;align-items:center;color:#c9e3c2;border-color:#c9e3c255;background:#c9e3c214}
+#ownerInbox {border-top-color:var(--edge)}
+
+/* 열린데이터 · 기록 검증 */
+.sources {gap:10px}
+.sources>div {background:var(--soft);border:1px solid var(--line);border-radius:22px;padding:16px 20px}
+.sources strong {font-weight:300;font-size:20px}
+.chain {gap:10px;padding:14px 16px 14px 20px;border-radius:24px;background:var(--soft);border:1px solid var(--line)}
+.chain>.icon {color:#3ddc84}
+.chain button {height:36px;padding:0 14px;font-size:12.5px}
+.actions button {background:#ffffff14;border-color:var(--line)}
+.actions .export {background:#3ddc84;color:#0b0f17;border-color:transparent;font-weight:600}
+.actions .export:hover:not(:disabled) {background:#5fe69b;color:#0b0f17}
+#chainState {font-weight:500;padding:3px 10px;border-radius:999px;background:#3ddc841f}
+.logs {gap:14px;margin-top:14px;padding-bottom:70px}
+.logs section {background:var(--soft);border:1px solid var(--line);border-radius:24px;padding:18px 20px 8px;min-width:0}
+.logs h2 {font-size:13px;font-weight:500;color:var(--mut);padding-bottom:6px}
+.logs li {border-top:1px solid var(--edge)}
+.logs li:first-child {border-top:0}
+#feed button {border-radius:14px;padding:12px 8px;margin-inline:-8px;width:calc(100% + 16px)}
+#chain li {padding:12px 0}
+
+/* 오른쪽 현황 레일 */
+#statusRail {border-left:0;background:transparent;padding:0 0 70px;overflow-y:auto;scrollbar-width:none}
+.crowd,#indicators>div,.railEvent {background:var(--glass);border:1px solid var(--line);border-radius:var(--R);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px)}
+.crowd {padding:20px 20px 16px}
+#statusRail h2 {font-weight:500}
+#asof {border-radius:999px;border-color:var(--line);background:var(--soft);padding:0 10px;color:var(--mut)}
+#level {font-weight:300;font-size:30px}
+#crowdRange {font-weight:300;color:#fff}
+#chart i {border-radius:999px 999px 3px 3px}
+#chart button {font-family:inherit}
+#chart+.statline {border-top-color:var(--edge)}
+.statline b {font-weight:500}
+#indicators {gap:8px}
+#indicators>div {height:88px;border-radius:24px}
+#indicators b {font-weight:300;font-size:24px;line-height:1.1;font-family:inherit;letter-spacing:-.03em}
+#indicators small {color:var(--mut)}
+#eventCount {border-radius:999px;background:#ffffff1f;font-family:inherit}
+#railEvents {gap:10px;flex:none;overflow:visible}
+.railEvent {border-left:1px solid var(--line);border-radius:22px;padding:14px 18px;position:relative;overflow:hidden}
+.railEvent:before {content:'';position:absolute;left:0;top:18px;bottom:18px;width:3px;border-radius:0 3px 3px 0;background:var(--flag)}
+.railEvent:hover,.railEvent[aria-current=true] {background:#ffffff1a;border-color:#ffffff38;border-left-color:#ffffff38}
+.railEvent small {color:var(--mut)}
+.railEvent .kind {font-weight:600}
+#toasts:not(:empty) {background:#202422ee;border-color:var(--line);border-radius:999px;backdrop-filter:blur(16px);padding:14px 24px;bottom:84px}
+#cam {border-radius:28px;background:#1d211f;border-color:var(--line)}
+#cam .phone,#cam .verdict {border-radius:18px}
+
+@media (min-width:1201px) {
+  #console {grid-template-columns:minmax(0,44fr) minmax(0,56fr) 0;column-gap:14px}
+  #console.railOpen {grid-template-columns:minmax(0,33fr) minmax(0,46fr) minmax(0,21fr)}
+  .railOpen #opsView {padding-inline:22px}
+}
+@media (max-width:1200px) {
+  #statusRail {border-top:0;padding:0 0 80px}
+}
+@media (min-width:1001px) and (max-width:1200px) {
+  #console.railOpen {grid-template-rows:calc(100dvh - 86px) auto}
+}
+@media (max-width:1000px) {
+  #console {display:flex;flex-direction:column;height:auto}
+  #mapCol {border:1px solid var(--line)}
+  #rightCol {overflow:visible}
+  header.row {padding-inline:14px}
+}
+@media (max-width:840px) {
+  header.row {height:auto;padding:10px 12px;gap:8px}
+  .roles button {height:34px}
+  .camlink,header #deskBtn,#queueBtn {height:36px;padding:0 12px}
+  #railToggle,#sourceMenu summary {width:36px;height:36px}
+}
+@media (max-width:740px) {
+  #console {padding:0 10px 10px;gap:10px}
+  #mapCol {border-radius:26px}
+  #rightCol {border-radius:26px}
+  #opsView {padding:4px 14px 18px}
+  .heading h1 {font-size:19px}
+  #sceneSelect {height:34px;padding:0 28px 0 12px;background-position:right 10px center}
+  .camera {border-radius:18px}
+  .layer {height:30px;padding:0 9px}
+  #stagePlay {width:30px;height:30px}
+  #tabs {display:flex;width:100%}
+  #tabs button {height:36px;padding:0 6px;font-size:12.5px}
+  .tags button {border-radius:18px}
+  .chain {border-radius:22px;padding:12px 14px}
+  .logs section {padding:14px 16px 6px}
+  .logs section+section {margin-top:10px}
+  .zoom {top:10px;right:10px}
+  .zoom button,.zoom summary {width:34px;height:34px}
+  #clock {font-size:19px}
+  #play {width:30px;height:30px}
+}
+@media (max-width:370px) {
+  header.row {padding-inline:8px}
+}
+/* 혼잡도 차트: 잘 보이게 */
+#chart {height:118px;gap:5px;margin:12px 0 14px}
+#chart i {opacity:.85;border-radius:8px 8px 4px 4px;min-height:6px;box-shadow:inset 0 1px 0 #ffffff40}
+#chart button {color:#c3c8c4;font-size:12px}
+#chart button[aria-current=true] i {opacity:1;box-shadow:0 0 0 2px #fff,0 0 18px var(--bar)}
+#chart button[aria-current=true] {color:#fff}
+#chart button[disabled] i {background:#ffffff14;border:0;opacity:1}

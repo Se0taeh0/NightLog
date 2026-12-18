@@ -22,7 +22,7 @@ test('화면 카피와 동적 문구에 행정 용어가 없다',()=>{
   for(const file of ['owner.html','owner.js','owner.css']) assert.doesNotMatch(read(file),forbidden);
   assert.doesNotMatch(JSON.stringify(all),forbidden);
   assert.doesNotMatch(read('owner.html'),/사당포차|황금생맥|저녁꼬치|한밤포차/);
-  assert.equal(read('index.html').match(/href="owner\.html"/g)?.length,1);
+  assert.equal(read('admin.html').match(/href="owner\.html"/g)?.length,1);
 });
 test('점포 선택은 지정된 키만 허용하고 영상과 기록의 점포를 대조한다',()=>{
   for(const invalid of ['A','toString','__proto__','',null,'GG']) assert.equal(app.choose(invalid),'B');

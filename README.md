@@ -4,18 +4,21 @@
 
 달빛야장 옥외영업의 구역 준수·보행로 확보·철수 시각을 카메라로 판정하고(영상은 저장하지 않음), 고칠 수 없는 기록(해시 체인)으로 남기는 상생협약 이행 기록 서비스입니다.
 
-## 시연 순서 (관리자 페이지 → 3D 시연, 한 방향)
-1. **관리자 페이지** https://nightlog.donghee.org — 사당1동 공간 관제 콘솔(지도·전봇대 CCTV·점포 현황), 21:43 구역 이탈 알림
-2. 헤더의 노란 **현장 보기 · 3D 시연** → 3D 관제(시연), 시계 21:43
-3. **CCTV-02** 노드(또는 말풍선 '▶ CCTV 영상 판정 보기') → AI 생성 CCTV 영상 위에서 브라우저 YOLOv8 판정(테이블·의자, 박스 중심이 허가 구역 안/밖)
-4. 3초 지속 → 같은 화면에 사장님 폰 알림이 올라오며 끝 (사장님이 보는 화면 전체는 아래 '사장님 앱')
+## 시연 순서 (첫 화면 = 3D 현장, 한 방향)
+https://nightlog.donghee.org 에 들어가면 3D 현장에서 시작하고, 오른쪽 아래 **시연 진행 바**의 `다음 →`(또는 키보드 → / PageDown)로 넘어갑니다.
+1. **현장** — 21:43 사당로30길 3D 관제(시연)
+2. **CCTV 판정** — CCTV-02 실영상에서 브라우저 YOLOv8이 허가선 밖 테이블·의자 감지 → 3초 뒤 사장님 폰 알림
+3. **사장님** — 사장님 앱: 21:43 알림 → 21:47 정리 완료(전·후 클립), 자진 시정으로 기록
+4. **기록** — 관리자 페이지: 고칠 수 없는 기록(SHA-256 해시 체인) 검증
+5. **민원** — 21:50 민원 접수 → "21:47 이미 자진 시정" 기록으로 출동 없이 종결
 
 ## 시연 링크 (로그인 없이 접속)
 | 화면 | 링크 |
 |---|---|
-| 관리자 페이지 (운영 관제 콘솔) | https://nightlog.donghee.org |
-| 관리자 페이지 · 구청 익명 리포트 (업소명 없이 집계) | https://nightlog.donghee.org/?role=gu |
-| 구청 민원 처리 데스크 | https://nightlog.donghee.org/?desk=1&t=232 |
+| 첫 화면 → 3D 현장 (시연 진행 바) | https://nightlog.donghee.org |
+| 관리자 페이지 (운영 관제 콘솔) | https://nightlog.donghee.org/admin |
+| 관리자 페이지 · 구청 익명 리포트 (업소명 없이 집계) | https://nightlog.donghee.org/admin?role=gu |
+| 구청 민원 처리 데스크 | https://nightlog.donghee.org/admin?desk=1&t=232 |
 | 사장님 앱 (알림·내 가게 클립·기록 검증, 휴대폰 화면) | https://nightlog.donghee.org/owner?store=B |
 | 3D 관제 (시연, CCTV 7대·판정 대기열) | https://nightlog.donghee.org/gu?t=223&pause=1 |
 | 실영상 판정 — CCTV-02 (B포차) | https://nightlog.donghee.org/gu?t=223&pause=1&view=video |
@@ -24,7 +27,8 @@
 | 거리 3D (사당로30길) | https://nightlog.donghee.org/3d?t=223&pause=1 |
 | 내 카메라 실시간 판정 (YOLOv8, 브라우저 추론) | https://nightlog.donghee.org/live?demo=1 |
 
-- 같은 사이트: https://nightlog.pages.dev
+- 같은 사이트: https://nightlog.pages.dev · 예전 링크(`/?role=…`, `/?desk=1` 등)는 자동으로 `/admin`으로 넘어갑니다.
+- 주소에 `demo=1`이 있을 때만 시연 진행 바가 보입니다.
 - 시각 고정: `t`=18:00부터 지난 분(223 = 21:43), `pause=1`이면 멈춘 상태로 열림. 3D 관제는 `cam=1~7`로 CCTV 바로 선택 — 영상이 있는 CCTV-01·02·04는 바로 실영상 판정.
 - 사장님 앱은 `store=B|D|F|G`로 가게 선택(사당포차·황금생맥·저녁꼬치·한밤포차).
 - 등장 업소·민원·판정 이벤트와 CCTV 영상은 모두 **시뮬레이션**(가상 업소, AI 생성·합성 영상)입니다. 실제 장소·인물이 아닙니다.

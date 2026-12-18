@@ -21,11 +21,11 @@ let role = q.has('desk') || q.get('role') === 'gu' ? 'gu' : 'council';
 const clamp = (v,min,max) => Math.max(min,Math.min(max,v));
 let T = q.has('t') ? clamp(Math.floor(Number(q.get('t'))||0),0,600) : 223;
 let playing = false, LIVE = q.has('live') && !q.has('t');
-let CITY, SDOT, SALES, TRAINS, RESTN;
+let CITY, SDOT, SALES, TRAINS, RESTN, CITY_SNAP; // CITY_SNAP: 금요일 밤 시연 기준 스냅샷(시연 시각의 혼잡도 예측)
 const kst = () => new Date(Date.now()+9*3600000).toISOString();
 const timeLabel = () => LIVE ? kst().slice(11,16) : hhmm(T);
-const forecast = t => CITY?.fcst?.find(x => x.t.slice(11,13)===hhmm(t).slice(0,2));
-const cityNow = () => LIVE ? CITY : forecast(T) || CITY;
+const forecast = t => (CITY_SNAP||CITY)?.fcst?.find(x => x.t.slice(11,13)===hhmm(t).slice(0,2));
+const cityNow = () => LIVE ? CITY : forecast(T) || CITY_SNAP || CITY;
 const delayFor = level => ['붐빔','약간 붐빔'].includes(level) ? 1 : 3;
 const alertMin = () => delayFor(cityNow()?.level);
 
@@ -333,6 +333,7 @@ async function startData() {
   let BLDGS;
   [CITY,SDOT,TRAINS,SALES,POP,RESTN,ROADS,BLDGS]=await Promise.all(files.map(f=>readJSON('data/'+f+'.json')));
   ROADS ||= [];
+  CITY_SNAP=CITY;
   drawBuildings(BLDGS);
   drawRoads();
   for(const [lat,lon] of RESTN?.pts||[]) {

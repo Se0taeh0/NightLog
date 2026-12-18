@@ -22,7 +22,7 @@ class Preview(SimpleHTTPRequestHandler):
             "intro","scene","sources","privacy","mobile","race","title","report","sceneEnd","walk","reopen"
         }:
             scene = name[6:]
-            html = (WEB / "index.html").read_text(encoding="utf8")
+            html = (WEB / "admin.html").read_text(encoding="utf8")
             test = """<script>
             window.addEventListener('load', async () => {
               const scene = 'SCENE';
@@ -94,7 +94,7 @@ class Preview(SimpleHTTPRequestHandler):
             return self.send_html(html.replace("</body>",test+"</body>").encode())
         if name not in VIDEOS | {"_mock"}:
             return super().do_GET()
-        html = (WEB / "index.html").read_text(encoding="utf8")
+        html = (WEB / "admin.html").read_text(encoding="utf8")
         dialog = html[html.index('<dialog id="cam">'):html.index("</dialog>")+9]
         source = "pocha1" if name == "_mock" else name
         body = f"""<!doctype html><html lang="ko"><meta charset="utf-8">
