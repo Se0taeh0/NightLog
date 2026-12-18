@@ -37,14 +37,15 @@ function build() {
   root = document.createElement('div');
   root.id = 'vj';
   root.innerHTML = `<video muted playsinline loop preload="auto"></video><canvas></canvas>
+    <div id="vjPhone" aria-live="polite"><div class="ph-notch"></div><div class="ph-time"></div><div class="ph-date">12월 18일 금요일 · B포차 사장님 폰</div>
+      <div class="ph-card"><div class="ph-app">🌙 나이트로그 · 지금</div><b>테이블·의자가 허가선 밖에 있어요</b><p>CCTV-02 · 기물 <span class="ph-n"></span>개 · 10분 안에 선 안으로 옮기면 '자진 시정'으로 기록돼요.</p><p class="ph-meta">구청에는 업소 이름 없이 건수만 보여요</p></div></div>
     <aside id="vjHud">
       <h2>CCTV-02 실영상 판정</h2>
       <div class="vjSrc"><span class="badge">AI 생성 시뮬레이션 영상</span> 실제 장소·인물 아님</div>
       <div id="vjState">인식 모델을 받는 중… (22MB, 한 번만)</div>
       <div id="vjCount"></div>
       <ol id="vjLog"></ol>
-      <div class="vjBtns"><a id="vjOwner" class="lens" href="index.html?role=owner&t=240" hidden>사장님 폰 알림 보기 →</a>
-      <button id="vjBack" class="lens">← 3D 관제</button></div>
+      <div class="vjBtns"><button id="vjBack" class="lens">← 3D 관제</button></div>
       <details class="vjNote"><summary>판정 기준</summary>테이블·의자만 판정(박스 중심) · 사람은 검출 즉시 버림 · 영상은 이 기기 밖으로 나가지 않음 · 초록 점선 = 허가 구역(설치 때 한 번 지정)</details>
     </aside>`;
   $('#board').append(root);
@@ -101,6 +102,12 @@ async function detect() {
   });
 }
 
+function showPhone(n) {
+  const p = hud('vjPhone');
+  p.querySelector('.ph-time').textContent = clock(vid).slice(0, 5);
+  p.querySelector('.ph-n').textContent = n;
+  setTimeout(() => p.classList.add('on'), 600);
+}
 function log(text, tone = '') {
   const li = document.createElement('li');
   li.className = tone;
@@ -129,7 +136,7 @@ async function loop() {
       const now = (loops * vid.duration + vid.currentTime) * 1000; // 영상 시간 기준(탭이 느려도 3초 = 영상 3초)
       if (out > 0) {
         if (badSince == null) { badSince = now; log(`허가선 밖 기물 ${out}개 감지 (왼쪽 ${left})`, 'out'); }
-        if (!alerted && now - badSince >= HOLD) { alerted = true; log(`3초 지속 → 사장님 알림 발송 · 10분 안에 시정 요청`, 'alert'); hud('vjOwner').hidden = false; }
+        if (!alerted && now - badSince >= HOLD) { alerted = true; log(`3초 지속 → 사장님 알림 발송 · 10분 안에 시정 요청`, 'alert'); showPhone(bad.length); }
       } else if (badSince != null && now - badSince > 1500) {
         if (alerted) log('허가선 안으로 정리됨 → 시정 완료 기록', 'ok');
         badSince = null; alerted = false;
@@ -185,7 +192,7 @@ export function showVideoJudge(onBack) {
   vid.currentTime = 0;
   vid.play().catch(() => {});
   items = []; history = []; badSince = null; alerted = false; loops = 0; lastCT = 0;
-  hud('vjLog').replaceChildren(); hud('vjOwner').hidden = true;
+  hud('vjLog').replaceChildren(); hud('vjPhone').classList.remove('on');
   log('3D 관제 → CCTV-02 실영상 전환');
   if (!running) { running = true; requestAnimationFrame(draw); }
   loadModel().then(b => { window.NL_BACKEND_VJ = b; if (!looping) loop(); }).catch(e => { hud('vjState').textContent = '모델을 불러오지 못했어요: ' + e.message; });
