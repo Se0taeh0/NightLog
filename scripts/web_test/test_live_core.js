@@ -1,6 +1,6 @@
-// 실시간 판정 로직 자체 점검: node scripts/test_live_core.js
+// 실시간 판정 로직 자체 점검: node scripts/web_test/test_live_core.js
 const assert = require('assert');
-const NL = require('../web/live-core.js');
+const NL = require('../../web/live-core.js');
 
 // 판정: 위쪽이 가게 쪽. 허가선 y=.5, 보행 확보선 y=.8
 const zone = [[0, .5], [1, .5]], walk = [[0, .8], [1, .8]];

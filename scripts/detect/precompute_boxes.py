@@ -1,5 +1,5 @@
 """샘플 영상의 의자·테이블 박스를 미리 계산해 web/media/<name>.json 으로 저장.
-사용: python scripts/precompute_boxes.py web/media/pocha1.mp4  (ultralytics, ffmpeg 필요)
+사용: python scripts/detect/precompute_boxes.py web/media/pocha1.mp4  (ultralytics, ffmpeg 필요)
 - 4fps로 프레임 추출 → YOLOv8m(imgsz 1280, conf 0.25) → 정규화 좌표
 - 2프레임 이상 반복 검출된 기물을 '등록 기물(registered)'로 묶음(IoU>0.3)
 """

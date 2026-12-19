@@ -4,13 +4,15 @@
 
 달빛야장 옥외영업의 구역 준수·보행로 확보·철수 시각을 카메라로 판정하고(영상은 저장하지 않음), 고칠 수 없는 기록(해시 체인)으로 남기는 상생협약 이행 기록 서비스입니다.
 
+> 본선 최종 제출 기준 커밋: `3c59307` (2026-12-19 06:40 KST, 마감 07:00 전). 이후 변경은 문서와 폴더 정리(scripts·docs)만이고, 배포되는 `web/`은 그대로입니다.
+
 ## 시연 순서 (첫 화면 = 3D 현장, 한 방향)
 https://nightlog.donghee.org 에 들어가면 3D 현장에서 시작하고, 오른쪽 아래 **시연 진행 바**의 `다음 →`(또는 키보드 → / PageDown)로 넘어갑니다.
 1. **현장** — 21:43 사당로30길 3D 관제(시연)
 2. **CCTV 판정** — CCTV-02 실영상에서 브라우저 YOLOv8이 허가선 밖 테이블·의자 감지 → 3초 뒤 사장님 폰 알림
 3. **사장님** — 사장님 앱: 21:43 알림 → 21:47 정리 완료(전·후 클립), 자진 시정으로 기록
-4. **기록** — 관리자 페이지: 고칠 수 없는 기록(SHA-256 해시 체인) 검증
-5. **민원** — 21:50 민원 접수 → "21:47 이미 자진 시정" 기록으로 출동 없이 종결
+4. **기록** — 30초 실사 CCTV(21:43)의 실시간 판정이 이벤트로 쌓이고, 관리자 페이지에서 고칠 수 없는 기록(SHA-256 해시 체인)을 검증
+5. **민원** — 21:50 민원 접수 → 민원 근거로 창동곱창 CCTV-04 영상의 21:43 이탈 기록(영상 → 점선 판정선·YOLOv8s 박스 순서로 표시) 확인 → "21:47 이미 자진 시정"이면 정리된 장면을 보여 주고 출동 없이 종결
 
 ## 시연 링크 (로그인 없이 접속)
 | 화면 | 링크 |
@@ -36,7 +38,7 @@ https://nightlog.donghee.org 에 들어가면 3D 현장에서 시작하고, 오�
 ## 실영상 판정 (`web/3d/videojudge.js`)
 - 3D 관제에서 CCTV 노드를 누르면 해당 CCTV 영상으로 전환하고, `yolo-worker.js`(YOLOv8s ONNX, WebGPU/WASM)로 매 프레임 테이블·의자를 인식합니다.
 - 판정 기준점 = 박스 중심. 허가 구역(초록 점선)은 CCTV 설치 때 한 번 지정하는 값으로, CCTV별로 `CONF`에 둡니다.
-- 허가 구역 밖 기물이 3초(영상 시간) 이어지면 사장님 알림 → 10분 시정 기한. 사람 검출은 즉시 버리고 영상은 기기 밖으로 보내지 않습니다(업로드 0바이트).
+- 허가 구역 밖 기물이 3초(영상 시간) 이어지면 사장님 알림("보행자 통행을 위해 옮겨 주세요"), 정리되면 "협조 감사합니다"로 마무리합니다. 사람 검출은 즉시 버리고 영상은 기기 밖으로 보내지 않습니다(업로드 0바이트).
 
 ## 1차 체험 페이지 (`web/`, 초기 버전 설명)
 - 사당로30길 실제 지도 위 가상 업소 8곳(A호프~H전집)의 금요일 밤 18:00~04:00 시뮬레이션
@@ -58,12 +60,30 @@ https://nightlog.donghee.org 에 들어가면 3D 현장에서 시작하고, 오�
 
 ## 구조
 ```
-web/                 정적 사이트 (Leaflet, 빌드 없음)
-  functions/api/     Cloudflare Pages Function (열린데이터 프록시, 키는 환경변수 SEOUL_KEY)
-  media/             샘플 영상(Pexels), 합성 CCTV(alley_*, sim_*), AI 생성 CCTV(cctv01·02·04) + 사전 계산 박스 JSON
-  3d/                3D 관제(three.js)·실영상 판정(videojudge.js)
-  owner.html         사장님 앱
-scripts/             박스 사전 계산(YOLOv8m)
+web/                     정적 사이트 (Cloudflare Pages 배포 폴더, 빌드 없음)
+  functions/api/         Pages Function (열린데이터 프록시, 키는 환경변수 SEOUL_KEY)
+  3d/                    3D 관제(three.js)·실영상 판정(videojudge.js)
+  models/                브라우저 추론용 YOLOv8n/s ONNX
+  media/                 샘플 영상(Pexels), 합성 CCTV(alley_*, sim_*), AI 생성 CCTV + 사전 계산 박스 JSON
+  data/                  열린데이터 저장본(JSON)
+  index.html·admin.html·gu.html·owner.html·live.html·report.html  각 화면
+scripts/
+  3d/                    3D 지도 조각 추출(extract.py), 화면 캡처(shot3d.mjs)
+  alley_cctv/            합성 골목 CCTV 영상 생성
+  data/                  열린데이터 수집·가공
+  detect/                YOLOv8 검출·박스 사전 계산(precompute_boxes.py)
+  geometry/              허가선·바닥 평면 계산
+  sim/                   가상 업소 시뮬레이션 데이터
+  web_test/              웹 로직 테스트 (node로 실행)
+docs/dev-log/            개발 작업 지시서(TASK_1*)·변경 기록(CHANGES_1*)
+```
+
+### 테스트
+```bash
+node scripts/web_test/test_live_core.js
+node scripts/web_test/geo_math.test.mjs
+node scripts/web_test/owner_app.test.mjs
+node scripts/web_test/district_report.test.mjs
 ```
 
 ## 실행·배포

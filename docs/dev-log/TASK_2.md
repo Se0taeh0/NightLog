@@ -37,7 +37,7 @@
 ## 검사 (직접 실행)
 1. `node --check web/3d.js web/gu.js`
 2. 서버: `cd web && python3 -m http.server 8796` (백그라운드)
-3. `node scripts/shot3d.mjs "http://127.0.0.1:8796/gu.html?t=224&pause=1" shots/gu.png` 와 `?cam=2`, 3d.html overview/cctv2, 그리고 폭 390 (`... shots/gu_m.png 390 844`) 스크린샷. logs에 오류 없어야 함. 데스크톱 fps 30 이상(그리드).
+3. `node scripts/3d/shot3d.mjs "http://127.0.0.1:8796/gu.html?t=224&pause=1" shots/gu.png` 와 `?cam=2`, 3d.html overview/cctv2, 그리고 폭 390 (`... shots/gu_m.png 390 844`) 스크린샷. logs에 오류 없어야 함. 데스크톱 fps 30 이상(그리드).
 4. 스크린샷을 직접 보고 겹침·잘림·글자 넘침을 고친 뒤 다시 찍기 최소 3회.
 
 ## 보고
