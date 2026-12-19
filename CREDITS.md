@@ -1,3 +1,5 @@
+# CREDITS — 시연에 쓴 영상·지도·3D 모델 출처
+
 # 영상 출처 (YouTube, CC BY — 출처 표기 필수)
 - 8-Y_sS16laQ 「야장의 메카!! 서울 종로3가 포장마차…」 — 잡솨 — CC BY — https://youtu.be/8-Y_sS16laQ
 - KgOyKxGNoPA 「감성 리필!!!서울 종로 야외포장마차…」 — 잡솨 — CC BY
