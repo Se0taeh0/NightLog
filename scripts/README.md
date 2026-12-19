@@ -13,3 +13,4 @@
 | `web_test/` | 웹 판정 로직 테스트 (`node`로 실행) | `test_live_core.js`, `*.test.mjs` |
 
 테스트는 저장소 루트에서 `node scripts/web_test/test_live_core.js`처럼 실행해요.
+
