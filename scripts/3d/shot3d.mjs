@@ -1,4 +1,4 @@
-// 3D 페이지 스크린샷 (헤드리스 크롬 + CDP). 사용: node scripts/shot3d.mjs <url> <out.png> [w h]
+// 3D 페이지 스크린샷 (헤드리스 크롬 + CDP). 사용: node scripts/3d/shot3d.mjs <url> <out.png> [w h]
 import { spawn } from 'node:child_process';
 import { writeFileSync, mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';

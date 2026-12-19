@@ -30,6 +30,6 @@
 
 ## 검사
 - `node --check`; `cd web && python3 -m http.server 8797 &`;
-- `node scripts/shot3d.mjs "http://127.0.0.1:8797/gu.html?t=224&pause=1" shots/u_gu.png`, `?cam=5&t=390&pause=1`, 7분할 모드, `3d.html?view=overview&t=224&pause=1`, 390×844 모바일. logs 오류 0, fps 30 이상.
+- `node scripts/3d/shot3d.mjs "http://127.0.0.1:8797/gu.html?t=224&pause=1" shots/u_gu.png`, `?cam=5&t=390&pause=1`, 7분할 모드, `3d.html?view=overview&t=224&pause=1`, 390×844 모바일. logs 오류 0, fps 30 이상.
 - 스크린샷을 `ref/urbis_4.png`와 나란히 보고 차이(유리감, 여백, 글씨 크기, 겹침)를 고치기 최소 3회.
 - `CHANGES_GPT3.md` 작성 후 한국어 메시지로 커밋.

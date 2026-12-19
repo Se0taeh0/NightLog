@@ -40,7 +40,7 @@
 2. 로컬 서버: `cd web && python3 -m http.server 8790` (백그라운드)
 3. 스크린샷(GPU 크롬을 화면 밖 창으로 띄워 CDP로 캡처, `window.__ready`를 기다림. 콘솔 오류·fps도 출력):
    ```
-   node scripts/shot3d.mjs "http://127.0.0.1:8790/3d.html?view=cctv3&t=224&pause=1" shots/cctv3.png
+   node scripts/3d/shot3d.mjs "http://127.0.0.1:8790/3d.html?view=cctv3&t=224&pause=1" shots/cctv3.png
    ```
    (헤드리스 swiftshader는 너무 느려서 멈춘다 — 쓰지 말 것.) 출력 JSON의 logs에 오류가 없어야 한다.
    overview, eye, cctv1~7 각각 찍어서 **참고 사진(ref/rv_*.png)과 직접 비교**하고, 다르거나 어색한 곳(떠 있는 물체, 벽 뚫림, 과노출, 반복 패턴, 의자 방향)을 고친 뒤 다시 찍는다. 최소 3회 반복.
