@@ -11,3 +11,5 @@
 | `geometry/` | 허가선·바닥 평면 계산과 확인 | `plane.py`, `infer.py`, `check_geo.py` |
 | `sim/` | 가상 업소 시뮬레이션 데이터 | `build_stores_12.py`, `build_stores_34.py` |
 | `web_test/` | 웹 판정 로직 테스트 (`node`로 실행) | `test_live_core.js`, `*.test.mjs` |
+
+테스트는 저장소 루트에서 `node scripts/web_test/test_live_core.js`처럼 실행해요.

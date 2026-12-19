@@ -17,10 +17,10 @@
 </div>
 
 <p align="center">
-  <img src="docs/screenshots/cctv_judge.jpg" width="49%">
-  <img src="docs/screenshots/admin_console.jpg" width="49%">
+  <img src="docs/screenshots/cctv02.jpg" width="49%">
+  <img src="docs/screenshots/cctv04.jpg" width="49%">
 </p>
-<p align="center"><sub>왼쪽: CCTV 화면에서 허가선 안·밖 판정(가상 거리 렌더) · 오른쪽: 사당1동 운영 관제 콘솔</sub></p>
+<p align="center"><sub>시연용 CCTV 영상(AI 생성) · 왼쪽: CCTV-02 사당로30길 · 오른쪽: CCTV-04 창동곱창 앞</sub></p>
 
 ---
 
