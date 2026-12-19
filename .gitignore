@@ -1,3 +1,4 @@
+# 빌드 산출물·캐시·비밀값(.env)은 올리지 않음
 *.pt
 .DS_Store
 .wrangler/
