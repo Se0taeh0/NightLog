@@ -17,10 +17,13 @@
 </div>
 
 <p align="center">
-  <img src="docs/screenshots/cctv02.jpg" width="49%">
-  <img src="docs/screenshots/cctv04.jpg" width="49%">
+  <img src="docs/screenshots/control.jpg" width="100%">
 </p>
-<p align="center"><sub>시연용 CCTV 영상(AI 생성) · 왼쪽: CCTV-02 사당로30길 · 오른쪽: CCTV-04 창동곱창 앞</sub></p>
+<p align="center"><sub>구청 관제 화면 · 브라우저 YOLOv8 판정 (시연용 CCTV 영상은 AI 생성)</sub></p>
+<p align="center">
+  <img src="docs/screenshots/complaint.jpg" width="100%">
+</p>
+<p align="center"><sub>민원 처리 데스크 · 민원이 들어온 시각의 판정 기록으로 바로 종결</sub></p>
 
 ---
 
