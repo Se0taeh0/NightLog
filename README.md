@@ -135,7 +135,7 @@ node scripts/web_test/district_report.test.mjs
 | [`docs/dev-log/`](docs/dev-log) | 개발 작업 지시서 · 변경 기록 |
 | [`docs/screenshots/`](docs/screenshots) | README용 화면 캡처 |
 
-> 본선 최종 제출 커밋은 [`3c59307`](https://github.com/Se0taeh0/NightLog/commit/3c59307) (2026-12-19 06:40 KST, 마감 07:00 전)이에요. 이후 변경은 문서와 폴더 정리뿐이고, `web/`은 안내 문서(`web/README.md`) 하나만 더했어요.
+> 본선 최종 제출 커밋은 [`c5a4269`](https://github.com/Se0taeh0/NightLog/commit/c5a4269) (2026-12-19 06:40 KST, 마감 07:00 전)이에요. 이후 변경은 문서와 폴더 정리뿐이에요.
 
 ---
 
